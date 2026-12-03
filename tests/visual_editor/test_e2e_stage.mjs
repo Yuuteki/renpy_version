@@ -313,10 +313,18 @@ while True:
       document.getElementById('dirMcTint').dispatchEvent(new Event('input', { bubbles: true }));
       document.getElementById('directorSaveTransformName').value = 'hero_stage_demo';
       document.getElementById('directorSaveTransformBtn').click();
-      document.getElementById('directorApplyBtn').click();
+      // Clicking Back to Graph should preserve changes automatically (not discard!)
+      document.getElementById('directorBackBtn').click();
     })()`);
 
     assert.equal(await cdp.eval(`window.__renpyStageController.isDirectorOpen()`), false);
+    const savedNodeCheck = await cdp.eval(`(() => {
+      const n = window.__renpyStudio.findNode('node_show');
+      return { enabled: n?.stageTransform?.enabled, mode: n?.stageMotion?.mode, ref: n?.stageMotion?.transformRef };
+    })()`);
+    assert.equal(savedNodeCheck.enabled, true, "Back button must persist stageTransform");
+    assert.equal(savedNodeCheck.mode, "keyframes", "Back button must persist stageMotion");
+    assert.equal(savedNodeCheck.ref, "hero_stage_demo", "Back button must persist transformRef");
 
     // Add Camera & Pause nodes and connect them at end of graph
     await cdp.eval(`(() => {

@@ -52,6 +52,7 @@ export const STAGE_I18N_MESSAGES = {
     "inspector.pause.hard": "Hard pause (cannot skip by click)",
 
     "stage.director.back": "Back to Graph",
+    "stage.director.discard": "Discard",
     "stage.director.apply": "Apply & Close",
     "stage.director.safezone": "Safe Zone",
     "stage.director.grid": "Grid",
@@ -126,6 +127,7 @@ export const STAGE_I18N_MESSAGES = {
     "inspector.pause.hard": "强制停顿（禁止点击跳过）",
 
     "stage.director.back": "返回节点图",
+    "stage.director.discard": "放弃更改",
     "stage.director.apply": "应用并关闭",
     "stage.director.safezone": "安全区",
     "stage.director.grid": "辅助线",
@@ -200,6 +202,7 @@ export const STAGE_I18N_MESSAGES = {
     "inspector.pause.hard": "強制停頓（禁止點擊跳過）",
 
     "stage.director.back": "返回節點圖",
+    "stage.director.discard": "放棄變更",
     "stage.director.apply": "套用並關閉",
     "stage.director.safezone": "安全區",
     "stage.director.grid": "輔助線",

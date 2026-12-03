@@ -128,6 +128,7 @@ export class StageDirectorModal {
 
           <div class="ve-director-topbar-right">
             <button id="directorAtlToggleBtn" class="secondary ve-dir-btn" type="button" data-dir-i18n="stage.director.atl_preview">${st("stage.director.atl_preview")}</button>
+            <button id="directorDiscardBtn" class="secondary ve-dir-btn" type="button" data-dir-i18n="stage.director.discard">${st("stage.director.discard")}</button>
             <button id="directorApplyBtn" class="primary ve-dir-btn" type="button" data-dir-i18n="stage.director.apply">${st("stage.director.apply")}</button>
           </div>
         </header>
@@ -286,7 +287,9 @@ export class StageDirectorModal {
   }
 
   _bindControls() {
-    this.backdropEl.querySelector("#directorBackBtn").addEventListener("click", () => this.close(false));
+    // Clicking "Back to Graph" preserves edits by default; explicit "Discard" reverts changes
+    this.backdropEl.querySelector("#directorBackBtn").addEventListener("click", () => this.close(true));
+    this.backdropEl.querySelector("#directorDiscardBtn").addEventListener("click", () => this.close(false));
     this.backdropEl.querySelector("#directorApplyBtn").addEventListener("click", () => this.close(true));
 
     const safeBtn = this.backdropEl.querySelector("#directorSafeZoneBtn");
@@ -476,7 +479,7 @@ export class StageDirectorModal {
 
       if (event.key === "Escape") {
         event.preventDefault();
-        this.close(false);
+        this.close(true);
         return;
       }
       if (typing) return;
@@ -617,7 +620,24 @@ export class StageDirectorModal {
     this._openModal();
   }
 
+  _refreshLocaleLabels() {
+    this.backdropEl.querySelectorAll("[data-dir-i18n]").forEach((el) => {
+      const key = el.dataset.dirI18n;
+      if (key) {
+        el.textContent = st(key);
+      }
+    });
+    const isZh = this._isZh();
+    this.backdropEl.querySelectorAll("[data-color-preset]").forEach((btn) => {
+      const item = COLOR_MOOD_PRESETS.find((c) => c.id === btn.dataset.colorPreset);
+      if (item) {
+        btn.textContent = isZh ? item.labelZh : item.label;
+      }
+    });
+  }
+
   _openModal() {
+    this._refreshLocaleLabels();
     this.isOpen = true;
     this.backdropEl.classList.remove("hidden");
     requestAnimationFrame(() => {
