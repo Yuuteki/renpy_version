@@ -350,6 +350,27 @@ while True:
     assert.equal(draftParityCheck.resBadge, "1920×1080");
     assert.equal(draftParityCheck.launchBtnEnabled, true);
 
+    // Also verify selecting `draft_show` right after `draft_d1 ("Intro draft")` KEEPS previous dialogue visible (Ren'Py 000window.rpy parity!)
+    await cdp.eval(`(() => {
+      const g = window.__renpyStudio.getActiveGraph();
+      g.selectedNodeId = 'draft_show';
+      window.__renpyStudio.render();
+    })()`);
+    const showKeepsPrevDlg = await waitFor(async () => {
+      return await cdp.eval(`(() => {
+        const spriteEl = document.querySelector('#stagePipWindow .ve-stage-sprites-layer .ve-stage-sprite');
+        const safeZone = document.querySelector('#stagePipWindow .ve-stage-safezone');
+        const whatEl = document.querySelector('#stagePipWindow .ve-renpy-what');
+        if (!spriteEl || !safeZone || safeZone.classList.contains('hidden') || !whatEl) return null;
+        return {
+          dialogueText: whatEl.textContent,
+          cssW: spriteEl.style.width,
+        };
+      })()`);
+    }, 6000);
+    assert.equal(showKeepsPrevDlg.dialogueText, "Intro draft", "Selecting Show Image after dialogue must preserve previous dialogue!");
+    assert.equal(showKeepsPrevDlg.cssW, "640px");
+
     // Switch back to node_show and test Fullscreen Stage & Motion Director workflow
     await cdp.eval(`(() => {
       const g = window.__renpyStudio.getActiveGraph();

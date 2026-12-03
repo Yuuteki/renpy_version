@@ -179,6 +179,20 @@ export function buildNodePreviewScript(studio, state, snapshot, targetNodeId) {
 
   pathNodes.forEach((node) => {
     const isTarget = node.id === targetNodeId;
+
+    // For upstream pause nodes, preserve non-blocking window directives (`window show/hide/auto`)
+    if (!isTarget && node.type === "pause") {
+      if (node.pauseWindowAction && node.pauseWindowAction !== "none") {
+        lines.push(`    window ${node.pauseWindowAction}`);
+      }
+      return;
+    }
+
+    // For upstream blocking dialogue/menu nodes before the target, skip so --warp reaches target cleanly
+    if (!isTarget && (node.type === "dialogue" || node.type === "menu")) {
+      return;
+    }
+
     const stmtLines = formatNodeForPreview(state, node);
     if (!stmtLines.length) return;
 
@@ -187,15 +201,13 @@ export function buildNodePreviewScript(studio, state, snapshot, targetNodeId) {
       targetIsInteractive = (node.type === "dialogue" || node.type === "menu" || node.type === "pause");
     }
 
-    // For upstream dialogue/menu/pause nodes BEFORE the target, skip blocking prompts so warp arrives cleanly
-    if (!isTarget && (node.type === "dialogue" || node.type === "menu" || node.type === "pause")) {
-      return;
-    }
-
     stmtLines.forEach((l) => lines.push(l));
   });
 
   if (!targetIsInteractive) {
+    if (snapshot?.windowVisible) {
+      lines.push("    window show");
+    }
     lines.push("    pause");
   }
   lines.push("    return");

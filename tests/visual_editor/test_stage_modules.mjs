@@ -181,9 +181,65 @@ assert.equal(draftSnap.sprites[0].defScaleY, 0.5);
 assert.equal(draftSnap.dialogue.text, "676767");
 assert.equal(draftSnap.windowVisible, true);
 
-// Window auto: selecting show node directly hides dialogue window
-const showOnlySnap = buildStageContextSnapshot(draftState, draftGraph, "img1", null);
-assert.equal(showOnlySnap.windowVisible, false);
+// Real Ren'Py 000window.rpy: `show` after `dialogue` MUST keep previous dialogue & window visible!
+const showAfterDlgSnap = buildStageContextSnapshot(draftState, draftGraph, "img1", null);
+assert.equal(showAfterDlgSnap.windowVisible, true, "Inserting `show` after dialogue must NOT hide previous dialogue!");
+assert.equal(showAfterDlgSnap.dialogue?.text, "First line", "Previous dialogue text must persist across `show`!");
+assert.equal(showAfterDlgSnap.sprites.length, 1);
+
+// Real Ren'Py 000window.rpy: `scene`, `window hide`, `config.window = "hide"`, `config.window = "show"`, multi-line upstream
+const windowRulesGraph = {
+  id: "g_win",
+  label: "start",
+  nodes: [
+    { id: "s0", type: "start" },
+    { id: "sh0", type: "image", imageMode: "show", imageName: "hero smile" },
+    { id: "d_multi", type: "dialogue", dialogueLines: [{ text: "Line 1" }, { text: "Line 2" }] },
+    { id: "sh1", type: "image", imageMode: "show", imageName: "hero smile" },
+    { id: "sc1", type: "image", imageMode: "scene", imageName: "bg park" },
+    { id: "d_after_sc", type: "dialogue", content: "After scene" },
+    { id: "p_hide", type: "pause", pauseWindowAction: "hide" },
+    { id: "sh_hidden", type: "image", imageMode: "show", imageName: "hero smile" },
+    { id: "d_during_hide", type: "dialogue", content: "Spoken while window hide" },
+    { id: "sh_after_hide_dlg", type: "image", imageMode: "show", imageName: "hero smile" },
+  ],
+  edges: [
+    { id: "w1", fromNodeId: "s0", toNodeId: "sh0" },
+    { id: "w2", fromNodeId: "sh0", toNodeId: "d_multi" },
+    { id: "w3", fromNodeId: "d_multi", toNodeId: "sh1" },
+    { id: "w4", fromNodeId: "sh1", toNodeId: "sc1" },
+    { id: "w5", fromNodeId: "sc1", toNodeId: "d_after_sc" },
+    { id: "w6", fromNodeId: "d_after_sc", toNodeId: "p_hide" },
+    { id: "w7", fromNodeId: "p_hide", toNodeId: "sh_hidden" },
+    { id: "w8", fromNodeId: "sh_hidden", toNodeId: "d_during_hide" },
+    { id: "w9", fromNodeId: "d_during_hide", toNodeId: "sh_after_hide_dlg" },
+  ],
+};
+const winStateAuto = { images: draftState.images, characters: [], transforms: [], graphs: [windowRulesGraph] };
+// Before any dialogue under `window auto`: hidden
+assert.equal(buildStageContextSnapshot(winStateAuto, windowRulesGraph, "sh0", null).windowVisible, false);
+// Before any dialogue under `config.window = "show"`: empty window shown
+const winStateShow = { ...winStateAuto, gui: { config: [{ name: "window", value: '"show"' }] } };
+assert.equal(buildStageContextSnapshot(winStateShow, windowRulesGraph, "sh0", null).windowVisible, true);
+// Multi-line dialogue -> `show`: keeps window open with LAST line ("Line 2")
+const afterMulti = buildStageContextSnapshot(winStateAuto, windowRulesGraph, "sh1", null);
+assert.equal(afterMulti.windowVisible, true);
+assert.equal(afterMulti.dialogue?.text, "Line 2");
+// `scene` under `window auto`: auto-hides window & clears sprites
+const atScene = buildStageContextSnapshot(winStateAuto, windowRulesGraph, "sc1", null);
+assert.equal(atScene.windowVisible, false);
+assert.equal(atScene.sprites.length, 0);
+assert.equal(atScene.dialogue, null);
+// `scene` under `config.window = "show"`: keeps window open
+assert.equal(buildStageContextSnapshot(winStateShow, windowRulesGraph, "sc1", null).windowVisible, true);
+// Explicit `window hide` -> `show`: stays hidden; next `dialogue` still renders while speaking; following `show` stays hidden
+assert.equal(buildStageContextSnapshot(winStateAuto, windowRulesGraph, "sh_hidden", null).windowVisible, false);
+assert.equal(buildStageContextSnapshot(winStateAuto, windowRulesGraph, "d_during_hide", null).windowVisible, true);
+assert.equal(buildStageContextSnapshot(winStateAuto, windowRulesGraph, "sh_after_hide_dlg", null).windowVisible, false);
+// Under `config.window = "hide"`: `show` after dialogue hides window
+const winStateHide = { ...winStateAuto, gui: { config: [{ name: "window", value: '"hide"' }] } };
+assert.equal(buildStageContextSnapshot(winStateHide, windowRulesGraph, "d_multi", null).windowVisible, true);
+assert.equal(buildStageContextSnapshot(winStateHide, windowRulesGraph, "sh1", null).windowVisible, false);
 
 // 10. Cross-label jump inheritance + menu choices overlay
 const label1 = {

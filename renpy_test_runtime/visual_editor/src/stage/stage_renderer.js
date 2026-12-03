@@ -403,7 +403,12 @@ export class StageViewport {
     this.safeZoneEl.style.bottom = "auto";
     this.safeZoneEl.style.padding = "0";
 
-    if (snap.dialogue && snap.windowVisible) {
+    // In interactive Director mode, toggling "Safe Zone" OFF hides the textbox overlay so feet can be dragged freely
+    if (this.interactive && !this.showSafeZone) {
+      this.safeZoneEl.innerHTML = "";
+      this.safeZoneEl.classList.add("hidden");
+    } else if (snap.windowVisible) {
+      const dlg = snap.dialogue || null;
       const textFont = gui.textFontFamily
         ? `"${gui.textFontFamily}", var(--font-sans)`
         : "var(--font-sans)";
@@ -414,8 +419,8 @@ export class StageViewport {
         ? `background-image:url("${gui.textboxBgUrl}");background-position:center bottom;background-repeat:no-repeat;background-size:auto 100%;background-color:transparent;`
         : `background:linear-gradient(180deg, rgba(10,12,18,0.18) 0%, rgba(10,12,18,0.82) 18%, rgba(10,12,18,0.9) 100%);`;
 
-      const speakerColor = snap.dialogue.color || gui.accentColor || "#0099cc";
-      const whatColor = snap.dialogue.whatColor || gui.textColor || "#ffffff";
+      const speakerColor = dlg?.color || gui.accentColor || "#0099cc";
+      const whatColor = dlg?.whatColor || gui.textColor || "#ffffff";
       const nameTransform = gui.nameXalign ? `transform:translateX(-${gui.nameXalign * 100}%);` : "";
       const dlgTransform = gui.dialogueTextXalign ? `transform:translateX(-${gui.dialogueTextXalign * 100}%);` : "";
       const dlgAlign = gui.dialogueTextXalign === 0.5 ? "center" : (gui.dialogueTextXalign === 1 ? "right" : "left");
@@ -425,14 +430,14 @@ export class StageViewport {
         ? `background-image:url("${gui.nameboxBgUrl}");background-size:100% 100%;padding:${nbt}px ${nbr}px ${nbb}px ${nbl}px;`
         : "";
 
-      const sideHtml = snap.dialogue.sideImage?.url
-        ? `<img class="ve-renpy-side-image" src="${snap.dialogue.sideImage.url}" alt="" draggable="false" />`
+      const sideHtml = dlg?.sideImage?.url
+        ? `<img class="ve-renpy-side-image" src="${dlg.sideImage.url}" alt="" draggable="false" />`
         : "";
 
       this.safeZoneEl.innerHTML = `
         <div class="ve-renpy-say-window" style="${tbBgStyle}">
           ${sideHtml}
-          ${snap.dialogue.speaker ? `
+          ${dlg?.speaker ? `
             <div class="ve-renpy-namebox" style="
               left:${gui.nameXpos}px;
               top:${gui.nameYpos}px;
@@ -441,24 +446,26 @@ export class StageViewport {
               ${nameTransform}
               ${nameboxBgStyle}
             ">
-              <span class="ve-renpy-who" style="font-family:${nameFont};font-size:${gui.nameTextSize}px;color:${escapeHtml(speakerColor)};">${escapeHtml(snap.dialogue.speaker)}</span>
+              <span class="ve-renpy-who" style="font-family:${nameFont};font-size:${gui.nameTextSize}px;color:${escapeHtml(speakerColor)};">${escapeHtml(dlg.speaker)}</span>
             </div>
           ` : ""}
-          <div class="ve-renpy-what" style="
-            left:${gui.dialogueXpos}px;
-            top:${gui.dialogueYpos}px;
-            width:${gui.dialogueWidth}px;
-            ${dlgTransform}
-            text-align:${dlgAlign};
-            font-family:${textFont};
-            font-size:${gui.textSize}px;
-            color:${escapeHtml(whatColor)};
-          ">${formatRenpyDialogueToHtml(snap.dialogue.text)}</div>
+          ${dlg?.text ? `
+            <div class="ve-renpy-what" style="
+              left:${gui.dialogueXpos}px;
+              top:${gui.dialogueYpos}px;
+              width:${gui.dialogueWidth}px;
+              ${dlgTransform}
+              text-align:${dlgAlign};
+              font-family:${textFont};
+              font-size:${gui.textSize}px;
+              color:${escapeHtml(whatColor)};
+            ">${formatRenpyDialogueToHtml(dlg.text)}</div>
+          ` : ""}
         </div>
       `;
       this.safeZoneEl.classList.remove("hidden");
     } else if (this.interactive && this.showSafeZone) {
-      // In Director mode when no dialogue is active, show exact gui.textbox_height safe-zone guide
+      // In Director mode when no dialogue window is active, show exact gui.textbox_height safe-zone guide
       this.safeZoneEl.innerHTML = `
         <div class="ve-renpy-safezone-guide">
           <span>Textbox Safe Zone (${this.stageW}×${gui.textboxHeight}px)</span>
@@ -466,7 +473,7 @@ export class StageViewport {
       `;
       this.safeZoneEl.classList.remove("hidden");
     } else {
-      // Real Ren'Py `window auto`: hide textbox completely when showing visuals without dialogue
+      // Window is hidden (before first dialogue, after `scene` in window auto, or after `window hide`)
       this.safeZoneEl.innerHTML = "";
       this.safeZoneEl.classList.add("hidden");
     }

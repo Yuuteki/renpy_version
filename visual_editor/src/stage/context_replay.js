@@ -407,8 +407,21 @@ function findSideImageForCharacter(state, charDef, assetLoader) {
   return assetLoader.resolveImageAsset(sideDef, sideDef.name, { isBackground: false });
 }
 
+function readProjectConfigWindow(state) {
+  const list = Array.isArray(state?.gui?.config) ? state.gui.config : [];
+  const entry = list.find((item) => `${item?.name || ""}`.trim() === "window");
+  if (!entry) return "auto";
+  const raw = `${entry.value ?? ""}`.trim().replace(/^["']|["']$/g, "").toLowerCase();
+  if (raw === "show" || raw === "hide" || raw === "auto") {
+    return raw;
+  }
+  return "auto";
+}
+
 /**
  * Replay the scene state up to `targetNodeId` so the 16:9 Stage matches real Ren'Py state.
+ * Mirrors Ren'Py `000window.rpy` (`_window_auto`, `_window`, `config.window_auto_show/hide`)
+ * so `show`/`hide`/`camera` NEVER erase previous dialogue or hide the dialogue window.
  */
 export function buildStageContextSnapshot(
   state,
@@ -421,7 +434,15 @@ export function buildStageContextSnapshot(
   const screenSize = assetLoader?.screenSize || { width: 1920, height: 1080 };
   const { path, branchPoints, disconnectedFromStart } = resolveUpstreamPath(graph, targetNodeId, branchOverrides);
 
-  // Inherit upstream cross-label scene state when entering a non-start label via jump/call
+  // Initial window state from project `config.window` (`"auto"` | `"show"` | `"hide"`)
+  const configWindow = readProjectConfigWindow(state);
+  let windowAuto = configWindow === "auto";
+  let persistentWindow = configWindow === "show";
+  let windowVisible = persistentWindow;
+  let dialogue = null;
+  let menuOverlay = null;
+
+  // Inherit upstream cross-label scene & dialogue window state when entering via jump/call
   let background = null;
   const spriteMap = new Map();
   let insertionOrder = 0;
@@ -454,14 +475,14 @@ export function buildStageContextSnapshot(
       if (prevSnap.camera) {
         camera = { ...prevSnap.camera };
       }
+      dialogue = prevSnap.dialogue || null;
+      if (typeof prevSnap.windowAuto === "boolean") windowAuto = prevSnap.windowAuto;
+      if (typeof prevSnap.persistentWindow === "boolean") persistentWindow = prevSnap.persistentWindow;
+      windowVisible = persistentWindow;
       inheritedFromLabel = caller.callerGraph.label || caller.callerGraph.id;
     }
   }
 
-  let dialogue = null;
-  let menuOverlay = null;
-  let windowVisible = false;
-  let windowExplicitMode = "auto"; // "auto" | "show" | "hide"
   let activeSpriteKey = null;
   let activeTransition = null;
   let activePlayback = null;
@@ -474,16 +495,18 @@ export function buildStageContextSnapshot(
       const imageDef = findImageDef(state, node);
       const imageName = `${node.imageName || imageDef?.name || ""}`.trim();
       const defBase = extractImageDefinitionBaseProps(imageDef);
-
-      // Ren'Py `window auto`: scene/show/hide auto-hides the dialogue box when switching visuals
-      if (windowExplicitMode === "auto") {
-        windowVisible = false;
-      }
       menuOverlay = null;
 
       if (mode === "scene") {
+        // Real Ren'Py `000window.rpy`: `"scene"` IS in `config.window_auto_hide` and clears all sprites
         spriteMap.clear();
         activeSpriteKey = null;
+        dialogue = null;
+        if (windowAuto) {
+          persistentWindow = false;
+        }
+        windowVisible = persistentWindow;
+
         if (imageName) {
           const asset = assetLoader
             ? assetLoader.resolveImageAsset(imageDef, imageName, { isBackground: true })
@@ -528,10 +551,19 @@ export function buildStageContextSnapshot(
           };
         }
       } else if (mode === "hide") {
-        const tag = getImagePrimaryTag(imageName, node.imageAlias);
-        spriteMap.delete(tag);
+        // Real Ren'Py: `"hide"` is NOT in `config.window_auto_hide` — previous dialogue & window persist!
+        windowVisible = persistentWindow;
+        if (imageName || node.imageAlias) {
+          const tag = getImagePrimaryTag(imageName, node.imageAlias);
+          spriteMap.delete(tag);
+        }
       } else {
-        // show: persists on stage across all following dialogue/menu/pause nodes until `scene` or `hide`!
+        // Real Ren'Py: `"show"` is NOT in `config.window_auto_hide` — previous dialogue & window persist!
+        windowVisible = persistentWindow;
+        if (!imageName && !imageDef && !isTarget) {
+          // Ignore unconfigured upstream Show blocks so they don't inject phantom placeholders
+          return;
+        }
         const tag = getImagePrimaryTag(imageName, node.imageAlias);
         const prev = spriteMap.get(tag);
         const asset = assetLoader
@@ -581,6 +613,7 @@ export function buildStageContextSnapshot(
       }
     } else if (node.type === "camera") {
       menuOverlay = null;
+      windowVisible = persistentWindow;
       if (node.cameraReset) {
         camera = {
           transform: normalizeStageTransform(null, "truecenter"),
@@ -609,6 +642,10 @@ export function buildStageContextSnapshot(
         activeSpriteKey = "__camera__";
       }
     } else if (node.type === "dialogue") {
+      // Real Ren'Py `000window.rpy`: `"say"` IS in `config.window_auto_show`, and always renders while speaking
+      if (windowAuto) {
+        persistentWindow = true;
+      }
       windowVisible = true;
       menuOverlay = null;
       const charDef = (state?.characters || []).find((c) => c.id === node.dialogueCharacterId);
@@ -618,10 +655,14 @@ export function buildStageContextSnapshot(
         : "";
       const speakerColor = charDef?.whoColor || charDef?.color || "";
       const whatColor = charDef?.whatColor || "";
-      const firstLine = (Array.isArray(node.dialogueLines) && node.dialogueLines.length)
-        ? node.dialogueLines[0]?.text
-        : `${node.content || ""}`.split(/\r?\n\s*\r?\n/)[0];
-      const fullText = `${charDef?.whatPrefix || ""}${`${firstLine || "..."}`.trim()}${charDef?.whatSuffix || ""}`;
+      const lineTexts = (Array.isArray(node.dialogueLines) && node.dialogueLines.length)
+        ? node.dialogueLines.map((l) => `${l?.text || ""}`.trim()).filter(Boolean)
+        : `${node.content || ""}`.split(/\r?\n\s*\r?\n/).map((s) => s.trim()).filter(Boolean);
+      // When this dialogue is upstream of a later node, the last spoken line is what stays on screen
+      const activeLine = lineTexts.length
+        ? (isTarget ? lineTexts[0] : lineTexts[lineTexts.length - 1])
+        : "...";
+      const fullText = `${charDef?.whatPrefix || ""}${activeLine}${charDef?.whatSuffix || ""}`;
       dialogue = {
         nodeId: node.id,
         speaker: speakerName,
@@ -633,6 +674,10 @@ export function buildStageContextSnapshot(
     } else if (node.type === "menu") {
       const prompt = `${node.menuPrompt || ""}`.trim();
       if (prompt) {
+        // Real Ren'Py: `"menu-with-caption"` IS in `config.window_auto_show`
+        if (windowAuto) {
+          persistentWindow = true;
+        }
         windowVisible = true;
         dialogue = {
           nodeId: node.id,
@@ -642,6 +687,15 @@ export function buildStageContextSnapshot(
           text: prompt,
           sideImage: null,
         };
+      } else {
+        // Real Ren'Py: captionless `"menu"` IS in `config.window_auto_hide`
+        if (windowAuto) {
+          persistentWindow = false;
+        }
+        windowVisible = persistentWindow;
+        if (!persistentWindow) {
+          dialogue = null;
+        }
       }
       menuOverlay = {
         nodeId: node.id,
@@ -650,21 +704,50 @@ export function buildStageContextSnapshot(
           text: `${c.text || ""}`.trim() || `Choice ${idx + 1}`,
         })),
       };
+    } else if (node.type === "screen") {
+      menuOverlay = null;
+      // Real Ren'Py: `"call screen"` IS in `config.window_auto_hide`, while `show screen` / `hide screen` are not
+      if (node.screenMode === "call" && windowAuto) {
+        persistentWindow = false;
+        dialogue = null;
+      }
+      windowVisible = persistentWindow;
     } else if (node.type === "pause") {
       menuOverlay = null;
       if (node.pauseWindowAction === "hide") {
-        windowExplicitMode = "hide";
-        windowVisible = false;
+        windowAuto = false;
+        persistentWindow = false;
+        dialogue = null;
       } else if (node.pauseWindowAction === "show") {
-        windowExplicitMode = "show";
-        windowVisible = true;
+        windowAuto = false;
+        persistentWindow = true;
       } else if (node.pauseWindowAction === "auto") {
-        windowExplicitMode = "auto";
+        windowAuto = true;
       }
+      windowVisible = persistentWindow;
+    } else if (node.type === "raw") {
+      menuOverlay = null;
+      const rawLines = `${node.content || ""}`.split(/\r?\n/).map((l) => l.trim());
+      rawLines.forEach((line) => {
+        if (/^window\s+hide\b/.test(line)) {
+          windowAuto = false;
+          persistentWindow = false;
+          dialogue = null;
+        } else if (/^window\s+show\b/.test(line)) {
+          windowAuto = false;
+          persistentWindow = true;
+        } else if (/^window\s+auto\b/.test(line)) {
+          windowAuto = true;
+        }
+      });
+      windowVisible = persistentWindow;
     } else if (node.type === "animation") {
+      windowVisible = persistentWindow;
       if (isTarget || stepIndex === path.length - 1) {
         activeTransition = node.animationTransition || "dissolve";
       }
+    } else {
+      windowVisible = persistentWindow;
     }
   });
 
@@ -685,6 +768,8 @@ export function buildStageContextSnapshot(
     dialogue,
     menuOverlay,
     windowVisible,
+    windowAuto,
+    persistentWindow,
     activeSpriteKey,
     activeTransition,
     activePlayback,
