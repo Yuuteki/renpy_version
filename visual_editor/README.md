@@ -6,10 +6,12 @@ opened from the Ren'Py launcher.
 Current responsibilities:
 
 - `index.html`: main visual script editor, resource panels, graph canvas, and export controls
-- `gui_editor.html`: GUI-focused editor for styles, screens, config, Python UI helpers, cursors, shaders, and extras
-- `styles.css`: shared dark UI styling for the visual editor
-- `app.js`: main project state, block graph editing, code generation, launcher bridge sync, and `.rpy` export
-- `gui_editor.js`: GUI editor state management, previews, diagnostics, and shared project-state persistence
+- `gui_editor.html`: GUI-focused editor for styles, screens, config, Python UI helpers, cursors, shaders, extras, and diagnostics
+- `styles.css` & `gui_editor.css`: shared dark studio UI styling and motion tokens for both editors
+- `app.js` & `studio_ux.js`: main project state, block graph editing, centered node spawning, pan/zoom/minimap/auto-layout, undo/redo, command palette, code generation, launcher bridge sync, and `.rpy` export
+- `gui_editor.js` & `gui_editor_ux.js`: GUI editor state management, live previews, quick list filters, code copy helpers, diagnostics, and shared project-state persistence
+- `i18n.js`: English (`en`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`) localization layer
+- `fonts/`: self-hosted `IBM Plex Sans` and `JetBrains Mono` variable fonts
 
 Current behavior:
 

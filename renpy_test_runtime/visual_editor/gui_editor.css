@@ -1,97 +1,140 @@
-.gui-shell {
-  height: 100vh;
-  padding: 18px;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 18px;
+/* Ren'Py GUI Editor — Studio Workbench Stylesheet */
+
+.gui-shell ~ .studio-toast-stack {
+  top: auto;
+  bottom: 18px;
+  left: auto;
+  right: 18px;
+  transform: none;
+  align-items: flex-end;
 }
 
+.gui-shell {
+  height: 100dvh;
+  padding: 12px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  overflow: hidden;
+}
+
+/* Compact Single-Row Studio Header Bar */
 .gui-topbar {
+  position: relative;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 22px 24px;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 14px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  border-radius: 24px;
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(18px);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow), var(--specular-top);
+  backdrop-filter: blur(22px) saturate(145%);
 }
 
-.gui-topbar-copy {
-  display: grid;
-  gap: 8px;
-}
-
-.gui-topbar-copy h1 {
-  margin: 0;
-  font-size: 32px;
-}
-
-.gui-status-text {
-  margin: 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.gui-sync-pills {
+.gui-topbar-left {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
-.gui-sync-pill {
+.gui-back-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--text);
-  font-size: 12px;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px 0 9px;
+  white-space: nowrap;
+  flex: 0 0 auto;
 }
 
-.gui-sync-pill::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.22);
+.gui-back-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.gui-sync-pill.is-good::before {
-  background: #61d39b;
+.gui-topbar-divider {
+  width: 1px;
+  height: 22px;
+  background: var(--panel-border);
+  flex: 0 0 auto;
 }
 
-.gui-sync-pill.is-warn::before {
-  background: #f0b35f;
+.gui-topbar-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
-.gui-sync-pill.is-bad::before {
-  background: #f08a8a;
+.gui-topbar-titles {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
 }
 
-.gui-eyebrow {
+.gui-topbar-titles h1 {
   margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.gui-project-path-inline {
+  margin: 0;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
+  background: rgba(12, 14, 20, 0.72);
+  border: 1px solid var(--panel-border);
+  font-family: var(--font-mono);
   font-size: 12px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
   color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: min(360px, 30vw);
 }
 
 .gui-topbar-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  flex: 0 0 auto;
 }
+
+.gui-language-control {
+  display: inline-flex;
+  align-items: center;
+}
+
+.gui-save-btn {
+  height: 34px;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Main Workbench Layout
+   ========================================================================== */
 
 .gui-layout {
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(220px, 248px) minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: 214px minmax(0, 1fr);
+  gap: 12px;
 }
 
 .gui-nav-panel,
@@ -100,43 +143,84 @@
   min-height: 0;
   background: var(--panel);
   border: 1px solid var(--panel-border);
-  border-radius: 24px;
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(18px);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow), var(--specular-top);
+  backdrop-filter: blur(22px) saturate(145%);
 }
 
+/* Left Navigation Sidebar */
 .gui-nav-panel {
-  padding: 18px;
+  padding: 12px;
   overflow: hidden;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 18px;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .gui-nav-stack {
+  position: relative;
   min-height: 0;
-  overflow: auto;
-  padding-right: 2px;
+  overflow-y: auto;
   display: grid;
-  gap: 10px;
+  gap: 4px;
   align-content: start;
+}
+
+.gui-nav-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: 20px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform var(--dur-base) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.gui-nav-indicator.is-visible {
+  opacity: 1;
 }
 
 .gui-nav-button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   min-width: 0;
   width: 100%;
-  padding: 14px 16px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.025);
-  color: var(--text);
+  padding: 9px 10px 9px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.gui-nav-button span {
+.gui-nav-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.gui-nav-label svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.78;
+}
+
+.gui-nav-label > span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -145,60 +229,43 @@
 
 .gui-nav-button strong {
   flex: 0 0 auto;
-  min-width: 28px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
+  min-width: 24px;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.055);
   text-align: center;
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gui-nav-button:hover:not(.is-active) {
+    background: rgba(255, 255, 255, 0.045);
+    color: var(--text);
+  }
 }
 
 .gui-nav-button.is-active {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.14);
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.gui-nav-button.is-active svg {
+  color: var(--accent-strong);
+  opacity: 1;
 }
 
 .gui-nav-button.is-active strong {
-  color: var(--accent-strong);
+  background: rgba(242, 109, 91, 0.24);
+  color: #ffe0da;
 }
 
-.gui-nav-note {
-  position: relative;
-  padding: 14px 16px;
-  padding-right: 44px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.gui-nav-note p {
-  margin: 0;
-}
-
-.gui-nav-note-dismiss {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 26px;
-  height: 26px;
-  padding: 0;
-  border-radius: 999px;
-  display: inline-grid;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--muted);
-}
-
-.gui-nav-note-dismiss:hover {
-  color: var(--text);
-  background: rgba(255, 255, 255, 0.11);
-}
+/* ==========================================================================
+   3-Column Section Workbench
+   ========================================================================== */
 
 .gui-content {
   min-width: 0;
@@ -209,11 +276,12 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  animation: studioPanelIn var(--dur-fast) var(--ease-out);
 }
 
 #extrasSection {
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
   padding-right: 2px;
 }
 
@@ -221,25 +289,37 @@
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) 360px;
-  gap: 18px;
+  grid-template-columns: 264px minmax(0, 1fr) 356px;
+  gap: 12px;
+}
+
+.gui-section-grid-wide {
+  grid-template-columns: 264px minmax(0, 1.1fr) 396px;
+}
+
+.gui-section-grid-diagnostics {
+  grid-template-columns: minmax(0, 1fr) 380px;
 }
 
 .gui-column {
   min-height: 0;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: 16px;
-  padding: 18px;
+  gap: 12px;
+  padding: 15px;
 }
 
 .gui-list-column {
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .gui-detail-column {
-  grid-template-rows: minmax(0, 1fr);
-  overflow: auto;
+  display: block;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .gui-preview-column {
@@ -251,110 +331,215 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--panel-border);
 }
 
-.gui-panel-header h2,
+.gui-panel-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
 .gui-style-panel-header h3 {
   margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .gui-panel-header p,
 .gui-style-panel-header p,
 .gui-empty-detail,
 .gui-placeholder-panel p {
-  margin: 6px 0 0;
+  margin: 3px 0 0;
   color: var(--muted);
-  line-height: 1.6;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .gui-panel-header-tight {
   margin-bottom: 4px;
 }
 
-.gui-style-list {
+/* Quick List Search Input (Injected by gui_editor_ux.js) */
+.gui-filter-wrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.gui-filter-wrap svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 13px;
+  height: 13px;
+  color: var(--text-faint);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.gui-filter-input {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px 0 30px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--field-border);
+  background: var(--input);
+  color: var(--text);
+  font-size: 12.5px;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+}
+
+.gui-filter-input::placeholder {
+  color: var(--text-faint);
+}
+
+.gui-filter-input:focus {
+  outline: none;
+  border-color: var(--field-border-focus);
+  outline: 2px solid rgba(242, 109, 91, 0.45); outline-offset: 0;
+}
+
+.gui-style-list,
+.gui-entity-list {
+  flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
   padding-right: 2px;
+  margin-top: 0;
 }
 
 .gui-bottom-button {
   width: 100%;
+  flex: 0 0 auto;
 }
 
 .gui-empty-detail,
 .gui-placeholder-panel {
-  padding: 28px;
+  padding: 24px 18px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--panel-border);
+  background: rgba(255, 255, 255, 0.015);
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .gui-style-basics {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
+/* Sliding Segmented Prefix Tabs */
 .gui-prefix-toolbar {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .gui-prefix-tabs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: rgba(12, 14, 20, 0.78);
+  border: 1px solid var(--panel-border);
+}
+
+.gui-prefix-slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 200ms var(--ease-out),
+    width 200ms var(--ease-out),
+    height 200ms var(--ease-out),
+    opacity 150ms var(--ease-out);
 }
 
 .gui-prefix-tab {
-  padding: 9px 14px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--text);
+  position: relative;
+  z-index: 1;
+  padding: 6px 11px;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gui-prefix-tab:hover:not(.is-active) {
+    color: var(--text);
+  }
 }
 
 .gui-prefix-tab.is-active {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.18);
+  color: var(--accent-strong);
+  font-weight: 600;
 }
 
+.gui-prefix-tabs:not(.has-slider) .gui-prefix-tab.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+/* Style & Property Panels (Grouped with Subtle Surface Separation, No Nested Cages) */
 .gui-style-panels {
   display: grid;
-  gap: 16px;
+  gap: 14px;
 }
 
 .gui-style-panel {
   display: grid;
-  gap: 14px;
-  padding: 16px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.022);
+  border: 1px solid var(--panel-border);
 }
 
 .gui-style-panel.is-emphasized {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.045);
+  border-color: var(--accent-border);
+  background: rgba(242, 109, 91, 0.045);
 }
 
 .gui-style-panel-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .gui-property-grid {
   display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
 
 .gui-property-field {
   display: grid;
-  gap: 8px;
-  padding: 14px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.02);
+  gap: 6px;
+  padding: 10px 11px;
+  border-radius: var(--radius-sm);
+  background: rgba(12, 14, 20, 0.48);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
@@ -362,24 +547,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .gui-property-field-header strong {
-  font-size: 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .gui-property-type {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-faint);
 }
 
 .gui-property-help {
   margin: 0;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--muted);
 }
 
@@ -387,17 +573,18 @@
 .gui-bool-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .gui-color-row input[type="color"] {
-  width: 52px;
-  min-width: 52px;
-  height: 44px;
-  padding: 4px;
-  border-radius: 12px;
+  width: 38px;
+  min-width: 38px;
+  height: var(--field-height);
+  padding: 3px;
+  border-radius: var(--field-radius);
   border: 1px solid var(--field-border);
   background: var(--input);
+  cursor: pointer;
 }
 
 .gui-color-row input[type="text"] {
@@ -408,18 +595,26 @@
 .gui-property-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 6px;
   align-content: flex-start;
-  min-height: 76px;
+  min-height: 44px;
 }
 
 .gui-property-pill {
-  padding: 8px 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: var(--muted);
+  padding: 4px 9px;
+  border-radius: var(--radius-xs);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--panel-border);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
   font-size: 12px;
+}
+
+.gui-preview-column .code-preview-wrap {
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .gui-preview-column .code-preview {
@@ -428,17 +623,24 @@
   overflow: auto;
 }
 
-.gui-section-grid-wide {
-  grid-template-columns: 280px minmax(0, 1.1fr) 400px;
+.gui-preview-column .code-preview:empty::before {
+  content: "# Select or create an item to preview generated Ren'Py code";
+  color: var(--text-faint);
+  font-style: italic;
 }
 
-.gui-section-grid-diagnostics {
-  grid-template-columns: minmax(0, 1fr) 380px;
+html[lang="zh-CN"] .gui-preview-column .code-preview:empty::before {
+  content: "# 选择或新建条目以预览生成的 Ren'Py 代码";
 }
 
+html[lang="zh-TW"] .gui-preview-column .code-preview:empty::before {
+  content: "# 選擇或建立項目以預覽產生的 Ren'Py 程式碼";
+}
+
+/* Entity Cards, Tree & Extras */
 .gui-screen-editor {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   align-content: start;
 }
 
@@ -450,17 +652,18 @@
 
 .gui-screen-delete-actions {
   justify-content: flex-start;
-  padding-top: 2px;
+  padding-top: 4px;
 }
 
 .gui-info-banner {
   margin: 0;
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(88, 166, 255, 0.18);
-  background: rgba(88, 166, 255, 0.08);
-  color: var(--text);
-  line-height: 1.6;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--info-border);
+  background: var(--info-bg);
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  line-height: 1.5;
 }
 
 .gui-screen-tree-header {
@@ -470,55 +673,60 @@
 }
 
 .gui-screen-tree-panel .gui-tree {
-  max-height: 420px;
-  overflow: auto;
-  padding-right: 2px;
-}
-
-.gui-entity-list {
-  min-height: 0;
-  overflow: auto;
+  max-height: 380px;
+  overflow-y: auto;
   padding-right: 2px;
 }
 
 .gui-extras-stack {
   display: grid;
-  gap: 18px;
+  gap: 14px;
   align-content: start;
 }
 
 .gui-extra-entity-layout {
   display: grid;
-  gap: 18px;
-  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 14px;
+  grid-template-columns: 260px minmax(0, 1fr);
   align-items: start;
 }
 
 .gui-extra-entity-list,
 .gui-extra-entity-detail {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   align-content: start;
   min-width: 0;
 }
 
 .gui-entity-card {
   display: grid;
-  gap: 6px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border);
   background: rgba(255, 255, 255, 0.025);
   cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gui-entity-card:hover:not(.is-active) {
+    background: rgba(255, 255, 255, 0.05);
+    border-color: var(--panel-border-strong);
+  }
 }
 
 .gui-entity-card strong {
-  font-size: 15px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .gui-entity-card span {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .gui-entity-card .gui-entity-flag {
@@ -526,39 +734,14 @@
 }
 
 .gui-entity-card.is-active {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 
 .gui-stack-actions {
   display: grid;
-  gap: 10px;
-}
-
-.gui-list-column > .gui-stack-actions {
-  max-height: min(32vh, 280px);
-  overflow: auto;
-  padding-right: 2px;
-  scrollbar-gutter: stable;
-}
-
-#configSection .gui-list-column > .gui-stack-actions,
-#pythonUiSection .gui-list-column > .gui-stack-actions,
-#cursorsSection .gui-list-column > .gui-stack-actions {
-  max-height: none;
-  overflow: visible;
-  padding-right: 0;
-  scrollbar-gutter: auto;
-}
-
-#configSection .gui-list-column > .gui-stack-actions button,
-#pythonUiSection .gui-list-column > .gui-stack-actions button,
-#cursorsSection .gui-list-column > .gui-stack-actions button {
-  min-height: 38px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  font-size: 13px;
-  line-height: 1.25;
+  gap: 8px;
+  flex: 0 0 auto;
 }
 
 .gui-create-dropdown {
@@ -568,25 +751,23 @@
 
 .gui-create-dropdown-summary {
   width: 100%;
-  min-height: 44px;
-  padding: 11px 16px;
-  border-radius: 999px;
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   background: var(--accent);
-  color: #0a0b0d;
+  color: var(--accent-ink);
   cursor: pointer;
   font-weight: 600;
-  line-height: 1.35;
+  font-size: 13px;
   list-style: none;
-  transition: transform 120ms ease, background 120ms ease;
-}
-
-.gui-create-dropdown-summary:hover {
-  transform: translateY(-1px);
-  background: var(--accent-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 2px 8px rgba(0, 0, 0, 0.34);
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
 }
 
 .gui-create-dropdown-summary::-webkit-details-marker {
@@ -595,12 +776,12 @@
 
 .gui-create-dropdown-summary::after {
   content: "";
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg) translateY(-2px);
-  opacity: 0.78;
+  width: 6px;
+  height: 6px;
+  border-right: 1.8px solid currentColor;
+  border-bottom: 1.8px solid currentColor;
+  transform: rotate(45deg) translateY(-1px);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .gui-create-dropdown[open] .gui-create-dropdown-summary::after {
@@ -611,35 +792,31 @@
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(100% + 10px);
-  z-index: 10;
+  bottom: calc(100% + 8px);
+  z-index: 20;
   display: grid;
-  gap: 8px;
-  max-height: min(48vh, 280px);
-  overflow: auto;
-  padding: 10px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(24, 26, 31, 0.98);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(18px);
+  gap: 5px;
+  max-height: min(46vh, 260px);
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border-strong);
+  background: var(--panel-solid);
+  box-shadow: var(--shadow-lg), var(--specular-top);
+  transform-origin: bottom center;
+  animation: studioPanelIn 140ms var(--ease-out);
 }
 
 .gui-create-dropdown-menu button {
   width: 100%;
 }
 
-.gui-stack-actions > * {
-  min-width: 0;
-  max-width: 100%;
-}
-
 .gui-compact-label {
   display: grid;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .gui-compact-label select,
@@ -647,82 +824,62 @@
 .gui-compact-label textarea {
   width: 100%;
   min-width: 0;
-  max-width: 100%;
-}
-
-.gui-stack-actions button,
-.gui-bottom-button {
-  min-width: 0;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  line-height: 1.35;
 }
 
 .gui-inline-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px;
   align-items: end;
 }
 
 .gui-inline-fields {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
-.gui-nested-list {
+.gui-nested-list,
+.gui-chip-list,
+.gui-tree,
+.gui-tree-node,
+.gui-tree-children,
+.gui-diagnostics-list {
   display: grid;
-  gap: 12px;
+  gap: 8px;
+  align-content: start;
 }
 
-.gui-nested-card {
+.gui-nested-card,
+.gui-replay-chip,
+.gui-diagnostic-card {
   display: grid;
-  gap: 14px;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.03);
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border);
+  background: rgba(12, 14, 20, 0.5);
 }
 
 .gui-nested-card-header {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   align-items: start;
 }
 
 .gui-nested-card-header > div {
   display: grid;
-  gap: 5px;
+  gap: 3px;
   min-width: 0;
 }
 
-.gui-nested-card-header span {
+.gui-nested-card-header span,
+.gui-replay-chip span,
+.gui-diagnostic-card span {
   color: var(--muted);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.gui-chip-list {
-  display: grid;
-  gap: 12px;
-}
-
-.gui-replay-chip {
-  display: grid;
-  gap: 6px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.gui-replay-chip span {
-  color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .gui-replay-chip code {
@@ -735,118 +892,121 @@
   display: flex;
   align-items: end;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   padding-top: 8px;
   margin-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--panel-border);
 }
 
 .gui-section-subheader h3 {
   margin: 0;
+  font-size: 13.5px;
 }
 
 .gui-section-subheader p {
-  margin: 6px 0 0;
+  margin: 3px 0 0;
+  font-size: 12px;
   color: var(--muted);
-}
-
-.gui-tree {
-  display: grid;
-  gap: 10px;
-}
-
-.gui-tree-node {
-  display: grid;
-  gap: 10px;
 }
 
 .gui-tree-node-card {
   display: grid;
-  gap: 4px;
-  padding: 14px 16px;
-  margin-left: calc(var(--gui-depth, 0) * 18px);
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 2px;
+  padding: 9px 11px;
+  margin-left: calc(var(--gui-depth, 0) * 16px);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
   background: rgba(255, 255, 255, 0.025);
   color: var(--text);
   text-align: left;
 }
 
 .gui-tree-node-card.is-active {
-  border-color: rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
 }
 
 .gui-tree-node-meta {
+  font-family: var(--font-mono);
   color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12px;
 }
 
-.gui-tree-children {
-  display: grid;
-  gap: 10px;
+.gui-inline-empty {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--panel-border);
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.015);
+  font-size: 12.5px;
 }
 
-.gui-inline-empty,
-.gui-info-banner {
-  padding: 14px 16px;
-  border-radius: 16px;
-  border: 1px dashed rgba(255, 255, 255, 0.08);
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.02);
-}
+/* ==========================================================================
+   Ren'Py Cinema Stage Preview Surface
+   ========================================================================== */
 
 .gui-preview-surface {
-  min-height: 220px;
-  padding: 14px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.025);
+  min-height: 200px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(242, 109, 91, 0.08), transparent 64%),
+    rgba(9, 11, 16, 0.92);
   overflow: auto;
 }
 
 .gui-preview-device {
   min-height: 100%;
   display: grid;
-  gap: 12px;
-  padding: 18px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 10px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.09);
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015)),
-    rgba(0, 0, 0, 0.22);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01)),
+    rgba(13, 16, 23, 0.85);
 }
 
 .gui-preview-header {
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-strong);
 }
 
-.gui-preview-body {
+.gui-preview-body,
+.gui-preview-vbox,
+.gui-preview-fixed {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   align-content: start;
 }
 
 .gui-preview-text {
   color: var(--text);
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 .gui-preview-button {
-  padding: 12px 16px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.08);
+  padding: 9px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border-strong);
+  background: rgba(255, 255, 255, 0.07);
   color: var(--text);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gui-preview-button:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+  }
 }
 
 .gui-preview-imagebutton {
-  min-height: 56px;
+  min-height: 48px;
 }
 
 .gui-preview-frame,
@@ -854,46 +1014,36 @@
 .gui-preview-side,
 .gui-preview-logic {
   display: grid;
-  gap: 12px;
-  padding: 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.035);
-}
-
-.gui-preview-vbox {
-  display: grid;
-  gap: 12px;
+  gap: 10px;
+  padding: 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.03);
 }
 
 .gui-preview-hbox {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-}
-
-.gui-preview-fixed {
-  display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .gui-preview-grid {
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
 }
 
 .gui-preview-bar {
   position: relative;
-  height: 14px;
+  height: 10px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.08);
 }
 
 .gui-preview-bar.is-vertical {
-  width: 18px;
-  height: 88px;
+  width: 14px;
+  height: 82px;
 }
 
 .gui-preview-bar span {
@@ -901,7 +1051,7 @@
   inset: 0;
   width: 65%;
   border-radius: inherit;
-  background: linear-gradient(90deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.12));
+  background: linear-gradient(90deg, var(--accent), var(--accent-strong));
 }
 
 .gui-preview-bar.is-vertical span {
@@ -912,33 +1062,33 @@
 
 .gui-preview-input {
   width: 100%;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border-strong);
+  background: var(--input);
   color: var(--text);
 }
 
 .gui-preview-side-image {
   display: grid;
   justify-items: center;
-  gap: 10px;
-  width: min(180px, 100%);
-  padding: 14px 12px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
+  gap: 8px;
+  width: min(160px, 100%);
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.035);
 }
 
 .gui-preview-side-image-portrait {
   width: 100%;
-  max-width: 112px;
+  max-width: 96px;
   aspect-ratio: 3 / 4;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--panel-border);
   background:
-    radial-gradient(circle at 50% 28%, rgba(255, 255, 255, 0.28) 0 18%, transparent 19%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04));
+    radial-gradient(circle at 50% 28%, rgba(242, 109, 91, 0.28) 0 18%, transparent 19%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
 }
 
 .gui-preview-side-image span {
@@ -949,16 +1099,16 @@
 
 .gui-preview-add,
 .gui-preview-placeholder {
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px dashed rgba(255, 255, 255, 0.1);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--panel-border);
   color: var(--muted);
-  background: rgba(255, 255, 255, 0.02);
+  background: rgba(255, 255, 255, 0.018);
 }
 
 .gui-screen-preview-column {
-  grid-template-rows: auto minmax(220px, auto) minmax(220px, 1fr) auto;
-  overflow: auto;
+  grid-template-rows: auto minmax(200px, auto) minmax(180px, 1fr) auto;
+  overflow-y: auto;
 }
 
 .gui-screen-preview-column .code-preview,
@@ -968,7 +1118,7 @@
 #shadersSection .gui-preview-column .code-preview,
 #diagnosticsSection .gui-preview-column .code-preview {
   height: auto;
-  min-height: 220px;
+  min-height: 180px;
 }
 
 #configSection .gui-preview-column {
@@ -980,60 +1130,37 @@
   min-height: 0;
 }
 
-.gui-diagnostics-list {
-  display: grid;
-  gap: 10px;
-  align-content: start;
-}
-
-.gui-diagnostic-card {
-  display: grid;
-  gap: 6px;
-  padding: 14px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.gui-diagnostic-card strong {
-  margin: 0;
-}
-
-.gui-diagnostic-card span {
-  color: var(--muted);
-  line-height: 1.55;
-}
-
+/* Diagnostics Cards */
 .gui-diagnostic-card.is-error {
-  border-color: rgba(255, 110, 110, 0.24);
-  background: rgba(140, 32, 32, 0.18);
+  border-color: var(--bad-border);
+  background: var(--bad-bg);
 }
 
 .gui-diagnostic-card.is-warning {
-  border-color: rgba(255, 196, 104, 0.24);
-  background: rgba(128, 94, 26, 0.16);
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
 }
 
 .gui-diagnostic-card.is-info {
-  border-color: rgba(132, 170, 255, 0.2);
-  background: rgba(28, 48, 96, 0.16);
+  border-color: var(--info-border);
+  background: var(--info-bg);
 }
 
 .gui-placeholder-panel {
   height: 100%;
 }
 
-.gui-placeholder-panel h2 {
-  margin-top: 0;
-}
+/* ==========================================================================
+   Responsive Breakpoints
+   ========================================================================== */
 
-@media (max-width: 1500px) {
+@media (max-width: 1460px) {
   .gui-section-grid {
-    grid-template-columns: 260px minmax(0, 1fr) 320px;
+    grid-template-columns: 244px minmax(0, 1fr) 316px;
   }
 
   .gui-section-grid-wide {
-    grid-template-columns: 260px minmax(0, 1fr) 360px;
+    grid-template-columns: 244px minmax(0, 1fr) 348px;
   }
 }
 
@@ -1044,7 +1171,8 @@
 
   .gui-shell {
     height: auto;
-    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
   }
 
   .gui-layout {
@@ -1055,7 +1183,28 @@
     grid-template-rows: auto auto;
   }
 
-  .gui-section-grid {
+  .gui-nav-stack {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+
+  .gui-nav-indicator {
+    display: none;
+  }
+
+  .gui-nav-button {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 8px 11px;
+  }
+
+  .gui-section-grid,
+  .gui-section-grid-wide,
+  .gui-section-grid-diagnostics,
+  .gui-extra-entity-layout {
     grid-template-columns: 1fr;
     height: auto;
   }
@@ -1063,15 +1212,6 @@
   .gui-section {
     height: auto;
     overflow: visible;
-  }
-
-  .gui-section-grid-wide,
-  .gui-section-grid-diagnostics {
-    grid-template-columns: 1fr;
-  }
-
-  .gui-extra-entity-layout {
-    grid-template-columns: 1fr;
   }
 
   .gui-column,
@@ -1083,22 +1223,30 @@
 
 @media (max-width: 760px) {
   .gui-shell {
-    padding: 14px;
+    padding: 10px;
+    gap: 10px;
   }
 
   .gui-topbar {
-    padding: 18px;
-    align-items: flex-start;
-    flex-direction: column;
+    flex-wrap: wrap;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .gui-topbar-left {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .gui-topbar-divider,
+  .gui-project-path-inline {
+    display: none;
   }
 
   .gui-topbar-actions {
     width: 100%;
-    flex-direction: column;
-  }
-
-  .gui-topbar-actions button {
-    width: 100%;
+    justify-content: space-between;
   }
 
   .gui-style-basics,

@@ -1142,17 +1142,17 @@ const defaultStarterNodes = [
     id: "start",
     type: "start",
     title: "Start",
-    content: "Entry point for this visual script.",
-    x: 48,
-    y: 48,
+    content: "label start",
+    x: 64,
+    y: 140,
   },
   {
     id: "dialogue_1",
     type: "dialogue",
     title: "Opening Dialogue",
-    content: "Welcome to the visual editor prototype.",
-    x: 320,
-    y: 176,
+    content: "A new story begins here.",
+    x: 416,
+    y: 140,
   },
 ];
 
@@ -1165,7 +1165,14 @@ const defaultProjectState = {
       id: "label_start",
       label: "start",
       viewport: structuredClone(defaultViewport),
-      edges: [],
+      edges: [
+        {
+          id: "edge_starter_1",
+          fromNodeId: "start",
+          fromPortId: "output",
+          toNodeId: "dialogue_1",
+        },
+      ],
       nodes: structuredClone(defaultStarterNodes),
       selectedNodeId: "dialogue_1",
     },
@@ -1200,6 +1207,8 @@ let addBlockOpen = false;
 let panSession = null;
 let dragSession = null;
 let connectionSession = null;
+let spacePanActive = false;
+let lastPanMovedAt = 0;
 let contextMenuNodeId = null;
 let contextMenuLabelGraphId = null;
 let contextMenuImageDefinitionId = null;
@@ -1440,6 +1449,7 @@ function renderLocaleOptions(selectEl) {
   const locales = [
     { value: "en", label: t("ui.language.english") },
     { value: "zh-CN", label: t("ui.language.zhCN") },
+    { value: "zh-TW", label: t("ui.language.zhTW") },
   ];
 
   selectEl.innerHTML = locales.map((locale) => (
@@ -2706,6 +2716,7 @@ function saveState(message) {
   window.localStorage.setItem(storageKey, JSON.stringify(state, null, 2));
   queueBridgeStateSave();
   queueProjectHealthRefresh();
+  window.__renpyStudioHooks?.onSaveState?.(message || "");
 
   if (message) {
     setStatus(message);
@@ -2713,7 +2724,11 @@ function saveState(message) {
 }
 
 function setStatus(message) {
-  statusTextEl.textContent = i18n.translateText ? i18n.translateText(message) : message;
+  const localized = i18n.translateText ? i18n.translateText(message) : message;
+  if (statusTextEl) {
+    statusTextEl.textContent = localized;
+  }
+  window.__renpyStudioHooks?.onStatus?.(localized, message);
 }
 
 function setSidebarToggleLabel() {
@@ -2724,10 +2739,16 @@ function setSidebarToggleLabel() {
 
 function setSidebarState(nextOpen) {
   sidebarOpen = nextOpen;
+  if (sidebarOpen && window.innerWidth <= 900 && inspectorOpen) {
+    inspectorOpen = false;
+    inspectorSidebarEl.classList.remove("is-open");
+    addBlockDockEl.classList.remove("is-offset-for-inspector");
+  }
   sidebarEl.classList.toggle("is-open", sidebarOpen);
   sidebarToggleButton.classList.toggle("is-collapsed", !sidebarOpen);
   sidebarToggleButton.setAttribute("aria-expanded", String(sidebarOpen));
   setSidebarToggleLabel();
+  window.__renpyStudioHooks?.onPanelChange?.({ sidebarOpen, inspectorOpen, activeSidebarSectionId });
 }
 
 function setSidebarSection(sectionId) {
@@ -2743,6 +2764,8 @@ function setSidebarSection(sectionId) {
   collapsedRailButtonEls.forEach((button) => {
     button.classList.toggle("is-active", button.dataset.sidebarSection === activeSidebarSectionId);
   });
+
+  window.__renpyStudioHooks?.onPanelChange?.({ sidebarOpen, inspectorOpen, activeSidebarSectionId });
 }
 
 function openSidebarSection(sectionId) {
@@ -2752,8 +2775,16 @@ function openSidebarSection(sectionId) {
 
 function setInspectorState(nextOpen) {
   inspectorOpen = nextOpen;
+  if (inspectorOpen && window.innerWidth <= 900 && sidebarOpen) {
+    sidebarOpen = false;
+    sidebarEl.classList.remove("is-open");
+    sidebarToggleButton.classList.add("is-collapsed");
+    sidebarToggleButton.setAttribute("aria-expanded", "false");
+    setSidebarToggleLabel();
+  }
   inspectorSidebarEl.classList.toggle("is-open", inspectorOpen);
   addBlockDockEl.classList.toggle("is-offset-for-inspector", inspectorOpen);
+  window.__renpyStudioHooks?.onPanelChange?.({ sidebarOpen, inspectorOpen, activeSidebarSectionId });
 }
 
 function setAddBlockState(nextOpen) {
@@ -6330,14 +6361,55 @@ function createConnectionPath(startX, startY, endX, endY) {
   };
 }
 
+const NODE_TYPE_ACCENTS = {
+  start: "#43d18d",
+  dialogue: "#f4b860",
+  image: "#56a8f5",
+  animation: "#f26d5b",
+  audio: "#38c9b0",
+  menu: "#f08c4b",
+  condition: "#7da2e0",
+  flow: "#e86f88",
+  screen: "#4cc2d9",
+  input: "#e3c059",
+  achievement: "#eab349",
+  python: "#9db4c8",
+};
+
+let hoveredEdgeId = null;
+let newlyAddedNodeId = null;
+
+function getNodeTypeAccent(nodeType) {
+  return NODE_TYPE_ACCENTS[nodeType] || "#f26d5b";
+}
+
+function getNodeTypeIconSvg(nodeType) {
+  const icons = {
+    start: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>`,
+    dialogue: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1.2-4.6A8 8 0 1 1 21 12Z"></path></svg>`,
+    image: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="8.5" cy="10" r="1.5"></circle><path d="m6 16 4.5-4.5 3 2.5 2.5-2.5L19 16"></path></svg>`,
+    animation: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path></svg>`,
+    audio: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4M9 7v10M13 5v14M17 8v8M21 11v2"></path></svg>`,
+    menu: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><circle cx="18" cy="17" r="2.2"></circle><path d="M8.2 6.6C12 7 12 8 15.8 8M8.2 7.4C12 10 11 17 15.8 17"></path></svg>`,
+    condition: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 9-8 9-8-9 8-9Z"></path></svg>`,
+    flow: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>`,
+    screen: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M9 9v11"></path></svg>`,
+    input: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v10H4z"></path><path d="M9 10v4"></path></svg>`,
+    achievement: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h8v3a4 4 0 0 1-8 0Z"></path><path d="M12 12v7M9 19h6"></path></svg>`,
+    python: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-5 6 5 6M16 6l5 6-5 6M13.5 4.5l-3 15"></path></svg>`,
+  };
+  return icons[nodeType] || icons.dialogue;
+}
+
 function drawArrowHead(context, angle, x, y, size, color) {
   context.save();
   context.translate(x, y);
   context.rotate(angle);
   context.beginPath();
   context.moveTo(0, 0);
-  context.lineTo(-size, size * 0.55);
-  context.lineTo(-size, -size * 0.55);
+  context.lineTo(-size, size * 0.48);
+  context.lineTo(-size * 0.72, 0);
+  context.lineTo(-size, -size * 0.48);
   context.closePath();
   context.fillStyle = color;
   context.fill();
@@ -6346,26 +6418,68 @@ function drawArrowHead(context, angle, x, y, size, color) {
 
 function drawConnection(context, startX, startY, endX, endY, options = {}) {
   const path = createConnectionPath(startX, startY, endX, endY);
-  const color = options.color || "rgba(206, 220, 241, 0.88)";
+  const startColor = options.startColor || options.color || "rgba(196, 206, 224, 0.72)";
+  const endColor = options.endColor || options.color || "rgba(164, 178, 204, 0.85)";
+  const isHighlighted = Boolean(options.highlighted);
+  const isHovered = Boolean(options.hovered);
+  const lineWidth = options.lineWidth || (isHovered ? 3.2 : isHighlighted ? 2.8 : 2.1);
+
+  let strokeStyle = startColor;
+  if (isHovered) {
+    strokeStyle = "#ff8270";
+  } else if (startColor !== endColor) {
+    const gradient = context.createLinearGradient(startX, startY, endX, endY);
+    gradient.addColorStop(0, startColor);
+    gradient.addColorStop(1, endColor);
+    strokeStyle = gradient;
+  }
 
   context.save();
-  context.beginPath();
-  context.moveTo(startX, startY);
-  context.bezierCurveTo(path.cp1X, path.cp1Y, path.cp2X, path.cp2Y, endX, endY);
-  context.lineWidth = options.lineWidth || 2.4;
-  context.strokeStyle = color;
   context.lineCap = "round";
   context.lineJoin = "round";
 
+  if (!options.dashed) {
+    context.beginPath();
+    context.moveTo(startX, startY);
+    context.bezierCurveTo(path.cp1X, path.cp1Y, path.cp2X, path.cp2Y, endX, endY);
+    context.lineWidth = lineWidth + 3;
+    context.strokeStyle = "rgba(8, 10, 14, 0.65)";
+    context.stroke();
+  }
+
+  if (isHovered || isHighlighted) {
+    context.beginPath();
+    context.moveTo(startX, startY);
+    context.bezierCurveTo(path.cp1X, path.cp1Y, path.cp2X, path.cp2Y, endX, endY);
+    context.lineWidth = lineWidth + 5;
+    context.strokeStyle = isHovered
+      ? "rgba(242, 109, 91, 0.24)"
+      : "rgba(255, 255, 255, 0.09)";
+    context.stroke();
+  }
+
+  context.beginPath();
+  context.moveTo(startX, startY);
+  context.bezierCurveTo(path.cp1X, path.cp1Y, path.cp2X, path.cp2Y, endX, endY);
+  context.lineWidth = lineWidth;
+  context.strokeStyle = strokeStyle;
+
   if (options.dashed) {
-    context.setLineDash([8, 8]);
+    context.setLineDash([7, 6]);
   }
 
   context.stroke();
   context.restore();
 
   const arrowAngle = Math.atan2(endY - path.cp2Y, endX - path.cp2X);
-  drawArrowHead(context, arrowAngle, endX, endY, options.arrowSize || 10, color);
+  drawArrowHead(
+    context,
+    arrowAngle,
+    endX,
+    endY,
+    options.arrowSize || (isHovered ? 11 : 9.5),
+    isHovered ? "#ff8270" : endColor,
+  );
 }
 
 function getConnectionPreviewEndpoint() {
@@ -6612,10 +6726,26 @@ function renderConnections() {
       return;
     }
 
-    drawConnection(context, start.x, start.y, end.x, end.y);
+    const fromNode = graph.nodes.find((node) => node.id === edge.fromNodeId);
+    const toNode = graph.nodes.find((node) => node.id === edge.toNodeId);
+    const isConnectedToSelection = Boolean(
+      graph.selectedNodeId
+      && (edge.fromNodeId === graph.selectedNodeId || edge.toNodeId === graph.selectedNodeId),
+    );
+    const isHovered = hoveredEdgeId === edge.id;
+    const fromAccent = getNodeTypeAccent(fromNode?.type);
+    const toAccent = getNodeTypeAccent(toNode?.type);
+
+    drawConnection(context, start.x, start.y, end.x, end.y, {
+      startColor: isConnectedToSelection ? fromAccent : "rgba(182, 194, 214, 0.62)",
+      endColor: isConnectedToSelection ? toAccent : "rgba(218, 226, 240, 0.78)",
+      highlighted: isConnectedToSelection,
+      hovered: isHovered,
+    });
   });
 
   if (!connectionSession || connectionSession.graphId !== graph.id) {
+    window.__renpyStudioHooks?.onConnectionsRendered?.();
     return;
   }
 
@@ -6630,11 +6760,12 @@ function renderConnections() {
 
   drawConnection(context, start.x, start.y, end.x, end.y, {
     color: connectionSession.targetNodeId
-      ? "rgba(97, 179, 255, 0.95)"
-      : "rgba(166, 176, 191, 0.7)",
+      ? "#ff8270"
+      : "rgba(242, 109, 91, 0.72)",
     dashed: !connectionSession.targetNodeId,
-    lineWidth: 2.2,
-    arrowSize: 9,
+    highlighted: Boolean(connectionSession.targetNodeId),
+    lineWidth: 2.4,
+    arrowSize: 10,
   });
 
   const sourcePort = graphNodesEl.querySelector(getPortSelector(
@@ -6653,12 +6784,13 @@ function renderConnections() {
 function renderViewport() {
   const graph = getActiveGraph();
   const { x, y, scale } = graph?.viewport || defaultViewport;
-  const gridSize = 28 * scale;
+  const gridSize = 24 * scale;
 
   graphNodesEl.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
   gridOverlayEl.style.backgroundSize = `${gridSize}px ${gridSize}px`;
   gridOverlayEl.style.backgroundPosition = `${x}px ${y}px`;
   renderConnections();
+  window.__renpyStudioHooks?.onViewport?.(graph?.viewport || defaultViewport);
 }
 
 function renderProjectInfo() {
@@ -6669,7 +6801,9 @@ function renderProjectInfo() {
 
   if (!projectPath) {
     projectPathEl.textContent = t("index.project_path.launcher_missing");
-    projectFilesEl.textContent = t("index.project_files.expected");
+    if (projectFilesEl) {
+      projectFilesEl.textContent = t("index.project_files.expected");
+    }
 
     if (takeoverLegacyFilesButton) {
       takeoverLegacyFilesButton.hidden = true;
@@ -6677,7 +6811,7 @@ function renderProjectInfo() {
     }
 
     if (takeoverLegacyFilesNoteEl) {
-      takeoverLegacyFilesNoteEl.textContent = t("index.takeover.note.open_from_launcher");
+      takeoverLegacyFilesNoteEl.classList.add("hidden");
     }
 
     renderProjectHealth();
@@ -6685,8 +6819,10 @@ function renderProjectInfo() {
   }
 
   projectPathEl.textContent = projectPath;
-  projectFilesEl.textContent =
-    `${projectPath}/visual_editor/project.json | ${projectPath}/game/generated_visual_editor.rpy`;
+  if (projectFilesEl) {
+    projectFilesEl.textContent =
+      `${projectPath}/visual_editor/project.json | ${projectPath}/game/generated_visual_editor.rpy`;
+  }
 
   if (takeoverLegacyFilesButton) {
     takeoverLegacyFilesButton.hidden = isLegacyGuiTakenOver;
@@ -6695,13 +6831,15 @@ function renderProjectInfo() {
 
   if (takeoverLegacyFilesNoteEl) {
     if (!hasBridge) {
-      takeoverLegacyFilesNoteEl.textContent = t("index.takeover.note.bridge_required");
+      takeoverLegacyFilesNoteEl.classList.add("hidden");
     } else if (takeoverMeta?.takenOver) {
       const backupRoot = `${takeoverMeta.backupRoot || ""}`.trim();
+      takeoverLegacyFilesNoteEl.classList.remove("hidden");
       takeoverLegacyFilesNoteEl.innerHTML = backupRoot
         ? t("index.takeover.note.active_with_backup_html", { backupRoot: escapeHtml(backupRoot) })
         : t("index.takeover.note.active_default_html");
     } else {
+      takeoverLegacyFilesNoteEl.classList.remove("hidden");
       takeoverLegacyFilesNoteEl.innerHTML = t("index.takeover.default_html");
     }
   }
@@ -11633,10 +11771,6 @@ function renderGuiEditorPanel() {
       title: "Replay / Music / Gallery",
       value: `${replayLabelCount} / ${guiState.musicRooms.length} / ${guiState.galleries.length}`,
     },
-    {
-      title: t("health.gui.last_section"),
-      value: getGuiSectionLabel(rememberedGuiSectionId || "stylesSection"),
-    },
   ];
 
   guiEditorProjectSummaryEl.innerHTML = stats.map((stat) => `
@@ -11706,6 +11840,7 @@ function renderGraph() {
     el.type = "button";
     el.className = "graph-node";
     el.dataset.nodeId = node.id;
+    el.dataset.nodeType = node.type;
 
     if (isMenuNode) {
       el.classList.add("graph-node-menu");
@@ -11719,11 +11854,24 @@ function renderGraph() {
       el.classList.add("is-selected");
     }
 
+    if (newlyAddedNodeId && node.id === newlyAddedNodeId) {
+      el.classList.add("is-newly-added");
+      newlyAddedNodeId = null;
+    }
+
     el.style.left = `${node.x}px`;
     el.style.top = `${node.y}px`;
 
+    const nodeHeaderMarkup = `
+      <div class="node-header-bar">
+        <span class="node-type-icon">${getNodeTypeIconSvg(node.type)}</span>
+        <p class="node-type">${escapeHtml(display.typeLabel)}</p>
+      </div>
+    `;
+
     el.innerHTML = isMenuNode
       ? `
+        ${nodeHeaderMarkup}
         <div class="menu-node-choice-list">
           ${menuChoicesMarkup}
         </div>
@@ -11731,28 +11879,38 @@ function renderGraph() {
       `
       : isConditionNode
         ? `
+          ${nodeHeaderMarkup}
           <div class="condition-node-clause-list">
             ${conditionClausesMarkup}
           </div>
           ${hasInputPort ? `<span class="node-port node-port-input" data-node-id="${escapeHtml(node.id)}" data-port="input" data-port-id="input"></span>` : ""}
         `
       : `
-        <p class="node-type">${escapeHtml(display.typeLabel)}</p>
-        <h3 class="node-title">${escapeHtml(display.title || "Untitled Node")}</h3>
-        ${display.content ? `<p class="node-content">${escapeHtml(display.content)}</p>` : ""}
+        ${nodeHeaderMarkup}
+        <div class="node-body">
+          <h3 class="node-title">${escapeHtml(display.title || "Untitled Node")}</h3>
+          ${display.content ? `<p class="node-content">${escapeHtml(display.content)}</p>` : ""}
+        </div>
         ${hasInputPort ? `<span class="node-port node-port-input" data-node-id="${escapeHtml(node.id)}" data-port="input" data-port-id="input"></span>` : ""}
         ${hasOutputPort
           ? `<span class="node-port node-port-output" data-node-id="${escapeHtml(node.id)}" data-port="output" data-port-id="output"></span>`
           : ""}
       `;
 
+    el.addEventListener("dblclick", (event) => {
+      event.stopPropagation();
+      selectNode(node.id, el);
+      const activeForm = inspectorSidebarEl.querySelector(".inspector-form:not(.hidden)");
+      const firstEditable = activeForm?.querySelector("input:not([readonly]):not([type='hidden']), textarea:not([readonly]), select");
+      firstEditable?.focus();
+    });
+
     el.addEventListener("pointerdown", (event) => {
+      if (spacePanActive || event.button === 1) {
+        return;
+      }
       beginNodeDrag(event, node.id, el);
     });
-    el.addEventListener("pointermove", updateNodeDrag);
-    el.addEventListener("pointerup", endNodeDrag);
-    el.addEventListener("pointercancel", endNodeDrag);
-    el.addEventListener("lostpointercapture", endNodeDrag);
     el.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -11774,6 +11932,9 @@ function renderGraph() {
     const outputPorts = Array.from(el.querySelectorAll(".node-port-output"));
     outputPorts.forEach((outputPort) => {
       outputPort.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0 || spacePanActive) {
+          return;
+        }
         const fromPortId = outputPort.dataset.portId || getDefaultOutputPortId(node);
         const outgoingEdges = getOutgoingEdges(graph, node.id, { fromPortId });
 
@@ -11790,6 +11951,9 @@ function renderGraph() {
 
     const inputPort = el.querySelector(".node-port-input");
     inputPort?.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || spacePanActive) {
+        return;
+      }
       const incomingEdges = getIncomingEdges(graph, node.id);
       const existingEdge = incomingEdges[0];
 
@@ -12073,6 +12237,7 @@ function render() {
   renderInspector();
   renderViewport();
   applyCurrentLocale();
+  window.__renpyStudioHooks?.onRender?.();
 }
 
 function updateSelectedNode(patch) {
@@ -12890,6 +13055,8 @@ function selectNode(nodeId, element) {
   }
 
   renderInspector();
+  renderConnections();
+  window.__renpyStudioHooks?.onSelectionChange?.(nodeId);
 }
 
 function escapeHtml(value) {
@@ -12901,41 +13068,178 @@ function escapeHtml(value) {
     .replaceAll("'", "&#39;");
 }
 
+function isEditableTargetElement(target) {
+  if (!target || !(target instanceof Element)) {
+    return false;
+  }
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+function getViewportCenterWorldForNode(nodeType, graph) {
+  const rect = canvasEl.getBoundingClientRect();
+  const vp = graph?.viewport || defaultViewport;
+  const scale = vp.scale || 1;
+  const isDesktop = window.innerWidth > 900;
+
+  let leftInset = 16;
+  let rightInset = 16;
+  let topInset = 64;
+  let bottomInset = 64;
+
+  const topbarEl = document.getElementById("studioTopbar");
+  if (topbarEl) {
+    const topRect = topbarEl.getBoundingClientRect();
+    if (topRect.height > 0) {
+      topInset = Math.max(topInset, topRect.bottom - rect.top + 12);
+    }
+  }
+
+  const viewportBarEl = document.getElementById("canvasViewportBar");
+  if (viewportBarEl) {
+    const barRect = viewportBarEl.getBoundingClientRect();
+    if (barRect.height > 0) {
+      bottomInset = Math.max(bottomInset, rect.bottom - barRect.top + 12);
+    }
+  }
+
+  if (isDesktop) {
+    const railRight = sidebarCollapsedRailEl
+      ? sidebarCollapsedRailEl.getBoundingClientRect().right - rect.left
+      : 52;
+    if (sidebarOpen && sidebarEl) {
+      const sideRect = sidebarEl.getBoundingClientRect();
+      const restingRight = railRight + (sidebarEl.offsetWidth || 344) + 12;
+      leftInset = Math.max(leftInset, sideRect.right - rect.left + 16, restingRight + 16);
+    } else {
+      leftInset = Math.max(leftInset, railRight + 16);
+    }
+
+    // Reserve inspector width on desktop so newly created nodes remain dead-center after inspector opens
+    const inspectorWidth = inspectorSidebarEl?.offsetWidth || 326;
+    rightInset = Math.max(rightInset, inspectorWidth + 24);
+  } else if (sidebarCollapsedRailEl) {
+    const railRect = sidebarCollapsedRailEl.getBoundingClientRect();
+    leftInset = Math.max(leftInset, railRect.right - rect.left + 12);
+  }
+
+  const corridorWidth = Math.max(120, rect.width - leftInset - rightInset);
+  const corridorHeight = Math.max(120, rect.height - topInset - bottomInset);
+  const screenCenterX = leftInset + corridorWidth / 2;
+  const screenCenterY = topInset + corridorHeight / 2;
+
+  const nodeWidth = nodeType === "menu" ? 262 : nodeType === "condition" ? 274 : 238;
+  const nodeHeight = 112;
+
+  const baseX = (screenCenterX - vp.x) / scale - nodeWidth / 2;
+  const baseY = (screenCenterY - vp.y) / scale - nodeHeight / 2;
+
+  // Gently fan consecutive spawns around viewport center so stacked nodes stay clickable & visible
+  const cascadeOffsets = [
+    [0, 0],
+    [28, 24],
+    [56, 48],
+    [-28, -24],
+    [28, -24],
+    [-28, 24],
+    [84, 72],
+    [-56, -48],
+    [56, -48],
+    [-56, 48],
+  ];
+
+  let chosenX = baseX;
+  let chosenY = baseY;
+  const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
+
+  for (let i = 0; i < cascadeOffsets.length; i += 1) {
+    const candidateX = baseX + cascadeOffsets[i][0];
+    const candidateY = baseY + cascadeOffsets[i][1];
+    const overlaps = nodes.some(
+      (existing) => Math.abs(existing.x - candidateX) < 30 && Math.abs(existing.y - candidateY) < 26,
+    );
+    if (!overlaps) {
+      chosenX = candidateX;
+      chosenY = candidateY;
+      break;
+    }
+    if (i === cascadeOffsets.length - 1) {
+      const extraStep = ((nodes.length % 6) + 1) * 20;
+      chosenX = baseX + extraStep;
+      chosenY = baseY + extraStep;
+    }
+  }
+
+  if (window.__renpyStudioGridSnap) {
+    return {
+      x: Math.round(chosenX / 20) * 20,
+      y: Math.round(chosenY / 20) * 20,
+    };
+  }
+
+  return {
+    x: Math.round(chosenX),
+    y: Math.round(chosenY),
+  };
+}
+
 function beginPan(event) {
   const graph = getActiveGraph();
-
-  if (event.button !== 0) {
+  if (!graph) {
     return;
   }
 
-  if (!graph || event.target.closest(".graph-node")) {
+  const isMiddleButton = event.button === 1;
+  const isLeftButton = event.button === 0;
+  if (!isLeftButton && !isMiddleButton) {
     return;
   }
 
-  setInspectorState(false);
+  const clickedNode = Boolean(event.target.closest(".graph-node"));
+  if (clickedNode && !isMiddleButton && !spacePanActive) {
+    return;
+  }
+
+  // Stop any running camera glide and prevent browser text selection / native drag hijacking
+  window.__renpyStudioHooks?.onUserCameraInput?.();
+  event.preventDefault();
+
+  if (document.activeElement && isEditableTargetElement(document.activeElement)) {
+    document.activeElement.blur();
+  }
+
   setAddBlockState(false);
   setContextMenuState(false);
+  setLabelContextMenuState(false);
 
   panSession = {
     pointerId: event.pointerId,
+    button: event.button,
+    fromSpace: spacePanActive,
     startX: event.clientX,
     startY: event.clientY,
     originX: graph.viewport.x,
     originY: graph.viewport.y,
+    moved: false,
   };
 
   canvasEl.classList.add("is-panning");
-  canvasEl.setPointerCapture(event.pointerId);
+  try {
+    canvasEl.setPointerCapture(event.pointerId);
+  } catch {
+    // Window-level pointer listeners handle dragging even when capture is unavailable
+  }
 }
 
 function beginNodeDrag(event, nodeId, element) {
   const graph = getActiveGraph();
 
-  if (event.button !== 0) {
+  if (event.button !== 0 || spacePanActive) {
     return;
   }
 
   event.stopPropagation();
+  event.preventDefault();
 
   const node = graph?.nodes.find((currentNode) => currentNode.id === nodeId);
 
@@ -12957,7 +13261,11 @@ function beginNodeDrag(event, nodeId, element) {
   };
 
   element.classList.add("is-dragging");
-  element.setPointerCapture(event.pointerId);
+  try {
+    element.setPointerCapture(event.pointerId);
+  } catch {
+    // Window-level pointer listeners remain active
+  }
 }
 
 function updatePan(event) {
@@ -12967,12 +13275,23 @@ function updatePan(event) {
     return;
   }
 
+  if (event.pointerType === "mouse" && event.buttons === 0) {
+    endPan(event);
+    return;
+  }
+
   if (!graph) {
     return;
   }
 
-  graph.viewport.x = panSession.originX + (event.clientX - panSession.startX);
-  graph.viewport.y = panSession.originY + (event.clientY - panSession.startY);
+  const dx = event.clientX - panSession.startX;
+  const dy = event.clientY - panSession.startY;
+  if (!panSession.moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) {
+    panSession.moved = true;
+  }
+
+  graph.viewport.x = panSession.originX + dx;
+  graph.viewport.y = panSession.originY + dy;
   renderViewport();
 }
 
@@ -12980,6 +13299,11 @@ function updateNodeDrag(event) {
   const graph = getActiveGraph();
 
   if (!dragSession || event.pointerId !== dragSession.pointerId) {
+    return;
+  }
+
+  if (event.pointerType === "mouse" && event.buttons === 0) {
+    endNodeDrag(event);
     return;
   }
 
@@ -12996,8 +13320,15 @@ function updateNodeDrag(event) {
     dragSession.moved = true;
   }
 
-  node.x = Math.round(dragSession.originX + deltaX);
-  node.y = Math.round(dragSession.originY + deltaY);
+  const rawX = dragSession.originX + deltaX;
+  const rawY = dragSession.originY + deltaY;
+  if (window.__renpyStudioGridSnap) {
+    node.x = Math.round(rawX / 20) * 20;
+    node.y = Math.round(rawY / 20) * 20;
+  } else {
+    node.x = Math.round(rawX);
+    node.y = Math.round(rawY);
+  }
 
   dragSession.element.style.left = `${node.x}px`;
   dragSession.element.style.top = `${node.y}px`;
@@ -13005,27 +13336,63 @@ function updateNodeDrag(event) {
 }
 
 function endPan(event) {
-  if (!panSession || event.pointerId !== panSession.pointerId) {
+  if (!panSession || (event && event.pointerId !== undefined && event.pointerId !== panSession.pointerId)) {
     return;
   }
 
+  const finishedSession = panSession;
   panSession = null;
   canvasEl.classList.remove("is-panning");
+
+  try {
+    if (finishedSession.pointerId !== undefined && canvasEl.hasPointerCapture?.(finishedSession.pointerId)) {
+      canvasEl.releasePointerCapture(finishedSession.pointerId);
+    }
+  } catch {
+    // Ignore if already released
+  }
+
+  if (finishedSession.moved) {
+    lastPanMovedAt = Date.now();
+  } else if (finishedSession.button === 0 && !finishedSession.fromSpace) {
+    setInspectorState(false);
+  }
 }
 
 function endNodeDrag(event) {
-  if (!dragSession || event.pointerId !== dragSession.pointerId) {
+  if (!dragSession || (event && event.pointerId !== undefined && event.pointerId !== dragSession.pointerId)) {
     return;
   }
 
-  const node = findNode(dragSession.nodeId);
-  const moved = dragSession.moved;
+  const finishedDrag = dragSession;
+  const node = findNode(finishedDrag.nodeId);
+  const moved = finishedDrag.moved;
 
-  dragSession.element.classList.remove("is-dragging");
+  finishedDrag.element.classList.remove("is-dragging");
+  try {
+    if (finishedDrag.pointerId !== undefined && finishedDrag.element.hasPointerCapture?.(finishedDrag.pointerId)) {
+      finishedDrag.element.releasePointerCapture(finishedDrag.pointerId);
+    }
+  } catch {
+    // Ignore if already released
+  }
   dragSession = null;
 
   if (moved && node) {
     saveState(`Moved ${getNodeDisplay(node).title}.`);
+  }
+}
+
+function cancelActiveCanvasSessions() {
+  if (panSession) {
+    endPan();
+  }
+  if (dragSession) {
+    endNodeDrag();
+  }
+  if (spacePanActive) {
+    spacePanActive = false;
+    canvasEl.classList.remove("is-space-pan");
   }
 }
 
@@ -13035,6 +13402,8 @@ function zoomAtPoint(clientX, clientY, deltaY) {
   if (!graph) {
     return;
   }
+
+  window.__renpyStudioHooks?.onUserCameraInput?.();
 
   const rect = canvasEl.getBoundingClientRect();
   const nextScale = clampScale(graph.viewport.scale * Math.exp(-deltaY * 0.0015));
@@ -15136,10 +15505,32 @@ openGuiEditorButton?.addEventListener("click", () => {
   window.location.href = `./gui_editor.html${query}`;
 });
 canvasEl.addEventListener("pointerdown", beginPan);
-canvasEl.addEventListener("pointermove", updatePan);
-canvasEl.addEventListener("pointerup", endPan);
-canvasEl.addEventListener("pointercancel", endPan);
-canvasEl.addEventListener("lostpointercapture", endPan);
+canvasEl.addEventListener("dragstart", (event) => event.preventDefault());
+canvasEl.addEventListener("auxclick", (event) => {
+  if (event.button === 1) {
+    event.preventDefault();
+  }
+});
+window.addEventListener("pointermove", updatePan);
+window.addEventListener("pointerup", endPan);
+window.addEventListener("pointercancel", endPan);
+window.addEventListener("pointermove", updateNodeDrag);
+window.addEventListener("pointerup", endNodeDrag);
+window.addEventListener("pointercancel", endNodeDrag);
+window.addEventListener("blur", cancelActiveCanvasSessions);
+window.addEventListener("keydown", (event) => {
+  if (event.code === "Space" && !event.repeat && !isEditableTargetElement(event.target)) {
+    spacePanActive = true;
+    canvasEl.classList.add("is-space-pan");
+    event.preventDefault();
+  }
+});
+window.addEventListener("keyup", (event) => {
+  if (event.code === "Space" && spacePanActive) {
+    spacePanActive = false;
+    canvasEl.classList.remove("is-space-pan");
+  }
+});
 canvasEl.addEventListener("wheel", (event) => {
   event.preventDefault();
   setContextMenuState(false);
@@ -15212,24 +15603,32 @@ document.querySelectorAll(".node-card").forEach((button) => {
     }
 
     const newNode = createNodeForType(nodeType, graph, { action: nodeAction });
+    newlyAddedNodeId = newNode.id;
 
     graph.nodes.push(newNode);
     graph.selectedNodeId = newNode.id;
     render();
     setInspectorState(true);
     setAddBlockState(false);
-    setStatus(`Added ${getNodeDisplay(newNode).title} to "${graph.label}".`);
+    saveState(`Added ${getNodeDisplay(newNode).title} to "${graph.label}".`);
   });
 });
 
 function createNodeForType(nodeType, graph, options = {}) {
+  const spawnPos = options.worldPoint && Number.isFinite(options.worldPoint.x) && Number.isFinite(options.worldPoint.y)
+    ? {
+      x: window.__renpyStudioGridSnap ? Math.round(options.worldPoint.x / 20) * 20 : Math.round(options.worldPoint.x),
+      y: window.__renpyStudioGridSnap ? Math.round(options.worldPoint.y / 20) * 20 : Math.round(options.worldPoint.y),
+    }
+    : getViewportCenterWorldForNode(nodeType, graph);
+
   const baseNode = {
     id: `${nodeType}_${Date.now()}`,
     type: nodeType,
     title: `${capitalize(nodeType)} Node`,
     content: "New node content.",
-    x: 96 + graph.nodes.length * 28,
-    y: 96 + graph.nodes.length * 20,
+    x: spawnPos.x,
+    y: spawnPos.y,
   };
 
   if (nodeType === "image") {
@@ -15432,9 +15831,92 @@ window.addEventListener("visual-editor-locale-changed", () => {
 applyCurrentLocale();
 render();
 setSidebarSection(activeSidebarSectionId);
-setSidebarState(true);
-setInspectorState(Boolean(getActiveGraph()?.selectedNodeId));
+setSidebarState(window.innerWidth > 900);
+setInspectorState(window.innerWidth > 900 && Boolean(getActiveGraph()?.selectedNodeId));
 setAddBlockState(false);
 renderProjectHealth();
 setStatus(pendingLaunchStatusText || t("status.visual_editor_ready"));
 hydrateStateFromBridge();
+
+window.__renpyStudio = {
+  getState: () => state,
+  replaceState(nextState, message = "") {
+    state = normalizeState(nextState);
+    window.localStorage.setItem(storageKey, JSON.stringify(state, null, 2));
+    queueBridgeStateSave();
+    queueProjectHealthRefresh();
+    render();
+    if (message) {
+      setStatus(message);
+    }
+  },
+  getActiveGraph,
+  setActiveGraph(graphId) {
+    const target = state.graphs.find((g) => g.id === graphId);
+    if (!target) {
+      return;
+    }
+    state.activeGraphId = target.id;
+    render();
+    saveState(`Switched to label "${target.label}".`);
+  },
+  addNodeOfType(nodeType, worldPoint = null) {
+    const graph = getActiveGraph();
+    if (!graph || nodeType === "start") {
+      return null;
+    }
+    const newNode = createNodeForType(nodeType, graph, { worldPoint });
+    newlyAddedNodeId = newNode.id;
+    graph.nodes.push(newNode);
+    graph.selectedNodeId = newNode.id;
+    render();
+    setInspectorState(true);
+    setAddBlockState(false);
+    saveState(`Added ${getNodeDisplay(newNode).title} to "${graph.label}".`);
+    return newNode;
+  },
+  wasRecentPanDrag: () => Date.now() - lastPanMovedAt < 250,
+  render,
+  renderGraph,
+  renderViewport,
+  renderConnections,
+  renderInspector,
+  selectNode,
+  deleteNode,
+  findNode,
+  saveState,
+  setStatus,
+  setSidebarState,
+  setSidebarSection,
+  setInspectorState,
+  setAddBlockState,
+  setContextMenuState,
+  getContextMenuNodeId: () => contextMenuNodeId,
+  getPanelStates: () => ({
+    sidebarOpen,
+    inspectorOpen,
+    addBlockOpen,
+    activeSidebarSectionId,
+  }),
+  getNodeDisplay,
+  getNodeTypeAccent,
+  getNodePortCanvasPosition,
+  createConnectionPath,
+  clampScale,
+  formatZoom,
+  zoomAtPoint,
+  saveDraftToBridge,
+  exportGraph,
+  setHoveredEdgeId(nextId) {
+    if (hoveredEdgeId !== nextId) {
+      hoveredEdgeId = nextId;
+      renderConnections();
+    }
+  },
+  getHoveredEdgeId: () => hoveredEdgeId,
+  openGuiEditor: () => openGuiEditorButton?.click(),
+  getHasBridge: () => hasBridge,
+  getHealthState: () => projectHealthState,
+  getCanvasEl: () => canvasEl,
+  getGraphNodesEl: () => graphNodesEl,
+};

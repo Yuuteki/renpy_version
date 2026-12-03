@@ -9,17 +9,20 @@
 
 ## 现在到什么阶段了？
 
-当前预发布版本：`v0.5`
+当前预发布版本：`v0.6`
 
 - 可以直接从 Launcher 打开 `Visual Editor`
 - 可以把编辑状态同步到 `<project>/visual_editor/project.json`
 - 可以手动导出到 `<project>/game/generated_visual_editor.rpy`
-- 有独立的 `GUI Editor`
+- 主编辑器与 `GUI Editor` 采用统一暗色工作台界面与动效体系，精简了冗余状态灯与阶段提示
+- 支持画布自由平移（左键空白区、中键或按住 `Space` 拖拽）、滚轮缩放、当前视角居中新建节点、一键自动整理布局、网格吸附与小地图导航
+- 支持 60 步撤销/重做（`Ctrl+Z` / `Ctrl+Shift+Z`）、命令面板（`Ctrl+K`）、快捷键面板（`?`）与代码预览一键复制
+- 有独立的 `GUI Editor`（样式、界面、扩展、配置、Python UI、鼠标、着色器、诊断与实时预览）
 - 能导入旧项目里的 `options.rpy`、`gui.rpy`、`screens.rpy`
 - 能在接管旧 GUI / 脚本文件前自动备份
-- 有资源导入、路径处理和项目健康检查
-- 编辑器支持中文和英文界面切换
-- 目前只支持Windows系统
+- 有资源导入与项目相对路径处理
+- 编辑器支持简体中文、繁体中文与英文三语界面切换
+- 目前只支持 Windows 系统
 
 
 ## 我应该下载哪个版本？

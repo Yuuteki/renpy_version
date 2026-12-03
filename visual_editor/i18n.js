@@ -240,7 +240,7 @@
       "asset.error.live2d": "Live2D import failed: {message}",
       "asset.error.audio": "Audio import failed: {message}",
 
-      "status.visual_editor_ready": "Visual editor scaffold ready. Drag empty space to move the canvas, and use the mouse wheel to zoom.",
+      "status.visual_editor_ready": "Visual editor ready.",
       "status.returned_from_gui": "Returned from GUI Editor. {section} was the last active GUI section.",
       "status.loaded_project_state": "Loaded project state from visual_editor/project.json.",
       "status.imported_project_state": "Imported {sources} into visual_editor/project.json{suffix}",
@@ -1101,6 +1101,73 @@
       "project-keymap-status-reset-event": "Reset keymap event \"{event}\" to Ren'Py defaults.",
       "project-keymap-status-raw-applied": "Applied a raw override for keymap event \"{event}\".",
       "project-keymap-status-raw-cleared": "Cleared the raw override for keymap event \"{event}\".",
+      "studio.hud.brand": "Ren'Py Studio",
+      "studio.hud.graph_label": "Label",
+      "studio.hud.undo": "Undo",
+      "studio.hud.redo": "Redo",
+      "studio.hud.command_palette": "Command Palette",
+      "studio.hud.search_placeholder": "Search blocks, labels, actions...",
+      "studio.hud.gui_editor": "GUI Editor",
+      "studio.hud.save": "Save",
+      "studio.hud.export": "Export .rpy",
+      "studio.hud.shortcuts": "Shortcuts",
+      "studio.canvas.zoom_in": "Zoom in",
+      "studio.canvas.zoom_out": "Zoom out",
+      "studio.canvas.zoom_reset": "Reset zoom to 100%",
+      "studio.canvas.fit": "Fit view",
+      "studio.canvas.layout": "Tidy layout",
+      "studio.canvas.snap": "Snap to grid",
+      "studio.canvas.minimap": "Toggle minimap",
+      "studio.canvas.minimap_title": "Overview",
+      "studio.canvas.blocks_count": "{count} blocks",
+      "studio.context.duplicate": "Duplicate Block",
+      "studio.context.disconnect": "Disconnect Wires",
+      "studio.add.category.narrative": "Narrative & Media",
+      "studio.add.category.flow": "Flow & Logic",
+      "studio.add.category.system": "System & UI",
+      "studio.inspector.close": "Close inspector",
+      "studio.code.copy": "Copy",
+      "studio.code.copied": "Copied",
+      "studio.palette.empty": "No matching commands or blocks.",
+      "studio.palette.group.blocks": "Add Block",
+      "studio.palette.group.graphs": "Jump to Label Graph",
+      "studio.palette.group.nodes": "Focus Node in Current Graph",
+      "studio.palette.group.actions": "Workspace Actions",
+      "studio.shortcuts.title": "Keyboard Shortcuts",
+      "studio.shortcuts.subtitle": "Fast navigation for graph editing and authoring.",
+      "studio.toast.undone": "Undid last change.",
+      "studio.toast.redone": "Redid change.",
+      "studio.toast.duplicated": "Duplicated {title}.",
+      "studio.toast.disconnected": "Disconnected wires on {title}.",
+      "studio.toast.layout_applied": "Tidied graph layout.",
+      "studio.toast.snap_on": "Grid snap enabled (20px).",
+      "studio.toast.snap_off": "Grid snap disabled.",
+      "studio.toast.edge_removed": "Removed connection.",
+      "studio.gui.filter_placeholder": "Filter items...",
+      "studio.gui.status_details": "Sync & health details",
+      "studio.gui.preview_stage": "Stage Preview",
+      "node.image": "Image",
+      "node.image-description": "Scene / Show / Hide",
+      "node.animation": "Animation",
+      "node.animation-description": "With Transition",
+      "node.audio": "Audio",
+      "node.audio-description": "Play / Queue / Stop",
+      "node.dialogue": "Dialogue",
+      "node.dialogue-description": "Line",
+      "node.input": "Input",
+      "node.input-description": "renpy.input()",
+      "node.achievement": "Achievement",
+      "node.achievement-description": "Grant / Progress / Clear / Sync",
+      "node.screen": "Screen",
+      "node.screen-description": "Show / Call / Hide",
+      "node.menu": "Choice",
+      "node.menu-description": "Branch",
+      "node.condition": "Condition",
+      "node.condition-description": "If / Elif / Else",
+      "node.flow": "Flow",
+      "node.flow-description": "Jump / Call / Return",
+      "node.python": "Python",
+      "node.python-description": "$ / python:",
     },
     "zh-CN": {
       "html.index.title": "Ren'Py 可视化编辑器",
@@ -2657,6 +2724,51 @@
       "gui.diagnostics.node_no_target_screen_detail": "use 语句需要目标 screen 名称。",
       "gui.diagnostics.node_default_incomplete_title": "{screen} · {node} 缺少 default 名值对",
       "gui.diagnostics.node_default_incomplete_detail": "default 语句需要同时提供变量名和值。",
+      "studio.hud.brand": "Ren'Py Studio",
+      "studio.hud.graph_label": "标签",
+      "studio.hud.undo": "撤销",
+      "studio.hud.redo": "重做",
+      "studio.hud.command_palette": "命令面板",
+      "studio.hud.search_placeholder": "搜索积木、标签页或快捷操作...",
+      "studio.hud.gui_editor": "GUI 编辑器",
+      "studio.hud.save": "保存",
+      "studio.hud.export": "导出 .rpy",
+      "studio.hud.shortcuts": "快捷键",
+      "studio.canvas.zoom_in": "放大画布",
+      "studio.canvas.zoom_out": "缩小画布",
+      "studio.canvas.zoom_reset": "重置缩放至 100%",
+      "studio.canvas.fit": "适应视野",
+      "studio.canvas.layout": "自动整理排版",
+      "studio.canvas.snap": "网格吸附",
+      "studio.canvas.minimap": "切换小地图",
+      "studio.canvas.minimap_title": "全局缩略图",
+      "studio.canvas.blocks_count": "{count} 个节点",
+      "studio.context.duplicate": "复制节点",
+      "studio.context.disconnect": "断开连线",
+      "studio.add.category.narrative": "叙事与媒体",
+      "studio.add.category.flow": "流程与逻辑",
+      "studio.add.category.system": "系统与界面",
+      "studio.inspector.close": "关闭属性面板",
+      "studio.code.copy": "复制代码",
+      "studio.code.copied": "已复制",
+      "studio.palette.empty": "没有匹配的命令或节点。",
+      "studio.palette.group.blocks": "添加积木节点",
+      "studio.palette.group.graphs": "切换标签页",
+      "studio.palette.group.nodes": "定位当前图节点",
+      "studio.palette.group.actions": "工作区操作",
+      "studio.shortcuts.title": "键盘快捷键",
+      "studio.shortcuts.subtitle": "画布导航与高频剧情编排快捷方式。",
+      "studio.toast.undone": "已撤销上一步更改。",
+      "studio.toast.redone": "已重做更改。",
+      "studio.toast.duplicated": "已复制节点：{title}。",
+      "studio.toast.disconnected": "已断开 {title} 的全部连线。",
+      "studio.toast.layout_applied": "已自动整理节点排版。",
+      "studio.toast.snap_on": "已开启网格吸附（20px）。",
+      "studio.toast.snap_off": "已关闭网格吸附。",
+      "studio.toast.edge_removed": "已断开该条连线。",
+      "studio.gui.filter_placeholder": "快速筛选...",
+      "studio.gui.status_details": "同步与健康状态详情",
+      "studio.gui.preview_stage": "舞台实时预览",
     },
     "zh-TW": {
       "html.index.title": "Ren'Py 視覺化編輯器",
@@ -4213,6 +4325,51 @@
       "gui.diagnostics.node_no_target_screen_detail": "use 語句需要目標 screen 名稱。",
       "gui.diagnostics.node_default_incomplete_title": "{screen} · {node} 缺少 default 名值對",
       "gui.diagnostics.node_default_incomplete_detail": "default 語句需要同時提供變數名和值。",
+      "studio.hud.brand": "Ren'Py Studio",
+      "studio.hud.graph_label": "標籤",
+      "studio.hud.undo": "復原",
+      "studio.hud.redo": "重做",
+      "studio.hud.command_palette": "命令面板",
+      "studio.hud.search_placeholder": "搜尋積木、標籤頁或快捷操作...",
+      "studio.hud.gui_editor": "GUI 編輯器",
+      "studio.hud.save": "儲存",
+      "studio.hud.export": "匯出 .rpy",
+      "studio.hud.shortcuts": "快捷鍵",
+      "studio.canvas.zoom_in": "放大畫布",
+      "studio.canvas.zoom_out": "縮小畫布",
+      "studio.canvas.zoom_reset": "重設縮放至 100%",
+      "studio.canvas.fit": "適應視野",
+      "studio.canvas.layout": "自動整理排版",
+      "studio.canvas.snap": "格點吸附",
+      "studio.canvas.minimap": "切換小地圖",
+      "studio.canvas.minimap_title": "全域縮圖",
+      "studio.canvas.blocks_count": "{count} 個節點",
+      "studio.context.duplicate": "複製節點",
+      "studio.context.disconnect": "中斷連線",
+      "studio.add.category.narrative": "敘事與媒體",
+      "studio.add.category.flow": "流程與邏輯",
+      "studio.add.category.system": "系統與介面",
+      "studio.inspector.close": "關閉屬性面板",
+      "studio.code.copy": "複製程式碼",
+      "studio.code.copied": "已複製",
+      "studio.palette.empty": "沒有符合的命令或節點。",
+      "studio.palette.group.blocks": "新增積木節點",
+      "studio.palette.group.graphs": "切換標籤頁",
+      "studio.palette.group.nodes": "定位目前圖節點",
+      "studio.palette.group.actions": "工作區操作",
+      "studio.shortcuts.title": "鍵盤快捷鍵",
+      "studio.shortcuts.subtitle": "畫布導覽與高頻劇情編排快捷方式。",
+      "studio.toast.undone": "已復原上一步變更。",
+      "studio.toast.redone": "已重做變更。",
+      "studio.toast.duplicated": "已複製節點：{title}。",
+      "studio.toast.disconnected": "已中斷 {title} 的所有連線。",
+      "studio.toast.layout_applied": "已自動整理節點排版。",
+      "studio.toast.snap_on": "已開啟格點吸附（20px）。",
+      "studio.toast.snap_off": "已關閉格點吸附。",
+      "studio.toast.edge_removed": "已移除該條連線。",
+      "studio.gui.filter_placeholder": "快速篩選...",
+      "studio.gui.status_details": "同步與健康狀態詳情",
+      "studio.gui.preview_stage": "舞台即時預覽",
     },
   };
 
@@ -4537,8 +4694,8 @@
       "Click-to-continue marker.": "点击继续标记。",
       "Main menu shell with the usual buttons.": "带常用按钮的主菜单外壳。",
       "Reusable navigation list for menu screens.": "菜单 screen 可复用的导航列表。",
-      "Save screen scaffold with a slot grid.": "带存档槽网格的保存 screen 骨架。",
-      "Load screen scaffold with a slot grid.": "带存档槽网格的读档 screen 骨架。",
+      "Save screen with a slot grid.": "带存档槽网格的保存 screen。",
+      "Load screen with a slot grid.": "带存档槽网格的读档 screen。",
       "Preference screen with display and volume controls.": "带显示和音量控制的设置 screen。",
       "Confirmation dialog with yes/no buttons.": "带是 / 否按钮的确认对话框。",
       "Slot Button": "存档槽按钮",
@@ -5021,8 +5178,8 @@
       "Click-to-continue marker.": "點選繼續標記。",
       "Main menu shell with the usual buttons.": "帶常用按鈕的主選單外殼。",
       "Reusable navigation list for menu screens.": "選單 screen 可複用的導航列表。",
-      "Save screen scaffold with a slot grid.": "帶存檔槽網格的儲存 screen 骨架。",
-      "Load screen scaffold with a slot grid.": "帶存檔槽網格的讀檔 screen 骨架。",
+      "Save screen with a slot grid.": "帶存檔槽網格的儲存 screen。",
+      "Load screen with a slot grid.": "帶存檔槽網格的讀檔 screen。",
       "Preference screen with display and volume controls.": "帶顯示和音量控制的設定 screen。",
       "Confirmation dialog with yes/no buttons.": "帶是 / 否按鈕的確認對話方塊。",
       "Slot Button": "存檔槽按鈕",
@@ -5498,6 +5655,8 @@
 
   const originalTextByNode = new WeakMap();
   const originalAttributesByElement = new WeakMap();
+  const originalI18nHtmlByElement = new WeakMap();
+  const originalI18nAttrByElement = new WeakMap();
   const translatedAttributeConfigs = [
     {
       selector: "[data-i18n-placeholder]",
@@ -5580,6 +5739,13 @@
   }
 
   let activeLocale = resolveInitialLocale();
+
+  function hasTranslation(key) {
+    const activeTable = dictionaries[activeLocale] || dictionaries.en;
+    const fallbackTable = dictionaries.en;
+    return Object.prototype.hasOwnProperty.call(activeTable, key)
+      || Object.prototype.hasOwnProperty.call(fallbackTable, key);
+  }
 
   function t(key, vars = {}) {
     const activeTable = dictionaries[activeLocale] || dictionaries.en;
@@ -5707,7 +5873,19 @@
           return;
         }
 
-        el.setAttribute(config.attr, t(key));
+        if (!originalI18nAttrByElement.has(el)) {
+          originalI18nAttrByElement.set(el, {});
+        }
+        const saved = originalI18nAttrByElement.get(el);
+        if (!Object.prototype.hasOwnProperty.call(saved, config.attr)) {
+          saved[config.attr] = el.getAttribute(config.attr) || "";
+        }
+
+        if (hasTranslation(key)) {
+          el.setAttribute(config.attr, t(key));
+        } else if (saved[config.attr]) {
+          el.setAttribute(config.attr, translateText(saved[config.attr]));
+        }
       });
     });
   }
@@ -5718,11 +5896,29 @@
     }
 
     root.querySelectorAll("[data-i18n]").forEach((el) => {
-      el.textContent = t(el.dataset.i18n);
+      const key = el.dataset.i18n;
+      if (!originalI18nHtmlByElement.has(el)) {
+        originalI18nHtmlByElement.set(el, el.innerHTML);
+      }
+
+      if (hasTranslation(key)) {
+        el.textContent = t(key);
+      } else {
+        el.innerHTML = originalI18nHtmlByElement.get(el);
+      }
     });
 
     root.querySelectorAll("[data-i18n-html]").forEach((el) => {
-      el.innerHTML = t(el.dataset.i18nHtml);
+      const key = el.dataset.i18nHtml;
+      if (!originalI18nHtmlByElement.has(el)) {
+        originalI18nHtmlByElement.set(el, el.innerHTML);
+      }
+
+      if (hasTranslation(key)) {
+        el.innerHTML = t(key);
+      } else {
+        el.innerHTML = originalI18nHtmlByElement.get(el);
+      }
     });
 
     applyTranslatedAttributes(root);
@@ -5730,7 +5926,7 @@
     if (document?.documentElement) {
       document.documentElement.lang = activeLocale;
       const titleKey = document.documentElement.dataset.i18nTitle;
-      if (titleKey) {
+      if (titleKey && hasTranslation(titleKey)) {
         document.title = t(titleKey);
       }
     }

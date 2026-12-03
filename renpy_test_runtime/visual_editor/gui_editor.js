@@ -704,8 +704,8 @@ const specialScreenTemplateMeta = [
   { id: "ctc", label: "ctc", description: "Click-to-continue marker." },
   { id: "main_menu", label: "main_menu", description: "Main menu shell with the usual buttons." },
   { id: "navigation", label: "navigation", description: "Reusable navigation list for menu screens." },
-  { id: "save", label: "save", description: "Save screen scaffold with a slot grid." },
-  { id: "load", label: "load", description: "Load screen scaffold with a slot grid." },
+  { id: "save", label: "save", description: "Save screen with a slot grid." },
+  { id: "load", label: "load", description: "Load screen with a slot grid." },
   { id: "preferences", label: "preferences", description: "Preference screen with display and volume controls." },
   { id: "confirm", label: "confirm", description: "Confirmation dialog with yes/no buttons." },
 ];
@@ -1049,7 +1049,7 @@ function createScreenTemplate(templateId) {
       return createFileScreenTemplate({
         name: "save",
         titleText: '_("Save Game")',
-        notes: "Save screen scaffold with page controls, slot previews, and quick-save support.",
+        notes: "Save screen with page controls, slot previews, and quick-save support.",
         slotActionKind: "FileSave",
         footerActionKind: "QuickSave",
         footerLabel: '_("Quick Save")',
@@ -1058,7 +1058,7 @@ function createScreenTemplate(templateId) {
       return createFileScreenTemplate({
         name: "load",
         titleText: '_("Load Game")',
-        notes: "Load screen scaffold with page controls, slot previews, and quick-load support.",
+        notes: "Load screen with page controls, slot previews, and quick-load support.",
         slotActionKind: "FileLoad",
         footerActionKind: "QuickLoad",
         footerLabel: '_("Quick Load")',
@@ -1070,7 +1070,7 @@ function createScreenTemplate(templateId) {
         tag: "menu",
         modal: true,
         zorder: "100",
-        notes: "Preference screen scaffold based on Preference actions, GUI preference helpers, and values.",
+        notes: "Preference screen with Preference actions and GUI preference controls.",
         nodes: [
           buildTemplateNode("vbox", { title: "Preferences Layout", style: "preferences_vbox" }, [
             buildTemplateNode("text", { title: "Preferences Title", text: "_(\"Preferences\")", style: "preferences_title" }),
@@ -1109,7 +1109,7 @@ function createScreenTemplate(templateId) {
         name: "confirm",
         tag: "menu",
         modal: true,
-        notes: "Confirmation dialog scaffold.",
+        notes: "Confirmation dialog screen.",
         nodes: [
           buildTemplateNode("frame", { title: "Confirm Frame", style: "confirm_frame" }, [
             buildTemplateNode("vbox", { title: "Confirm Layout", style: "confirm_vbox" }, [
@@ -1126,7 +1126,7 @@ function createScreenTemplate(templateId) {
       return buildTemplateScreen({
         id: createId("screen"),
         name: templateId || "screen_template",
-        notes: "Generic template scaffold.",
+        notes: "Generic screen template.",
         nodes: [
           buildTemplateNode("vbox", { title: "Root VBox", style: "screen_root_vbox" }, [
             buildTemplateNode("text", { title: "Heading", text: "_(\"Heading\")", style: "screen_heading" }),
@@ -1255,6 +1255,7 @@ function renderLocaleOptions(selectEl) {
   const locales = [
     { value: "en", label: t("ui.language.english") },
     { value: "zh-CN", label: t("ui.language.zhCN") },
+    { value: "zh-TW", label: t("ui.language.zhTW") },
   ];
 
   selectEl.innerHTML = locales.map((locale) => (
@@ -2296,9 +2297,11 @@ function saveProjectState(message = t("gui.status.saved_local")) {
 }
 
 function setStatus(message) {
+  const localized = i18n.translateText ? i18n.translateText(message) : message;
   if (guiStatusTextEl) {
-    guiStatusTextEl.textContent = i18n.translateText ? i18n.translateText(message) : message;
+    guiStatusTextEl.textContent = localized;
   }
+  window.__guiStudioHooks?.onStatus?.(localized);
 }
 
 function escapeHtml(value) {

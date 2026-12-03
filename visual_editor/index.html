@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Ren'Py Visual Editor</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f26d5b'/%3E%3Cpath d='M9 9h8a5 5 0 0 1 0 10H9zm0 10v6m8-6 6 6' fill='none' stroke='%23160907' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -14,7 +15,6 @@
             <div class="section-header">
               <div>
                 <h2 data-i18n="index.visual_project.heading">Visual Project</h2>
-                <p data-i18n="index.visual_project.desc">Snapshot of the current visual workspace.</p>
               </div>
               <label class="language-control" hidden>
                 <span data-i18n="ui.language.label">Language</span>
@@ -28,35 +28,19 @@
             <p class="section-label" data-i18n="index.project_path.label">Project Path</p>
             <p id="projectPath" class="project-path">No project path provided.</p>
 
-            <p class="section-label secondary-label" data-i18n="index.expected_files.label">Expected Files</p>
-            <p id="projectFiles" class="project-files"></p>
-
             <div class="sidebar-actions">
               <button id="saveDraftButton" class="secondary" data-i18n="index.button.save_draft">Save Draft</button>
               <button id="exportButton" class="primary" data-i18n="index.button.export">Export to .rpy</button>
               <button id="takeoverLegacyFilesButton" class="danger-button" type="button" data-i18n="index.button.takeover">Take Over Legacy GUI Files</button>
             </div>
 
-            <p id="takeoverLegacyFilesNote" class="project-settings-note" data-i18n-html="index.takeover.default_html">
+            <p id="takeoverLegacyFilesNote" class="project-settings-note hidden" data-i18n-html="index.takeover.default_html">
               This will back up and remove <code>game/options.rpy</code>, <code>game/gui.rpy</code>,
               <code>game/screens.rpy</code>, and matching <code>.rpyc</code> files, then refresh
               <code>generated_visual_editor.rpy</code>.
             </p>
 
             <div id="visualProjectStats" class="visual-project-stats"></div>
-
-            <div class="project-health-panel">
-              <div class="project-health-header">
-                <div>
-                  <p class="section-label secondary-label" data-i18n="index.health.label">Project Health</p>
-                  <p id="projectHealthSummary" class="project-health-summary" data-i18n="index.health.summary_default">Checking editor sync, legacy file cleanup, and core asset coverage.</p>
-                </div>
-                <span id="projectHealthTimestamp" class="project-health-timestamp" data-i18n="index.health.waiting">Waiting for project scan</span>
-              </div>
-
-              <div id="projectHealthPills" class="project-health-pills"></div>
-              <div id="projectHealthChecklist" class="project-health-checklist"></div>
-            </div>
           </section>
 
           <section id="labelGraphsSection" class="sidebar-section sidebar-panel">
@@ -796,10 +780,6 @@
                       <button id="imageDefinitionAddAtlStepButton" class="secondary menu-choice-add-button" type="button">New Step</button>
                     </div>
 
-                    <p class="image-definition-help" data-i18n="image-atl-help">
-                      First version supports immediate property lines, pause, interpolation, contains, and repeat.
-                    </p>
-
                     <div id="imageDefinitionAtlStepList" class="menu-choice-list"></div>
                   </div>
                 </div>
@@ -937,10 +917,6 @@
                   <span data-i18n="live2d-definition-aliases">Aliases</span>
                   <textarea id="live2dDefinitionAliasesInput" data-live2d-field="aliases" rows="4" placeholder="e.g. idle = m01&#10;smile = exp_00"></textarea>
                 </label>
-
-                <p class="project-settings-note" data-i18n="live2d-definition-catalog-note">
-                  Motions, expressions, and aliases are stored here so the editor can reason about this model later. Ren'Py still reads the real animation data from the Live2D files.
-                </p>
 
                 <div class="inspector-actions">
                   <button id="live2dDefinitionDeleteButton" class="danger-button" type="button" data-i18n="live2d-definition-delete">Delete Live2D</button>
@@ -1458,14 +1434,10 @@
           <section id="visualProjectSection" class="sidebar-section sidebar-panel status-section">
             <div class="section-header">
               <h2 data-i18n="index.settings.heading">Settings</h2>
-              <p data-i18n="index.settings.desc">Project-level settings, GUI editing entry, and current editor status.</p>
             </div>
 
             <p class="section-label secondary-label" data-i18n="index.gui_editor.label">GUI Editor</p>
             <div id="guiEditorProjectSummary" class="visual-project-stats"></div>
-            <p id="guiEditorStatusNote" class="project-settings-note" data-i18n="index.gui_editor.note">
-              Open the GUI Editor to continue styles, screens, config, cursor, shader, and diagnostics work with the same project state.
-            </p>
 
             <div class="sidebar-actions">
               <button id="openGuiEditorButton" class="primary" type="button" data-i18n="index.gui_editor.open">Open GUI Editor</button>
@@ -1676,9 +1648,6 @@
               <p class="section-label secondary-label" data-i18n="project-generated-keymap-config">Generated Keymap Config</p>
               <pre id="projectKeymapCodePreview" class="code-preview"></pre>
             </form>
-
-            <p class="section-label secondary-label" data-i18n="project-status">Status</p>
-            <p id="statusText" class="status-text" data-i18n="project-status-text">Visual editor scaffold ready.</p>
           </section>
         </div>
       </aside>
@@ -1690,6 +1659,7 @@
           aria-label="Sidebar shortcuts"
           data-i18n-aria-label="sidebar.shortcuts"
         >
+          <div id="railActiveIndicator" class="rail-active-indicator" aria-hidden="true"></div>
           <button
             id="sidebarToggleButton"
             class="sidebar-toggle-button"
@@ -1734,6 +1704,8 @@
               <rect x="5" y="16" width="14" height="4" rx="1.5"></rect>
             </svg>
           </button>
+
+          <div class="rail-divider" aria-hidden="true"></div>
 
           <button
             class="collapsed-rail-button"
@@ -1800,6 +1772,8 @@
             </svg>
           </button>
 
+          <div class="rail-divider" aria-hidden="true"></div>
+
           <button
             class="collapsed-rail-button"
             type="button"
@@ -1854,6 +1828,24 @@
             </svg>
           </button>
 
+          <div class="rail-spacer" aria-hidden="true"></div>
+
+          <button
+            id="railGuiEditorButton"
+            class="collapsed-rail-button"
+            type="button"
+            aria-label="Open GUI Editor"
+            title="GUI Editor"
+            data-i18n-aria-label="index.gui_editor.open"
+            data-i18n-title="studio.hud.gui_editor"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect>
+              <path d="M3.5 9.5h17"></path>
+              <path d="M9.5 9.5v10"></path>
+            </svg>
+          </button>
+
           <button
             class="collapsed-rail-button"
             type="button"
@@ -1864,14 +1856,104 @@
             data-i18n-title="section.main.settings"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <rect x="5" y="5" width="14" height="14" rx="2"></rect>
-              <path d="M9 9h6"></path>
-              <path d="M9 13h6"></path>
-              <path d="M9 17h3"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
             </svg>
           </button>
         </div>
       </div>
+
+      <header id="studioTopbar" class="studio-topbar" aria-label="Workspace controls">
+        <div class="studio-topbar-zone studio-topbar-left">
+          <div class="studio-brand">
+            <span class="studio-brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 6h7a4 4 0 0 1 0 8H5z"></path>
+                <path d="M5 14v5"></path>
+                <path d="M12 14l6 5"></path>
+              </svg>
+            </span>
+            <span class="studio-brand-text" data-i18n="studio.hud.brand">Ren'Py Studio</span>
+          </div>
+
+          <div class="studio-divider" aria-hidden="true"></div>
+
+          <div class="studio-graph-picker">
+            <select id="studioGraphSelect" class="studio-graph-select" aria-label="Active label graph"></select>
+          </div>
+
+          <div class="studio-hud-group">
+            <button id="studioUndoButton" class="studio-icon-btn" type="button" disabled title="Undo (Ctrl+Z)" data-i18n-aria-label="studio.hud.undo" data-i18n-title="studio.hud.undo">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 14 4 9l5-5"></path>
+                <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"></path>
+              </svg>
+            </button>
+            <button id="studioRedoButton" class="studio-icon-btn" type="button" disabled title="Redo (Ctrl+Shift+Z)" data-i18n-aria-label="studio.hud.redo" data-i18n-title="studio.hud.redo">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m15 14 5-5-5-5"></path>
+                <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="studio-topbar-zone studio-topbar-center">
+          <button id="studioCommandButton" class="studio-cmd-trigger" type="button" title="Command Palette (Ctrl+K)" data-i18n-aria-label="studio.hud.command_palette">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <span class="studio-cmd-label" data-i18n="studio.hud.command_palette">Command Palette</span>
+            <kbd class="studio-kbd">Ctrl K</kbd>
+          </button>
+        </div>
+
+        <div class="studio-topbar-zone studio-topbar-right">
+          <div class="studio-hud-group">
+            <button id="studioGuiEditorButton" class="secondary studio-hud-action" type="button" title="Open GUI Editor" data-i18n-title="index.gui_editor.open">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"></rect>
+                <path d="M3.5 9.5h17"></path>
+                <path d="M9.5 9.5v10"></path>
+              </svg>
+              <span data-i18n="studio.hud.gui_editor">GUI Editor</span>
+            </button>
+            <button id="studioQuickSaveButton" class="secondary studio-hud-action" type="button" title="Save Draft (Ctrl+S)" data-i18n-title="index.button.save_draft">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"></path>
+                <path d="M17 21v-8H7v8"></path>
+                <path d="M7 3v5h8"></path>
+              </svg>
+              <span data-i18n="studio.hud.save">Save</span>
+            </button>
+            <button id="studioQuickExportButton" class="primary studio-hud-action" type="button" title="Export to .rpy" data-i18n-title="index.button.export">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12"></path>
+                <path d="m7 10 5 5 5-5"></path>
+                <path d="M5 20h14"></path>
+              </svg>
+              <span data-i18n="studio.hud.export">Export .rpy</span>
+            </button>
+          </div>
+
+          <div class="studio-divider" aria-hidden="true"></div>
+
+          <select id="studioLocaleSelect" class="studio-locale-select" aria-label="Language" data-i18n-aria-label="ui.language.label">
+            <option value="en">EN</option>
+            <option value="zh-CN">简中</option>
+            <option value="zh-TW">繁中</option>
+          </select>
+
+          <button id="studioShortcutsButton" class="studio-icon-btn" type="button" title="Keyboard Shortcuts (?)" data-i18n-aria-label="studio.hud.shortcuts" data-i18n-title="studio.hud.shortcuts">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M9.4 9.5a2.7 2.7 0 0 1 5.1.9c0 1.8-2.5 2.2-2.5 3.6"></path>
+              <path d="M12 17.5h.01"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
 
       <main class="canvas-stage">
         <div id="canvas" class="canvas-surface">
@@ -1881,62 +1963,125 @@
         </div>
       </main>
 
+      <div id="canvasMinimap" class="canvas-minimap is-hidden" aria-label="Graph minimap">
+        <div class="canvas-minimap-header">
+          <span data-i18n="studio.canvas.minimap_title">Overview</span>
+          <span id="canvasMinimapCount">0</span>
+        </div>
+        <canvas id="canvasMinimapCanvas" class="canvas-minimap-canvas" width="360" height="216"></canvas>
+      </div>
+
+      <div id="canvasViewportBar" class="canvas-viewport-bar" role="toolbar" aria-label="Canvas viewport controls">
+        <button id="canvasZoomOutButton" class="studio-icon-btn" type="button" title="Zoom out (-)" data-i18n-aria-label="studio.canvas.zoom_out" data-i18n-title="studio.canvas.zoom_out">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"></path></svg>
+        </button>
+        <button id="canvasZoomResetButton" class="canvas-zoom-readout" type="button" title="Reset zoom (0)" data-i18n-title="studio.canvas.zoom_reset">100%</button>
+        <button id="canvasZoomInButton" class="studio-icon-btn" type="button" title="Zoom in (+)" data-i18n-aria-label="studio.canvas.zoom_in" data-i18n-title="studio.canvas.zoom_in">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        </button>
+
+        <div class="studio-divider" aria-hidden="true"></div>
+
+        <button id="canvasFitViewButton" class="studio-icon-btn" type="button" title="Fit view (F)" data-i18n-aria-label="studio.canvas.fit" data-i18n-title="studio.canvas.fit">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"></path>
+          </svg>
+        </button>
+        <button id="canvasAutoLayoutButton" class="studio-icon-btn" type="button" title="Tidy layout (L)" data-i18n-aria-label="studio.canvas.layout" data-i18n-title="studio.canvas.layout">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="4" width="6" height="5" rx="1"></rect>
+            <rect x="14.5" y="4" width="6" height="5" rx="1"></rect>
+            <rect x="14.5" y="15" width="6" height="5" rx="1"></rect>
+            <path d="M9.5 6.5h5M12 6.5v11h2.5"></path>
+          </svg>
+        </button>
+        <button id="canvasSnapToggleButton" class="studio-icon-btn" type="button" aria-pressed="false" title="Snap to grid (G)" data-i18n-aria-label="studio.canvas.snap" data-i18n-title="studio.canvas.snap">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 8h16M4 16h16M8 4v16M16 4v16"></path>
+          </svg>
+        </button>
+        <button id="canvasMinimapToggleButton" class="studio-icon-btn" type="button" aria-pressed="false" title="Toggle minimap (M)" data-i18n-aria-label="studio.canvas.minimap" data-i18n-title="studio.canvas.minimap">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="5" width="17" height="14" rx="2"></rect>
+            <rect x="11.5" y="10.5" width="6" height="5" rx="1"></rect>
+          </svg>
+        </button>
+
+        <div class="studio-divider canvas-blocks-divider" aria-hidden="true"></div>
+        <span id="canvasBlocksBadge" class="canvas-blocks-badge">2 blocks</span>
+      </div>
+
       <section id="addBlockDock" class="add-block-dock is-offset-for-inspector">
         <div id="addBlockMenu" class="add-block-menu">
-          <button class="node-card node-card-compact" data-node-type="image">
-            <strong data-i18n="node.image">Image</strong>
-            <span data-i18n="node.image-description">Scene / Show / Hide</span>
-          </button>
+          <div class="add-block-group">
+            <p class="add-block-group-title" data-i18n="studio.add.category.narrative">Narrative &amp; Media</p>
+            <div class="add-block-grid">
+              <button class="node-card node-card-compact" data-node-type="dialogue">
+                <div class="node-card-header"><strong data-i18n="node.dialogue">Dialogue</strong></div>
+                <span data-i18n="node.dialogue-description">Line</span>
+              </button>
 
-          <button class="node-card node-card-compact" data-node-type="animation">
-            <strong data-i18n="node.animation">Animation</strong>
-            <span data-i18n="node.animation-description">With Transition</span>
-          </button>
+              <button class="node-card node-card-compact" data-node-type="image">
+                <div class="node-card-header"><strong data-i18n="node.image">Image</strong></div>
+                <span data-i18n="node.image-description">Scene / Show / Hide</span>
+              </button>
 
-          <button class="node-card node-card-compact" data-node-type="audio">
-            <strong data-i18n="node.audio">Audio</strong>
-            <span data-i18n="node.audio-description">Play / Queue / Stop</span>
-          </button>
+              <button class="node-card node-card-compact" data-node-type="animation">
+                <div class="node-card-header"><strong data-i18n="node.animation">Animation</strong></div>
+                <span data-i18n="node.animation-description">With Transition</span>
+              </button>
 
-          <button class="node-card node-card-compact" data-node-type="dialogue">
-            <strong data-i18n="node.dialogue">Dialogue</strong>
-            <span data-i18n="node.dialogue-description">Line</span>
-          </button>
+              <button class="node-card node-card-compact" data-node-type="audio">
+                <div class="node-card-header"><strong data-i18n="node.audio">Audio</strong></div>
+                <span data-i18n="node.audio-description">Play / Queue / Stop</span>
+              </button>
+            </div>
+          </div>
 
-          <button class="node-card node-card-compact" data-node-type="input">
-            <strong data-i18n="node.input">Input</strong>
-            <span data-i18n="node.input-description"><code>renpy.input()</code></span>
-          </button>
+          <div class="add-block-group">
+            <p class="add-block-group-title" data-i18n="studio.add.category.flow">Flow &amp; Logic</p>
+            <div class="add-block-grid">
+              <button class="node-card node-card-compact" data-node-type="menu">
+                <div class="node-card-header"><strong data-i18n="node.menu">Choice</strong></div>
+                <span data-i18n="node.menu-description">Branch</span>
+              </button>
 
-          <button class="node-card node-card-compact" data-node-type="achievement">
-            <strong data-i18n="node.achievement">Achievement</strong>
-            <span data-i18n="node.achievement-description">Grant / Progress / Clear / Sync</span>
-          </button>
+              <button class="node-card node-card-compact" data-node-type="condition">
+                <div class="node-card-header"><strong data-i18n="node.condition">Condition</strong></div>
+                <span data-i18n="node.condition-description">If / Elif / Else</span>
+              </button>
 
-          <button class="node-card node-card-compact" data-node-type="screen">
-            <strong data-i18n="node.screen">Screen</strong>
-            <span data-i18n="node.screen-description">Show / Call / Hide</span>
-          </button>
+              <button class="node-card node-card-compact" data-node-type="flow">
+                <div class="node-card-header"><strong data-i18n="node.flow">Flow</strong></div>
+                <span data-i18n="node.flow-description">Jump / Call / Return</span>
+              </button>
 
-          <button class="node-card node-card-compact" data-node-type="menu">
-            <strong data-i18n="node.menu">Choice</strong>
-            <span data-i18n="node.menu-description">Branch</span>
-          </button>
+              <button class="node-card node-card-compact" data-node-type="python">
+                <div class="node-card-header"><strong data-i18n="node.python">Python</strong></div>
+                <span data-i18n="node.python-description">$ / python:</span>
+              </button>
+            </div>
+          </div>
 
-          <button class="node-card node-card-compact" data-node-type="condition">
-            <strong data-i18n="node.condition">Condition</strong>
-            <span data-i18n="node.condition-description">If / Elif / Else</span>
-          </button>
+          <div class="add-block-group">
+            <p class="add-block-group-title" data-i18n="studio.add.category.system">System &amp; UI</p>
+            <div class="add-block-grid">
+              <button class="node-card node-card-compact" data-node-type="screen">
+                <div class="node-card-header"><strong data-i18n="node.screen">Screen</strong></div>
+                <span data-i18n="node.screen-description">Show / Call / Hide</span>
+              </button>
 
-          <button class="node-card node-card-compact" data-node-type="flow">
-            <strong data-i18n="node.flow">Flow</strong>
-            <span data-i18n="node.flow-description">Jump / Call / Return</span>
-          </button>
+              <button class="node-card node-card-compact" data-node-type="input">
+                <div class="node-card-header"><strong data-i18n="node.input">Input</strong></div>
+                <span data-i18n="node.input-description"><code>renpy.input()</code></span>
+              </button>
 
-          <button class="node-card node-card-compact" data-node-type="python">
-            <strong data-i18n="node.python">Python</strong>
-            <span data-i18n="node.python-description">$ / python:</span>
-          </button>
+              <button class="node-card node-card-compact" data-node-type="achievement">
+                <div class="node-card-header"><strong data-i18n="node.achievement">Achievement</strong></div>
+                <span data-i18n="node.achievement-description">Grant / Progress / Clear / Sync</span>
+              </button>
+            </div>
+          </div>
         </div>
 
         <button
@@ -1954,8 +2099,25 @@
       <aside id="inspectorSidebar" class="inspector-sidebar is-open">
         <section class="inspector-panel">
           <div class="section-header">
-            <h2 data-i18n="inspector.title">Inspector</h2>
-            <p data-i18n="inspector.description">Details for the selected node.</p>
+            <div class="inspector-header-copy">
+              <h2 data-i18n="inspector.title">Inspector</h2>
+              <div id="inspectorNodePill" class="inspector-node-pill hidden">
+                <span id="inspectorNodePillLabel">Dialogue</span>
+              </div>
+            </div>
+            <button
+              id="inspectorCloseButton"
+              class="studio-icon-btn"
+              type="button"
+              aria-label="Close inspector"
+              title="Close inspector (])"
+              data-i18n-aria-label="studio.inspector.close"
+              data-i18n-title="studio.inspector.close"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12"></path>
+              </svg>
+            </button>
           </div>
 
           <div id="inspectorEmpty" class="inspector-empty">
@@ -2220,7 +2382,6 @@
                 <strong data-i18n="inspector.dialogue-text-tools">Text Tools</strong>
                 <span data-i18n="inspector.dialogue-text-tools-description">Insert tags, escapes, and pacing helpers.</span>
               </summary>
-            </details>
 
               <div class="dialogue-text-tools-body">
                 <div class="dialogue-text-tool-group">
@@ -2573,8 +2734,17 @@
       </aside>
 
       <div id="nodeContextMenu" class="node-context-menu" role="menu">
+        <button id="contextDuplicateButton" class="node-context-menu-item" type="button" role="menuitem">
+          <span data-i18n="studio.context.duplicate">Duplicate Block</span>
+          <kbd class="studio-kbd">Ctrl D</kbd>
+        </button>
+        <button id="contextDisconnectButton" class="node-context-menu-item" type="button" role="menuitem">
+          <span data-i18n="studio.context.disconnect">Disconnect Wires</span>
+        </button>
+        <div class="node-context-menu-divider" role="separator"></div>
         <button id="contextDeleteButton" class="node-context-menu-item danger-text" type="button" role="menuitem">
           <span data-i18n="inspector.delete-block">Delete Block</span>
+          <kbd class="studio-kbd">Del</kbd>
         </button>
       </div>
 
@@ -2620,10 +2790,71 @@
         </button>
       </div>
 
+      <div id="mobileDrawerScrim" class="mobile-drawer-scrim" aria-hidden="true"></div>
+      <div id="railTooltip" class="rail-tooltip" role="tooltip" aria-hidden="true"></div>
+      <div id="studioToastStack" class="studio-toast-stack" aria-live="polite" aria-atomic="true"></div>
+
+      <div id="studioPaletteBackdrop" class="studio-modal-backdrop" role="dialog" aria-modal="true" aria-label="Command Palette">
+        <div class="studio-palette">
+          <div class="studio-palette-input-row">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input
+              id="studioPaletteInput"
+              class="studio-palette-input"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Search blocks, labels, actions..."
+              data-i18n-placeholder="studio.hud.search_placeholder"
+            />
+            <kbd class="studio-kbd">Esc</kbd>
+          </div>
+          <div id="studioPaletteList" class="studio-palette-list"></div>
+          <div class="studio-palette-footer">
+            <span>↑↓ Navigate · Enter Run</span>
+            <span>Ren'Py Studio</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="studioShortcutsBackdrop" class="studio-modal-backdrop" role="dialog" aria-modal="true" aria-label="Keyboard Shortcuts">
+        <div class="studio-shortcuts-card">
+          <div class="section-header" style="margin-bottom: 0;">
+            <div>
+              <h2 data-i18n="studio.shortcuts.title">Keyboard Shortcuts</h2>
+              <p data-i18n="studio.shortcuts.subtitle">Fast navigation for graph editing and authoring.</p>
+            </div>
+            <button id="studioShortcutsCloseButton" class="studio-icon-btn" type="button" aria-label="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg>
+            </button>
+          </div>
+          <div class="studio-shortcuts-grid">
+            <div class="studio-shortcut-row"><span data-i18n="studio.hud.command_palette">Command Palette</span><kbd class="studio-kbd">Ctrl K</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.hud.save">Save</span><kbd class="studio-kbd">Ctrl S</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.hud.undo">Undo</span><kbd class="studio-kbd">Ctrl Z</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.hud.redo">Redo</span><kbd class="studio-kbd">Ctrl Shift Z</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.context.duplicate">Duplicate Block</span><kbd class="studio-kbd">Ctrl D</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="inspector.delete-block">Delete Block</span><kbd class="studio-kbd">Del</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.canvas.fit">Fit view</span><kbd class="studio-kbd">F</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.canvas.zoom_reset">Reset zoom to 100%</span><kbd class="studio-kbd">0</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.canvas.layout">Tidy layout</span><kbd class="studio-kbd">L</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.canvas.snap">Snap to grid</span><kbd class="studio-kbd">G</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="studio.canvas.minimap">Toggle minimap</span><kbd class="studio-kbd">M</kbd></div>
+            <div class="studio-shortcut-row"><span>Add block</span><kbd class="studio-kbd">A</kbd></div>
+            <div class="studio-shortcut-row"><span>Toggle panels</span><kbd class="studio-kbd">[ / ]</kbd></div>
+            <div class="studio-shortcut-row"><span>Close / deselect</span><kbd class="studio-kbd">Esc</kbd></div>
+          </div>
+        </div>
+      </div>
+
       <datalist id="imageTagSuggestionList"></datalist>
     </div>
 
     <script src="./i18n.js"></script>
     <script src="./app.js"></script>
+    <script src="./studio_ux.js"></script>
   </body>
 </html>
