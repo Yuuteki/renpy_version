@@ -371,13 +371,13 @@ while True:
     assert.equal(showKeepsPrevDlg.dialogueText, "Intro draft", "Selecting Show Image after dialogue must preserve previous dialogue!");
     assert.equal(showKeepsPrevDlg.cssW, "640px");
 
-    // Switch back to node_show and test Fullscreen Stage & Motion Director workflow
+    // Switch back to node_show and test Fullscreen Stage & Motion Director workflow (opened via PiP expand button)
     await cdp.eval(`(() => {
       const g = window.__renpyStudio.getActiveGraph();
       g.selectedNodeId = 'node_show';
       window.__renpyStudio.render();
     })()`);
-    await cdp.eval(`document.getElementById('imageOpenStageDirectorButton').click()`);
+    await cdp.eval(`document.getElementById('stagePipExpandBtn').click()`);
     const dirOpen = await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`));
     assert.equal(dirOpen, true);
     const dirLaunchReady = await cdp.eval(`(() => {

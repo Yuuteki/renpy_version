@@ -35,12 +35,6 @@ export const STAGE_I18N_MESSAGES = {
     "stage.pip.collapse": "Collapse preview",
     "stage.pip.hint": "Double-click stage to edit position & animation",
 
-    "stage.inspector.title": "16:9 Stage & Motion",
-    "stage.inspector.open_director": "Edit Position & Motion on Stage",
-    "stage.inspector.reset": "Reset",
-    "stage.inspector.camera_title": "Camera Framing & Motion",
-    "stage.inspector.open_camera_director": "Edit Camera on Stage",
-
     "inspector.camera.reset": "Reset camera to default view",
     "inspector.camera.perspective": "Enable 3D Stage (perspective True)",
     "inspector.pause.window_action": "Dialogue Window",
@@ -112,12 +106,6 @@ export const STAGE_I18N_MESSAGES = {
     "stage.pip.collapse": "折叠预览窗",
     "stage.pip.hint": "双击画面展开拖拽立绘与编排动画",
 
-    "stage.inspector.title": "16:9 舞台定位与动效",
-    "stage.inspector.open_director": "在 16:9 舞台上编辑位置与动画",
-    "stage.inspector.reset": "重置",
-    "stage.inspector.camera_title": "镜头构图与运镜",
-    "stage.inspector.open_camera_director": "在 16:9 舞台上编辑镜头",
-
     "inspector.camera.reset": "重置镜头回默认视角",
     "inspector.camera.perspective": "启用 3D 舞台透视 (perspective True)",
     "inspector.pause.window_action": "对话框显隐",
@@ -188,12 +176,6 @@ export const STAGE_I18N_MESSAGES = {
     "stage.pip.expand": "展開全螢幕舞台與動效編輯",
     "stage.pip.collapse": "收合預覽窗",
     "stage.pip.hint": "雙擊畫面展開拖曳立繪與編排動畫",
-
-    "stage.inspector.title": "16:9 舞台定位與動效",
-    "stage.inspector.open_director": "在 16:9 舞台上編輯位置與動畫",
-    "stage.inspector.reset": "重設",
-    "stage.inspector.camera_title": "鏡頭構圖與運鏡",
-    "stage.inspector.open_camera_director": "在 16:9 舞台上編輯鏡頭",
 
     "inspector.camera.reset": "重設鏡頭回預設視角",
     "inspector.camera.perspective": "啟用 3D 舞台透視 (perspective True)",

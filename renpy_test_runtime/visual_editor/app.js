@@ -325,10 +325,6 @@ const imageNodeLayeredFieldsEl = document.getElementById("imageNodeLayeredFields
 const imageNodeLayeredHelpEl = document.getElementById("imageNodeLayeredHelp");
 const imageNodeLayeredGroupListEl = document.getElementById("imageNodeLayeredGroupList");
 const imageDeleteNodeButton = document.getElementById("imageDeleteNodeButton");
-const imageStageDirectorCardEl = document.getElementById("imageStageDirectorCard");
-const imageStageSummaryTextEl = document.getElementById("imageStageSummaryText");
-const imageOpenStageDirectorButton = document.getElementById("imageOpenStageDirectorButton");
-const imageResetStageTransformButton = document.getElementById("imageResetStageTransformButton");
 const animationInspectorFormEl = document.getElementById("animationInspectorForm");
 const animationNodeTypeInput = document.getElementById("animationNodeTypeInput");
 const animationNodeTransitionInput = document.getElementById("animationNodeTransitionInput");
@@ -339,8 +335,6 @@ const cameraNodeResetInput = document.getElementById("cameraNodeResetInput");
 const cameraNodePerspectiveInput = document.getElementById("cameraNodePerspectiveInput");
 const cameraNodeLayerInput = document.getElementById("cameraNodeLayerInput");
 const cameraNodeAtInput = document.getElementById("cameraNodeAtInput");
-const cameraStageSummaryTextEl = document.getElementById("cameraStageSummaryText");
-const cameraOpenStageDirectorButton = document.getElementById("cameraOpenStageDirectorButton");
 const cameraDeleteNodeButton = document.getElementById("cameraDeleteNodeButton");
 const pauseInspectorFormEl = document.getElementById("pauseInspectorForm");
 const pauseNodeTypeInput = document.getElementById("pauseNodeTypeInput");
@@ -8526,29 +8520,6 @@ function formatTransformDefinitionCompat(transformDef) {
   return `transform ${safeName}:\n${body.map((line) => `    ${line}`).join("\n")}`;
 }
 
-function formatStageSummaryText(node, isCamera = false) {
-  const parts = [];
-  if (node?.stageTransform?.enabled) {
-    const t = node.stageTransform;
-    if (isCamera) {
-      parts.push(`zoom ${t.zoom ?? 1}`);
-      if (Math.abs(Number(t.rotate || 0)) >= 0.01) parts.push(`rot ${t.rotate}°`);
-    } else {
-      parts.push(`(${t.xpos ?? 0.5}, ${t.ypos ?? 1.0})`);
-      if (Math.abs(Number(t.zoom ?? 1) - 1) >= 0.001) parts.push(`${t.zoom}x`);
-    }
-  }
-  if (node?.stageMotion?.mode === "preset" && node.stageMotion.presetId) {
-    parts.push(`preset: ${node.stageMotion.presetId}`);
-  } else if (node?.stageMotion?.mode === "keyframes" && Array.isArray(node.stageMotion.keyframes) && node.stageMotion.keyframes.length) {
-    parts.push(`${node.stageMotion.keyframes.length} keyframes`);
-  }
-  if (node?.stageMotion?.exportMode === "transform" && node.stageMotion.transformRef) {
-    parts.push(`at ${node.stageMotion.transformRef}`);
-  }
-  return parts.join(" · ") || (isCamera ? "Default camera" : "Default placement");
-}
-
 function buildDefinitionsExportCode() {
   return [
     ...state.definitions.map(formatDefinitionCode),
@@ -12447,10 +12418,6 @@ function renderInspector() {
 
     imageNameFieldEl.classList.remove("hidden");
     imageAtFieldEl.classList.toggle("hidden", imageMode === "hide");
-    imageStageDirectorCardEl?.classList.toggle("hidden", imageMode === "hide");
-    if (imageStageSummaryTextEl) {
-      imageStageSummaryTextEl.textContent = formatStageSummaryText(selectedNode, false);
-    }
     imageAliasFieldEl.classList.toggle("hidden", imageMode !== "show");
     imageBehindFieldEl.classList.toggle("hidden", imageMode !== "show");
     imageZorderFieldEl.classList.toggle("hidden", imageMode !== "show");
@@ -12472,9 +12439,6 @@ function renderInspector() {
     cameraNodeLayerInput.value = selectedNode.cameraLayer || "";
     cameraNodeAtInput.value = selectedNode.cameraAt || "";
     renderImageNodeAtOptions();
-    if (cameraStageSummaryTextEl) {
-      cameraStageSummaryTextEl.textContent = formatStageSummaryText(selectedNode, true);
-    }
     return;
   }
 
@@ -15828,22 +15792,6 @@ pauseDeleteNodeButton?.addEventListener("click", () => {
   const graph = getActiveGraph();
   if (!graph?.selectedNodeId) return;
   deleteNode(graph.selectedNodeId);
-});
-imageOpenStageDirectorButton?.addEventListener("click", () => {
-  const graph = getActiveGraph();
-  if (graph?.selectedNodeId) {
-    window.__renpyStageController?.openDirectorForNode?.(graph.selectedNodeId);
-  }
-});
-imageResetStageTransformButton?.addEventListener("click", () => {
-  updateSelectedNode({ stageTransform: null, stageMotion: null });
-  saveState("Reset stage placement and motion.");
-});
-cameraOpenStageDirectorButton?.addEventListener("click", () => {
-  const graph = getActiveGraph();
-  if (graph?.selectedNodeId) {
-    window.__renpyStageController?.openDirectorForNode?.(graph.selectedNodeId);
-  }
 });
 cameraNodeResetInput?.addEventListener("change", (event) => {
   updateSelectedNode({ cameraReset: event.target.checked });
