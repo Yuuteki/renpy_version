@@ -279,6 +279,23 @@ while True:
     assert.ok(pipCheck.widths.includes(1920), `Expected 1920px bg loaded, got ${pipCheck.widths}`);
     assert.ok(pipCheck.widths.includes(480), `Expected 480px sprite loaded, got ${pipCheck.widths}`);
 
+    // Verify PiP Stage sits in top-right and NEVER covers Add Block (+) or its open popup menu
+    const overlapCheck = await cdp.eval(`(async () => {
+      document.getElementById('addBlockToggleButton').click();
+      await new Promise((r) => setTimeout(r, 280));
+      const pipEl = document.getElementById('stagePipWindow');
+      const pip = pipEl.getBoundingClientRect();
+      const menu = document.getElementById('addBlockMenu').getBoundingClientRect();
+      const dockZ = Number(getComputedStyle(document.getElementById('addBlockDock')).zIndex) || 0;
+      const pipZ = Number(getComputedStyle(pipEl).zIndex) || 0;
+      const tucked = pipEl.classList.contains('is-tucked');
+      const overlaps = !tucked && !(pip.right <= menu.left || pip.left >= menu.right || pip.bottom <= menu.top || pip.top >= menu.bottom);
+      document.getElementById('addBlockToggleButton').click();
+      return { pipLeft: pip.left, pipRight: pip.right, menuLeft: menu.left, tucked, overlaps, dockZ, pipZ };
+    })()`);
+    assert.ok(overlapCheck.dockZ > overlapCheck.pipZ, `Add Block dock zIndex (${overlapCheck.dockZ}) must exceed PiP (${overlapCheck.pipZ})`);
+    assert.equal(overlapCheck.overlaps, false, `PiP should not overlap Add Block menu: ${JSON.stringify(overlapCheck)}`);
+
     // Test Fullscreen Stage & Motion Director workflow
     await cdp.eval(`document.getElementById('imageOpenStageDirectorButton').click()`);
     const dirOpen = await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`));

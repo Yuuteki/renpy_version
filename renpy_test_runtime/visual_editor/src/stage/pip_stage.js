@@ -136,7 +136,14 @@ export class PipStageController {
       this.toggleVisible();
     });
 
-    // Drag PiP window by header
+    // Drag PiP window by header (double-click header snaps back to default top-right dock)
+    this.headerEl.addEventListener("dblclick", (event) => {
+      if (event.target.closest("button")) return;
+      this.customPos = null;
+      this._savePrefs();
+      this.syncLayout();
+    });
+
     this.headerEl.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || event.target.closest("button")) return;
       event.preventDefault();
@@ -232,6 +239,7 @@ export class PipStageController {
 
   _applyPosition() {
     if (this.customPos) {
+      this.cardEl.classList.remove("is-tucked");
       const cardW = this.collapsed ? 240 : this.width;
       const clampedLeft = Math.max(64, Math.min(window.innerWidth - cardW - 12, this.customPos.left));
       const clampedTop = Math.max(58, Math.min(window.innerHeight - 54, this.customPos.top));
@@ -243,11 +251,31 @@ export class PipStageController {
     }
 
     const panels = this.studio.getPanelStates?.() || {};
-    const inspectorOffset = (window.innerWidth > 900 && panels.inspectorOpen) ? 350 : 16;
+    const isDesktop = window.innerWidth > 900;
+    const inspectorOffset = (isDesktop && panels.inspectorOpen) ? 350 : 16;
+    const sidebarOffset = isDesktop ? (panels.sidebarOpen ? 368 : 64) : 12;
+    const cardW = this.collapsed ? 240 : this.width;
+    const availableCorridor = window.innerWidth - sidebarOffset - inspectorOffset;
+
+    // Dock cleanly in top-right of the open canvas corridor so bottom-right Add Block (+)
+    // is completely clear. When the Add Block popup menu opens:
+    // - If corridor fits both side-by-side, glide PiP left past the 312px menu.
+    // - If corridor is too narrow, auto-tuck PiP out of the way until Add Block closes.
+    let addBlockDodge = 0;
+    let tuckedForAddBlock = false;
+    if (panels.addBlockOpen) {
+      if (availableCorridor >= cardW + 336) {
+        addBlockDodge = 326;
+      } else {
+        tuckedForAddBlock = true;
+      }
+    }
+
+    this.cardEl.classList.toggle("is-tucked", tuckedForAddBlock);
     this.cardEl.style.left = "auto";
-    this.cardEl.style.top = "auto";
-    this.cardEl.style.right = `${inspectorOffset}px`;
-    this.cardEl.style.bottom = "64px";
+    this.cardEl.style.bottom = "auto";
+    this.cardEl.style.top = "66px";
+    this.cardEl.style.right = `${inspectorOffset + addBlockDodge}px`;
   }
 
   refresh() {

@@ -2906,6 +2906,7 @@ function setAddBlockState(nextOpen) {
   addBlockOpen = nextOpen;
   addBlockDockEl.classList.toggle("is-open", addBlockOpen);
   addBlockToggleButton.setAttribute("aria-expanded", String(addBlockOpen));
+  window.__renpyStudioHooks?.onPanelChange?.({ sidebarOpen, inspectorOpen, addBlockOpen, activeSidebarSectionId });
 }
 
 function setContextMenuState(nextOpen, options = {}) {
