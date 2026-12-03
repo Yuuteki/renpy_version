@@ -65,6 +65,8 @@ const shadersNavCountEl = document.getElementById("shadersNavCount");
 const diagnosticsNavCountEl = document.getElementById("diagnosticsNavCount");
 
 const guiSectionLabelById = {
+  quickThemeSection: "gui.nav.quick_theme",
+  visualCanvasSection: "gui.nav.visual_canvas",
   stylesSection: "gui.nav.styles",
   screensSection: "gui.nav.screens",
   extrasSection: "gui.nav.extras",
@@ -1137,7 +1139,7 @@ function createScreenTemplate(templateId) {
 }
 
 let projectState = ensureProjectState(loadProjectState());
-let activeSectionId = "stylesSection";
+let activeSectionId = "quickThemeSection";
 let guiHealthState = {
   loading: false,
   data: null,
@@ -6230,6 +6232,7 @@ function render() {
   renderShaderDetail();
   renderDiagnostics();
   applyCurrentLocale();
+  window.__guiStudioHooks?.onRender?.();
 }
 
 function createEntityCardSelectionHandler(event, attributeName, setter) {
@@ -6245,7 +6248,7 @@ function createEntityCardSelectionHandler(event, attributeName, setter) {
 
 const initialGuiSectionId = guiSectionLabelById[launchGuiSectionId]
   ? launchGuiSectionId
-  : (getStoredGuiSectionId() || "stylesSection");
+  : (getStoredGuiSectionId() || "quickThemeSection");
 activeSectionId = initialGuiSectionId;
 storeGuiSectionId(initialGuiSectionId);
 
@@ -7172,6 +7175,32 @@ window.addEventListener("visual-editor-locale-changed", () => {
   renderScreenNodeTypeOptions();
   render();
 });
+
+window.__guiStudio = {
+  getState: () => projectState,
+  saveProjectState,
+  render,
+  setStatus,
+  getActiveSectionId: () => activeSectionId,
+  setActiveSection(sectionId) {
+    if (!guiSectionLabelById[sectionId]) return;
+    activeSectionId = sectionId;
+    storeGuiSectionId(activeSectionId);
+    render();
+  },
+  openScreenInTree(screenName) {
+    const match = (projectState?.gui?.screens || []).find((s) => s.name === screenName);
+    if (match) {
+      activeScreenId = match.id;
+      activeScreenNodeId = getFirstNodeId(match.nodes || []);
+    }
+    activeSectionId = "screensSection";
+    storeGuiSectionId(activeSectionId);
+    render();
+  },
+  getBridgeConfig: () => ({ bridgeUrl, bridgeToken, projectPath, hasBridge }),
+  callBridge,
+};
 
 applyCurrentLocale();
 syncGuiNavNoteVisibility();

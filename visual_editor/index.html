@@ -7,6 +7,7 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f26d5b'/%3E%3Cpath d='M9 9h8a5 5 0 0 1 0 10H9zm0 10v6m8-6 6 6' fill='none' stroke='%23160907' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./styles/stage.css" />
+    <link rel="stylesheet" href="./styles/workbench.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -1988,6 +1989,19 @@
               </svg>
               <span data-i18n="studio.hud.export">Export .rpy</span>
             </button>
+            <button id="studioLintButton" class="secondary studio-hud-action" type="button" title="Run real Ren'Py lint and locate node errors" data-i18n-title="wb.hud.lint_title">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3 4 7v5c0 5 3.4 8.5 8 9 4.6-.5 8-4 8-9V7l-8-4Z"></path>
+                <path d="m9.5 12 1.8 1.8 3.7-3.8"></path>
+              </svg>
+              <span data-i18n="wb.hud.lint">Check</span>
+            </button>
+            <button id="studioRunGameButton" class="secondary studio-hud-action" type="button" title="Save, export, and launch game in real Ren'Py" data-i18n-title="wb.hud.run_title">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+              <span data-i18n="wb.hud.run">Run</span>
+            </button>
           </div>
 
           <div class="studio-divider" aria-hidden="true"></div>
@@ -2063,6 +2077,27 @@
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="5" width="18" height="14" rx="2"></rect>
             <polygon points="10 9.5 15.5 12 10 14.5 10 9.5"></polygon>
+          </svg>
+        </button>
+
+        <div class="studio-divider" aria-hidden="true"></div>
+
+        <button id="canvasMarqueeToggleButton" class="studio-icon-btn" type="button" aria-pressed="false" title="Box Select (V or Shift+Drag)" data-i18n-aria-label="wb.canvas.marquee" data-i18n-title="wb.canvas.marquee">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="3 3"></rect>
+          </svg>
+        </button>
+        <button id="canvasAddGroupButton" class="studio-icon-btn" type="button" title="Add Comment Group Frame" data-i18n-aria-label="wb.canvas.add_group" data-i18n-title="wb.canvas.add_group">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="4.5" width="17" height="15" rx="2"></rect>
+            <path d="M3.5 9h17"></path>
+            <path d="M12 12v4M10 14h4"></path>
+          </svg>
+        </button>
+        <button id="canvasScriptImportButton" class="studio-icon-btn" type="button" title="Batch Import Script (Text / Markdown)" data-i18n-aria-label="wb.canvas.script_import" data-i18n-title="wb.canvas.script_import">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+            <path d="M14 3v6h6M8 13h8M8 17h6"></path>
           </svg>
         </button>
 
@@ -2870,6 +2905,10 @@
       </aside>
 
       <div id="nodeContextMenu" class="node-context-menu" role="menu">
+        <button id="contextPlayFromNodeButton" class="node-context-menu-item" type="button" role="menuitem">
+          <span data-i18n="wb.context.play_here">Play from this node</span>
+        </button>
+        <div class="node-context-menu-divider" role="separator"></div>
         <button id="contextDuplicateButton" class="node-context-menu-item" type="button" role="menuitem">
           <span data-i18n="studio.context.duplicate">Duplicate Block</span>
           <kbd class="studio-kbd">Ctrl D</kbd>
@@ -2997,5 +3036,6 @@
     <script src="./app.js"></script>
     <script src="./studio_ux.js"></script>
     <script type="module" src="./src/stage/bootstrap.js"></script>
+    <script type="module" src="./src/workbench/bootstrap.js"></script>
   </body>
 </html>

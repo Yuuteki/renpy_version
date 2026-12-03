@@ -129,14 +129,21 @@ def find_renpy_executable(renpy_base):
     if not renpy_base:
         return None
     if sys.platform.startswith("win"):
-        candidates = [os.path.join(renpy_base, "renpy.exe")]
+        candidates = [
+            os.path.join(renpy_base, "renpy.exe"),
+            os.path.join(renpy_base, "renpy_test_runtime", "renpy.exe"),
+        ]
     elif sys.platform == "darwin":
         candidates = [
             os.path.join(renpy_base, "renpy.app", "Contents", "MacOS", "renpy"),
             os.path.join(renpy_base, "renpy.sh"),
+            os.path.join(renpy_base, "renpy_test_runtime", "renpy.sh"),
         ]
     else:
-        candidates = [os.path.join(renpy_base, "renpy.sh")]
+        candidates = [
+            os.path.join(renpy_base, "renpy.sh"),
+            os.path.join(renpy_base, "renpy_test_runtime", "renpy.sh"),
+        ]
     for candidate in candidates:
         if os.path.isfile(candidate):
             return candidate
@@ -3040,7 +3047,7 @@ def launch_visual_editor_preview(p, renpy_base, preview_code, warp_line=1, serve
     env = { k: v for k, v in os.environ.items() if not k.startswith("PYTHON") }
     env["RENPY_SKIP_SPLASHSCREEN"] = "1"
 
-    proc = subprocess.Popen(cmd, cwd=renpy_base, env=env)
+    proc = subprocess.Popen(cmd, cwd=os.path.dirname(renpy_exe), env=env)
     if server is not None:
         server.visual_editor_preview_proc = proc
 
@@ -3060,6 +3067,233 @@ def launch_visual_editor_preview(p, renpy_base, preview_code, warp_line=1, serve
         "pid": proc.pid,
         "previewPath": get_visual_editor_relative_path(p, preview_path),
         "warpLine": safe_line,
+    }
+
+
+VE_NODE_ANCHOR_RE = re.compile(r"^\s*#\s*@ve:node=([^:\s]+):([^\s]+)\s*$")
+LINT_FILE_LINE_COLON_RE = re.compile(r"^(game[\\/][^:\s]+\.rpy[m]?):(\d+)\s+(.+)$")
+LINT_PY_FILE_LINE_RE = re.compile(r'File\s+"([^"]+\.rpy[m]?)",\s+line\s+(\d+)(?::\s*(.*))?')
+
+
+def build_ve_node_line_index(p):
+    """Build per-file list of (line_no, graph_id, node_id) anchors from generated .rpy files."""
+    index = {}
+    if not p or not getattr(p, "gamedir", None) or not os.path.isdir(p.gamedir):
+        return index
+
+    for root, _dirs, files in os.walk(p.gamedir):
+        for fname in files:
+            if not fname.endswith(".rpy"):
+                continue
+            full_path = os.path.join(root, fname)
+            rel_path = get_visual_editor_relative_path(p, full_path).replace("\\", "/")
+            anchors = []
+            try:
+                with open(full_path, "r", encoding="utf-8", errors="replace") as f:
+                    for line_no, raw_line in enumerate(f, 1):
+                        m = VE_NODE_ANCHOR_RE.match(raw_line)
+                        if m:
+                            anchors.append((line_no, m.group(1), m.group(2)))
+            except OSError:
+                continue
+            if anchors:
+                index[rel_path.lower()] = anchors
+    return index
+
+
+def resolve_ve_node_for_line(line_index, rel_file, line_no):
+    if not rel_file or not line_no:
+        return None, None
+    norm = rel_file.replace("\\", "/").lstrip("./").lower()
+    anchors = line_index.get(norm)
+    if not anchors and not norm.startswith("game/"):
+        anchors = line_index.get("game/" + norm)
+    if not anchors:
+        return None, None
+
+    best = None
+    for anchor_line, graph_id, node_id in anchors:
+        if anchor_line <= line_no:
+            best = (anchor_line, graph_id, node_id)
+        else:
+            break
+    if best and (line_no - best[0]) <= 45:
+        return best[1], best[2]
+    return None, None
+
+
+def parse_renpy_lint_output(stdout_text, stderr_text, line_index):
+    issues = []
+    seen = set()
+    combined_lines = []
+    if stderr_text:
+        combined_lines.extend([("stderr", l) for l in stderr_text.splitlines()])
+    if stdout_text:
+        combined_lines.extend([("stdout", l) for l in stdout_text.splitlines()])
+
+    in_statistics = False
+    i = 0
+    while i < len(combined_lines):
+        stream, raw = combined_lines[i]
+        line = raw.strip()
+        i += 1
+        if not line:
+            continue
+
+        if stream == "stdout" and line == "Statistics:":
+            in_statistics = True
+            continue
+        if in_statistics and stream == "stdout":
+            continue
+        if line.startswith("Ren'Py ") and "lint report" in line.lower():
+            continue
+        if line.startswith("Lint is not a substitute") or line.startswith("The game contains "):
+            continue
+        if line == "I'm sorry, but errors were detected in your script. Please correct the":
+            continue
+        if line == "errors listed below, and try again.":
+            continue
+
+        m_colon = LINT_FILE_LINE_COLON_RE.match(line)
+        if m_colon:
+            rel_file = m_colon.group(1).replace("\\", "/")
+            line_no = int(m_colon.group(2))
+            msg = m_colon.group(3).strip()
+            graph_id, node_id = resolve_ve_node_for_line(line_index, rel_file, line_no)
+            severity = "warning" if any(k in msg.lower() for k in ("unused", "never reached", "unreachable")) else "error"
+            key = (rel_file.lower(), line_no, msg)
+            if key not in seen:
+                seen.add(key)
+                issues.append({
+                    "severity": severity,
+                    "file": rel_file,
+                    "line": line_no,
+                    "message": msg,
+                    "graphId": graph_id,
+                    "nodeId": node_id,
+                })
+            continue
+
+        m_py = LINT_PY_FILE_LINE_RE.search(line)
+        if m_py:
+            rel_file = m_py.group(1).replace("\\", "/")
+            line_no = int(m_py.group(2))
+            msg = (m_py.group(3) or "").strip()
+            # Pull following detail line(s) for Ren'Py parse errors
+            if not msg and i < len(combined_lines):
+                next_line = combined_lines[i][1].strip()
+                if next_line and not LINT_PY_FILE_LINE_RE.search(next_line):
+                    msg = next_line
+                    i += 1
+            if not msg:
+                msg = line
+            graph_id, node_id = resolve_ve_node_for_line(line_index, rel_file, line_no)
+            key = (rel_file.lower(), line_no, msg)
+            if key not in seen:
+                seen.add(key)
+                issues.append({
+                    "severity": "error",
+                    "file": rel_file,
+                    "line": line_no,
+                    "message": msg,
+                    "graphId": graph_id,
+                    "nodeId": node_id,
+                })
+            continue
+
+        # Capture unattributed error lines (e.g. "Could not parse ...", "Exception: ...")
+        if (
+            stream == "stderr"
+            and any(tok in line for tok in ("Error:", "Exception:", "is not defined", "nonexistent"))
+        ) or line.startswith(("Could not ", "Error:", "An exception occurred")):
+            key = ("", 0, line)
+            if key not in seen:
+                seen.add(key)
+                issues.append({
+                    "severity": "error",
+                    "file": "",
+                    "line": 0,
+                    "message": line,
+                    "graphId": None,
+                    "nodeId": None,
+                })
+
+    return issues
+
+
+def run_visual_editor_lint(p, renpy_base):
+    """Run real Ren'Py `lint` on project `p` and map diagnostics back to Visual Editor node IDs."""
+    renpy_exe = find_renpy_executable(renpy_base)
+    if not renpy_exe:
+        raise RuntimeError("Could not locate renpy executable under {}.".format(renpy_base))
+
+    cleanup_visual_editor_preview_file(p)
+    line_index = build_ve_node_line_index(p)
+
+    env = { k: v for k, v in os.environ.items() if not k.startswith("PYTHON") }
+    env["RENPY_DISABLE_SOUND"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+
+    proc = subprocess.run(
+        [renpy_exe, p.path, "lint"],
+        cwd=os.path.dirname(renpy_exe),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
+
+    issues = parse_renpy_lint_output(proc.stdout or "", proc.stderr or "", line_index)
+    error_count = sum(1 for item in issues if item["severity"] == "error")
+    warning_count = sum(1 for item in issues if item["severity"] != "error")
+    raw_output = ((proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")).strip()
+
+    if proc.returncode != 0 and error_count == 0:
+        issues.append({
+            "severity": "error",
+            "file": "",
+            "line": 0,
+            "message": raw_output.splitlines()[-1] if raw_output else "Ren'Py lint exited with code {}.".format(proc.returncode),
+            "graphId": None,
+            "nodeId": None,
+        })
+        error_count = 1
+
+    return {
+        "exitCode": proc.returncode,
+        "passed": (proc.returncode == 0 and error_count == 0),
+        "errorCount": error_count,
+        "warningCount": warning_count,
+        "issues": issues,
+        "rawOutput": raw_output[-8000:],
+    }
+
+
+def launch_visual_editor_game(p, renpy_base, server=None):
+    """Launch the full Ren'Py project directly from the Visual Editor."""
+    renpy_exe = find_renpy_executable(renpy_base)
+    if not renpy_exe:
+        raise RuntimeError("Could not locate renpy executable under {}.".format(renpy_base))
+
+    cleanup_visual_editor_preview_file(p)
+
+    prev_proc = getattr(server, "visual_editor_game_proc", None) if server is not None else None
+    if prev_proc is not None and prev_proc.poll() is None:
+        try:
+            prev_proc.terminate()
+        except Exception:
+            pass
+
+    env = { k: v for k, v in os.environ.items() if not k.startswith("PYTHON") }
+    proc = subprocess.Popen([renpy_exe, p.path], cwd=os.path.dirname(renpy_exe), env=env)
+    if server is not None:
+        server.visual_editor_game_proc = proc
+
+    return {
+        "pid": proc.pid,
+        "projectPath": p.path,
     }
 
 
@@ -3464,6 +3698,54 @@ class VisualEditorBridgeHandler(BaseHTTPRequestHandler):
                     self.server.visual_editor_renpy_base,
                     preview_code,
                     warp_line=warp_line,
+                    server=self.server,
+                )
+                self.send_json(200, {
+                    "ok": True,
+                    **result,
+                })
+                return
+
+            if route == "lint":
+                state = payload.get("state")
+                export_layout = (payload.get("exportLayout") or "").strip()
+                artifacts = payload.get("artifacts")
+                code = payload.get("code", "")
+                export_before = payload.get("exportBeforeLint", True)
+
+                if isinstance(state, dict) and state:
+                    write_visual_editor_state_file(p, state)
+
+                if export_before:
+                    if export_layout == "multi_file" and isinstance(artifacts, list) and artifacts:
+                        write_visual_editor_multi_file_export(p, artifacts)
+                    elif code:
+                        write_visual_editor_export_file(p, code)
+
+                result = run_visual_editor_lint(p, self.server.visual_editor_renpy_base)
+                self.send_json(200, {
+                    "ok": True,
+                    **result,
+                })
+                return
+
+            if route == "launch":
+                state = payload.get("state")
+                export_layout = (payload.get("exportLayout") or "").strip()
+                artifacts = payload.get("artifacts")
+                code = payload.get("code", "")
+
+                if isinstance(state, dict) and state:
+                    write_visual_editor_state_file(p, state)
+
+                if export_layout == "multi_file" and isinstance(artifacts, list) and artifacts:
+                    write_visual_editor_multi_file_export(p, artifacts)
+                elif code:
+                    write_visual_editor_export_file(p, code)
+
+                result = launch_visual_editor_game(
+                    p,
+                    self.server.visual_editor_renpy_base,
                     server=self.server,
                 )
                 self.send_json(200, {

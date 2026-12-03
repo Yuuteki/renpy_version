@@ -166,6 +166,60 @@ class VisualEditorBridgeTests(unittest.TestCase):
             urllib.request.urlopen(req)
         self.assertEqual(ctx.exception.code, 400)
 
+    def test_real_renpy_lint_endpoint_maps_node_errors(self):
+        renpy_exe = veb.find_renpy_executable(str(ROOT))
+        if not renpy_exe or not (ROOT / "renpy_test_runtime" / "lib" / "python3.12" / "encodings").exists():
+            self.skipTest("Full renpy_test_runtime not present")
+
+        # Remove dummy secret.rpy start label so our multi-file start label is canonical
+        secret = Path(self.project.gamedir, "secret.rpy")
+        if secret.exists():
+            secret.unlink()
+
+        # 1. Clean export passes real Ren'Py lint
+        clean_res = self.post_json("lint", {
+            "state": {"schemaVersion": 2, "rev": 6},
+            "exportLayout": "multi_file",
+            "exportBeforeLint": True,
+            "artifacts": [
+                {
+                    "type": "managed_file",
+                    "path": "game/ve_generated/10_ve_story_start.rpy",
+                    "code": 'label start:\n    # @ve:node=graph_start:node_ok\n    "All good."\n    return\n',
+                },
+            ],
+        })
+        self.assertTrue(clean_res["ok"])
+        self.assertTrue(clean_res["passed"], clean_res.get("rawOutput"))
+        self.assertEqual(clean_res["errorCount"], 0)
+
+        # 2. Intentional bad jump maps back to exact graphId & nodeId!
+        bad_res = self.post_json("lint", {
+            "state": {"schemaVersion": 2, "rev": 7},
+            "exportLayout": "multi_file",
+            "exportBeforeLint": True,
+            "artifacts": [
+                {
+                    "type": "managed_file",
+                    "path": "game/ve_generated/10_ve_story_start.rpy",
+                    "code": (
+                        "label start:\n"
+                        "    # @ve:node=graph_start:node_bad_jump\n"
+                        "    jump nonexistent_target_label\n"
+                        "    return\n"
+                    ),
+                },
+            ],
+        })
+        self.assertTrue(bad_res["ok"])
+        self.assertFalse(bad_res["passed"])
+        self.assertGreaterEqual(bad_res["errorCount"], 1)
+        mapped = [
+            i for i in bad_res["issues"]
+            if i.get("graphId") == "graph_start" and i.get("nodeId") == "node_bad_jump"
+        ]
+        self.assertTrue(mapped, f"Expected error mapped to node_bad_jump, got: {bad_res['issues']}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2040,6 +2040,20 @@ function normalizeGraph(graph, index) {
     ? graph.selectedNodeId
     : (nodes[0]?.id ?? null);
 
+  const groups = Array.isArray(graph.groups)
+    ? graph.groups
+      .filter((g) => g && typeof g === "object")
+      .map((g, gIdx) => ({
+        id: `${g.id || `group_${index + 1}_${gIdx + 1}`}`,
+        title: `${g.title || "Group"}`,
+        color: `${g.color || "slate"}`,
+        x: Number.isFinite(Number(g.x)) ? Number(g.x) : 80,
+        y: Number.isFinite(Number(g.y)) ? Number(g.y) : 80,
+        width: Math.max(220, Number(g.width) || 460),
+        height: Math.max(160, Number(g.height) || 280),
+      }))
+    : [];
+
   return {
     id: graph.id || `label_${index + 1}`,
     label: graph.label || `label_${index + 1}`,
@@ -2051,6 +2065,7 @@ function normalizeGraph(graph, index) {
     },
     edges,
     nodes,
+    groups,
     selectedNodeId,
   };
 }
@@ -7112,6 +7127,8 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
 
     return;
   }
+
+  appendIndentedLine(lines, indentLevel, `# @ve:node=${graph.id}:${node.id}`);
 
   if (node.type === "dialogue") {
     const speaker = getDialogueSpeaker(node);
@@ -16417,6 +16434,69 @@ window.__renpyStudio = {
   buildDefinitionsExportCode,
   buildVisualEditorMultiFileArtifacts,
   formatGeneratedVisualEditorCode,
+  createNodeForType,
+  getExportPayload() {
+    const exportLayout = state.meta?.exportLayout === "single_file" ? "single_file" : "multi_file";
+    const code = formatGeneratedVisualEditorCode();
+    const artifacts = exportLayout === "multi_file" ? buildVisualEditorMultiFileArtifacts() : null;
+    return { state, exportLayout, code, artifacts };
+  },
+  getGraphWorldPointFromClient(clientX, clientY) {
+    const graph = getActiveGraph();
+    if (!graph || !canvasEl) return { x: 240, y: 180 };
+    const rect = canvasEl.getBoundingClientRect();
+    const scale = graph.viewport?.scale || 1;
+    const vx = graph.viewport?.x || 0;
+    const vy = graph.viewport?.y || 0;
+    return {
+      x: Math.round((clientX - rect.left - vx) / scale),
+      y: Math.round((clientY - rect.top - vy) / scale),
+    };
+  },
+  focusNode(graphId, nodeId) {
+    if (graphId) {
+      const targetGraph = state.graphs.find((g) => g.id === graphId);
+      if (targetGraph) {
+        state.activeGraphId = targetGraph.id;
+      }
+    }
+    const graph = getActiveGraph();
+    if (!graph) return false;
+    const node = graph.nodes.find((n) => n.id === nodeId);
+    if (!node) {
+      render();
+      return false;
+    }
+    graph.selectedNodeId = node.id;
+    if (canvasEl) {
+      const rect = canvasEl.getBoundingClientRect();
+      const scale = graph.viewport?.scale || 1;
+      graph.viewport.x = Math.round(rect.width * 0.45 - (node.x + 120) * scale);
+      graph.viewport.y = Math.round(rect.height * 0.45 - (node.y + 60) * scale);
+    }
+    render();
+    setInspectorState(true);
+    return true;
+  },
+  deleteNodesByIds(nodeIds = []) {
+    const graph = getActiveGraph();
+    if (!graph || !Array.isArray(nodeIds) || !nodeIds.length) return 0;
+    const removable = new Set(
+      nodeIds.filter((id) => {
+        const n = graph.nodes.find((item) => item.id === id);
+        return n && n.type !== "start";
+      }),
+    );
+    if (!removable.size) return 0;
+    graph.nodes = graph.nodes.filter((n) => !removable.has(n.id));
+    graph.edges = graph.edges.filter((e) => !removable.has(e.fromNodeId) && !removable.has(e.toNodeId));
+    if (removable.has(graph.selectedNodeId)) {
+      graph.selectedNodeId = graph.nodes[0]?.id ?? null;
+    }
+    render();
+    saveState(`Deleted ${removable.size} block(s).`);
+    return removable.size;
+  },
   getHealthState: () => projectHealthState,
   getCanvasEl: () => canvasEl,
   getGraphNodesEl: () => graphNodesEl,

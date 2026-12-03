@@ -2,6 +2,30 @@
 
 本文件记录这个 Ren'Py 可视化编辑分支的重要更新。
 
+## [0.8] - 2026-12-04
+
+### Added
+
+- **GUI 编辑器两层式所见即所得工作台（`visual_editor/src/gui/`）**：
+  - **第一层「快速主题（Quick Theme）」**（设为新默认首屏）：内置 4 套工作室配色预设（暗黑剧场、暖纸轻小说、霓虹赛博、日系校园）、项目标题/版本号/`config.window` 策略、全局取色器、`FontFace` 真实字体渲染与 `.ttf/.otf` 上传、核心界面贴图一键替换（`textbox / namebox / main_menu / game_menu / choice_idle / choice_hover / frame`）以及右侧 16:9 实时多界面预览。
+  - **第二层「可视化 16:9 界面画布（Visual Canvas）」**：支持 **对话框 (`say`)、主菜单 (`main_menu`)、分支选项 (`choice`)、存读档 (`save`)、系统设置 (`preferences`)、快捷菜单 (`quick_menu`)** 六大标准界面切换；点击元素高亮选中、支持画布直操拖拽定位与边缘手柄缩放、`padding / margin` 盒模型叠加可视化、`[默认 / 悬停 / 选中 / 禁用]` 四态即时切换，并一键跳转至底层 Screen 树/代码。
+  - **可视化九宫格 `Borders(l, t, r, b)` 切图工具**：在真实底图上直接拖动四条切割线，右侧同步呈现宽幅横条、竖向面板、紧凑按钮三种拉伸比例的防变形实时预览。
+- **真 Ren'Py 引擎联调闭环（`launcher/game/visual_editor_bridge.py` + `visual_editor/src/workbench/engine_loop.js`）**：
+  - 新增 `POST /lint` 端点与代码生成 `# @ve:node=<graphId>:<nodeId>` 定位锚点：顶栏点击 **检查脚本** 直接调用真实 Ren'Py 引擎执行 `lint`，在侧边抽屉列出报错与警告，点击任意一条错误即可自动切到对应 Label 并聚焦高亮出错节点。
+  - 新增 `POST /launch` 端点：顶栏点击 **试玩** 自动保存、导出并拉起真 Ren'Py 游戏；节点右键菜单新增 **从此节点试玩**（通过 `--warp` 直达当前演出状态）。
+- **主编辑器长篇剧本效率套件（`visual_editor/src/workbench/`）**：
+  - **框选多选与批量操作**：支持 `Shift + 点击`、`Shift + 拖拽` 及工具栏框选模式（`V`）多选节点，同步拖动多个节点，并提供悬浮批量操作条（左对齐、顶对齐、水平均分、一键建分组框、复制、删除）。
+  - **跨 Label 复制粘贴（`Ctrl+C / Ctrl+V`）**：完整保留选中节点之间的内部连线，跨标签粘贴时自动重分配唯一 ID。
+  - **分组注释框（`graph.groups`）**：支持在画布上创建、重命名、切色、调整大小并拖动带走框内全部节点，持久化至 `project.json` 且不干扰 `.rpy` 导出。
+  - **剧本批量导入器**：支持粘贴纯文本或 Markdown 对白（`角色：台词` / `**Speaker**: Line` / 旁白），自动匹配或创建角色并在毫秒级生成串联好的对话节点链。
+  - **可视素材浏览器升级**：左侧图片列表展示真实缩略图、音频列表支持内联试听，且可直接将图片/音频拖到画布空白处自动生成对应 `Scene / Show Image` 或 `Play Audio` 节点。
+- **v0.8 自动化测试套件**：新增 [test_v08_modules.mjs](tests/visual_editor/test_v08_modules.mjs)、[test_e2e_v08_gui_and_workbench.mjs](tests/visual_editor/test_e2e_v08_gui_and_workbench.mjs)，并在 [test_bridge.py](tests/visual_editor/test_bridge.py) 中加入真 `renpy.exe lint` 节点报错回溯测试。
+
+### Fixed
+
+- **16:9 舞台与真 Ren'Py 渲染一致性重构**：修复未连接 `start` 的草稿链及跨 Label 跳转时上游立绘丢失、原生像素 1:1 尺寸锁定、真实 `gui.rpy` 文本框与字体渲染，并严格对齐 Ren'Py `000window.rpy` 语义（插入 `show / hide` 立绘不再隐藏或清空之前的台词）。
+- 移除属性面板中冗余的“在 16:9 舞台上编辑”卡片，统一由画布上的 PiP 舞台入口进入全屏导演模式。
+
 ## [0.7] - 2026-12-03
 
 ### Added

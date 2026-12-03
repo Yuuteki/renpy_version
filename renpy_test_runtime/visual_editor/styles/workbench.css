@@ -1,0 +1,480 @@
+/* Ren'Py Visual Editor — v0.8 Workbench Efficiency, Lint Drawer, Groups & DnD */
+
+/* ==========================================================================
+   1. Lint Diagnostics Slide-Over Drawer
+   ========================================================================== */
+.ve-lint-drawer {
+  position: fixed;
+  top: 56px;
+  right: 14px;
+  bottom: 14px;
+  width: min(440px, 92vw);
+  z-index: 95;
+  border-radius: 11px;
+  background: var(--panel-solid, #151923);
+  border: 1px solid var(--panel-border-strong, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ve-lint-drawer.hidden {
+  display: none;
+}
+
+.ve-lint-head {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--panel-border, rgba(255, 255, 255, 0.1));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ve-lint-head strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.ve-lint-summary {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ve-lint-head-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.ve-wb-mini-btn {
+  height: 27px;
+  padding: 0 10px;
+  font-size: 11.5px;
+  border-radius: 6px;
+}
+
+.ve-lint-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ve-lint-empty {
+  padding: 20px 14px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.08));
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.ve-lint-item {
+  padding: 10px 11px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.1));
+  border-left: 3px solid var(--accent, #f26d5b);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ve-lint-item.is-warn {
+  border-left-color: #eab308;
+}
+
+.ve-lint-item.is-clickable {
+  cursor: pointer;
+}
+
+.ve-lint-item.is-clickable:hover {
+  background: rgba(255, 255, 255, 0.065);
+  border-color: var(--accent-border, rgba(242, 109, 91, 0.45));
+}
+
+.ve-lint-item-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ve-lint-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--accent, #f26d5b);
+}
+
+.ve-lint-item.is-warn .ve-lint-tag {
+  color: #eab308;
+}
+
+.ve-lint-loc {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ve-lint-jump-chip {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(242, 109, 91, 0.16));
+  color: var(--text);
+}
+
+.ve-lint-msg {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+  word-break: break-word;
+}
+
+@keyframes veLintFocusPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(242, 109, 91, 0); }
+  30% { box-shadow: 0 0 0 5px rgba(242, 109, 91, 0.65); }
+}
+
+.graph-node.ve-lint-focus-pulse {
+  animation: veLintFocusPulse 700ms ease-in-out 2;
+}
+
+/* ==========================================================================
+   2. Marquee Multi-Select, Batch Bar & Comment Group Frames
+   ========================================================================== */
+.ve-marquee-cursor {
+  cursor: crosshair !important;
+}
+
+.ve-marquee-rect {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  border: 1.5px solid var(--accent, #f26d5b);
+  background: rgba(242, 109, 91, 0.14);
+  border-radius: 3px;
+}
+
+.ve-marquee-rect.hidden {
+  display: none;
+}
+
+.graph-node.is-multi-selected {
+  outline: 2px solid var(--accent, #f26d5b);
+  outline-offset: 2px;
+}
+
+.ve-batch-toolbar {
+  position: fixed;
+  left: 50%;
+  top: 66px;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: var(--panel-solid, #151923);
+  border: 1px solid var(--panel-border-strong, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ve-batch-toolbar.hidden {
+  display: none;
+}
+
+.ve-batch-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  padding: 0 6px;
+}
+
+.ve-batch-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--panel-border, rgba(255, 255, 255, 0.12));
+}
+
+.ve-batch-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.ve-batch-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
+.ve-batch-btn.is-danger:hover {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+}
+
+/* Comment Group Frames (rendered behind nodes in world space) */
+.ve-graph-groups-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  z-index: 1;
+}
+
+.ve-group-frame {
+  position: absolute;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(148, 163, 184, 0.34);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.ve-group-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 32px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: move;
+  pointer-events: auto;
+  border-radius: 11px 11px 0 0;
+  background: rgba(15, 19, 28, 0.42);
+}
+
+.ve-group-title {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  outline: none;
+}
+
+.ve-group-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ve-group-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ve-group-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+.ve-group-resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  border-right: 2px solid rgba(255, 255, 255, 0.32);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.32);
+  border-radius: 0 0 8px 0;
+}
+
+/* ==========================================================================
+   3. Script Batch Importer Modal
+   ========================================================================== */
+.ve-wb-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 125;
+  background: rgba(6, 8, 12, 0.72);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.ve-wb-modal-backdrop.hidden {
+  display: none;
+}
+
+.ve-wb-modal {
+  width: min(680px, 94vw);
+  border-radius: 12px;
+  background: var(--panel-solid, #151923);
+  border: 1px solid var(--panel-border-strong, rgba(255, 255, 255, 0.16));
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.6);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ve-wb-modal-head {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--panel-border, rgba(255, 255, 255, 0.09));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ve-wb-modal-head h2 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text);
+}
+
+.ve-wb-modal-head p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ve-wb-badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(242, 109, 91, 0.16));
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ve-wb-modal-body {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ve-wb-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--field-border, rgba(255, 255, 255, 0.14));
+  background: var(--field-bg, rgba(10, 12, 18, 0.72));
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.55;
+  resize: vertical;
+}
+
+.ve-wb-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 12.5px;
+  color: var(--text-secondary, #cbd5e1);
+}
+
+.ve-wb-check-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.ve-wb-modal-foot {
+  padding: 12px 18px;
+  border-top: 1px solid var(--panel-border, rgba(255, 255, 255, 0.09));
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ==========================================================================
+   4. Visual Asset Browser Thumbnails, Audio Preview & Canvas Drop Feedback
+   ========================================================================== */
+.has-ve-asset-thumb {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+}
+
+.ve-asset-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  background-color: #0b0e14;
+  background-size: cover;
+  background-position: center top;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.has-ve-audio-preview {
+  position: relative;
+  padding-right: 38px !important;
+}
+
+.ve-audio-preview-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid var(--control-border, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ve-audio-preview-btn svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.ve-audio-preview-btn.is-playing {
+  background: var(--accent, #f26d5b);
+  border-color: var(--accent, #f26d5b);
+  color: #151923;
+}
+
+.canvas-surface.ve-drop-target-active {
+  outline: 2px dashed var(--accent, #f26d5b);
+  outline-offset: -4px;
+}
