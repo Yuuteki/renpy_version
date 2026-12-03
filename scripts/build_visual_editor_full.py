@@ -261,7 +261,18 @@ def compile_installer(version: str, stage_root: Path, iscc_path: Path) -> Path:
     return built_installer
 
 
+def assert_runtime_stdlib_complete() -> None:
+    encodings_dir = RUNTIME / "lib" / "python3.12" / "encodings"
+    has_encodings = encodings_dir.is_dir() and any(encodings_dir.iterdir())
+    if not has_encodings:
+        raise RuntimeError(
+            f"Incomplete Ren'Py runtime at {RUNTIME}: missing Python 3.12 stdlib under "
+            f"{encodings_dir}. Ensure lib/python3.12/*.pyo files are present before building."
+        )
+
+
 def build_stage(version: str, output_root: Path, keep_existing: bool) -> Path:
+    assert_runtime_stdlib_complete()
     stage_root = output_root / version
     bundle_root = stage_root / "bundle"
 
