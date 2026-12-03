@@ -969,7 +969,9 @@
   const BLOCK_CATALOG = [
     { type: "dialogue", key: "node.dialogue", descKey: "node.dialogue-description", fallback: "Dialogue", fallbackDesc: "Line" },
     { type: "image", key: "node.image", descKey: "node.image-description", fallback: "Image", fallbackDesc: "Scene / Show / Hide" },
-    { type: "animation", key: "node.animation", descKey: "node.animation-description", fallback: "Animation", fallbackDesc: "With Transition" },
+    { type: "animation", key: "node.transition", descKey: "node.animation-description", fallback: "Transition", fallbackDesc: "With Transition" },
+    { type: "camera", key: "node.camera", descKey: "node.camera-description", fallback: "Camera", fallbackDesc: "Zoom / Pan / 3D Stage" },
+    { type: "pause", key: "node.pause", descKey: "node.pause-description", fallback: "Pause", fallbackDesc: "Wait / Window Show-Hide" },
     { type: "audio", key: "node.audio", descKey: "node.audio-description", fallback: "Audio", fallbackDesc: "Play / Queue / Stop" },
     { type: "menu", key: "node.menu", descKey: "node.menu-description", fallback: "Choice", fallbackDesc: "Branch" },
     { type: "condition", key: "node.condition", descKey: "node.condition-description", fallback: "Condition", fallbackDesc: "If / Elif / Else" },
@@ -1334,11 +1336,18 @@
     }
 
     if (event.key === "Delete" || event.key === "Backspace") {
+      if (window.__renpyStageController?.isDirectorOpen?.()) {
+        return;
+      }
       const selectedId = studio.getActiveGraph()?.selectedNodeId;
       if (selectedId) {
         event.preventDefault();
         studio.deleteNode(selectedId);
       }
+      return;
+    }
+
+    if (window.__renpyStageController?.isDirectorOpen?.()) {
       return;
     }
 
@@ -1376,6 +1385,9 @@
     } else if (lower === "m") {
       event.preventDefault();
       toggleMinimap();
+    } else if (lower === "p") {
+      event.preventDefault();
+      window.__renpyStageController?.togglePip?.();
     } else if (lower === "a") {
       event.preventDefault();
       const panels = studio.getPanelStates();
@@ -1424,6 +1436,7 @@
     onPanelChange() {
       syncHudCorridorPosition();
       syncRailIndicator();
+      window.__renpyStageController?.syncLayout?.();
     },
     onRender() {
       syncStudioHud();

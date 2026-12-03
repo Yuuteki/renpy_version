@@ -5943,9 +5943,22 @@
     }));
   }
 
+  function registerMessages(extraDictionaries = {}) {
+    if (!extraDictionaries || typeof extraDictionaries !== "object") {
+      return;
+    }
+    SUPPORTED_LOCALES.forEach((locale) => {
+      if (extraDictionaries[locale] && typeof extraDictionaries[locale] === "object") {
+        Object.assign(dictionaries[locale], extraDictionaries[locale]);
+      }
+    });
+    applyTranslations(document);
+  }
+
   window.visualEditorI18n = {
     t,
     translateText,
+    registerMessages,
     getLocale() {
       return activeLocale;
     },

@@ -6,6 +6,7 @@
     <title>Ren'Py Visual Editor</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f26d5b'/%3E%3Cpath d='M9 9h8a5 5 0 0 1 0 10H9zm0 10v6m8-6 6 6' fill='none' stroke='%23160907' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles/stage.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -1431,6 +1432,19 @@
             </div>
           </section>
 
+          <section id="transformsSection" class="sidebar-section sidebar-panel">
+            <div class="section-header">
+              <div>
+                <h2 data-i18n="section.main.transforms">Transforms</h2>
+                <p data-i18n="transforms.subtitle">Reusable ATL positions, motion presets, and keyframe animations.</p>
+              </div>
+            </div>
+            <div class="sidebar-actions">
+              <button id="newTransformButton" class="primary" type="button" data-i18n="transforms.new">New Transform</button>
+            </div>
+            <div id="transformsListMount" class="ve-transforms-list"></div>
+          </section>
+
           <section id="visualProjectSection" class="sidebar-section sidebar-panel status-section">
             <div class="section-header">
               <h2 data-i18n="index.settings.heading">Settings</h2>
@@ -1441,6 +1455,28 @@
 
             <div class="sidebar-actions">
               <button id="openGuiEditorButton" class="primary" type="button" data-i18n="index.gui_editor.open">Open GUI Editor</button>
+            </div>
+
+            <p class="section-label secondary-label" data-i18n="settings.export_layout.label">Export Layout</p>
+            <form id="projectExportLayoutForm" class="character-detail-form">
+              <label>
+                <span data-i18n="settings.export_layout.mode">Generated Script Layout</span>
+                <select id="projectExportLayoutInput">
+                  <option value="multi_file" data-i18n="settings.export_layout.multi_file">Multi-file (game/ve_generated/)</option>
+                  <option value="single_file" data-i18n="settings.export_layout.single_file">Single-file (game/generated_visual_editor.rpy)</option>
+                </select>
+              </label>
+              <p class="project-settings-note" data-i18n="settings.export_layout.note">
+                Multi-file splits settings, definitions, GUI, and each label into game/ve_generated/ while leaving handwritten .rpy files untouched.
+              </p>
+            </form>
+
+            <p class="section-label secondary-label" data-i18n="settings.backups.label">Local Snapshots</p>
+            <div id="projectBackupsMount" class="ve-backups-box">
+              <div class="ve-backups-actions">
+                <button id="refreshBackupsButton" class="secondary" type="button" data-i18n="settings.backups.refresh">Load Snapshots</button>
+              </div>
+              <div id="projectBackupsList" class="ve-backups-list"></div>
             </div>
 
             <p class="section-label secondary-label" data-i18n="ui.language.label">Language</p>
@@ -1828,6 +1864,23 @@
             </svg>
           </button>
 
+          <button
+            class="collapsed-rail-button"
+            type="button"
+            data-sidebar-section="transformsSection"
+            aria-label="Open reusable transforms"
+            title="Transforms"
+            data-i18n-aria-label="sidebar.open_transforms"
+            data-i18n-title="section.main.transforms"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="6.5" cy="17.5" r="2.2"></circle>
+              <circle cx="17.5" cy="6.5" r="2.2"></circle>
+              <path d="M8.5 16c2.5-1.5 3.5-5.5 7-8"></path>
+              <path d="M12 5h5.5v5.5"></path>
+            </svg>
+          </button>
+
           <div class="rail-spacer" aria-hidden="true"></div>
 
           <button
@@ -2006,6 +2059,12 @@
             <rect x="11.5" y="10.5" width="6" height="5" rx="1"></rect>
           </svg>
         </button>
+        <button id="canvasStagePipToggleButton" class="studio-icon-btn is-active" type="button" aria-pressed="true" title="Toggle 16:9 Stage preview (P)" data-i18n-aria-label="stage.pip.toggle" data-i18n-title="stage.pip.toggle">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+            <polygon points="10 9.5 15.5 12 10 14.5 10 9.5"></polygon>
+          </svg>
+        </button>
 
         <div class="studio-divider canvas-blocks-divider" aria-hidden="true"></div>
         <span id="canvasBlocksBadge" class="canvas-blocks-badge">2 blocks</span>
@@ -2027,8 +2086,18 @@
               </button>
 
               <button class="node-card node-card-compact" data-node-type="animation">
-                <div class="node-card-header"><strong data-i18n="node.animation">Animation</strong></div>
+                <div class="node-card-header"><strong data-i18n="node.transition">Transition</strong></div>
                 <span data-i18n="node.animation-description">With Transition</span>
+              </button>
+
+              <button class="node-card node-card-compact" data-node-type="camera">
+                <div class="node-card-header"><strong data-i18n="node.camera">Camera</strong></div>
+                <span data-i18n="node.camera-description">Zoom / Pan / 3D Stage</span>
+              </button>
+
+              <button class="node-card node-card-compact" data-node-type="pause">
+                <div class="node-card-header"><strong data-i18n="node.pause">Pause</strong></div>
+                <span data-i18n="node.pause-description">Wait / Window Show-Hide</span>
               </button>
 
               <button class="node-card node-card-compact" data-node-type="audio">
@@ -2224,6 +2293,17 @@
               </div>
             </label>
 
+            <div id="imageStageDirectorCard" class="ve-inspector-stage-card">
+              <div class="ve-inspector-stage-card-head">
+                <strong data-i18n="stage.inspector.title">16:9 Stage &amp; Motion</strong>
+                <span id="imageStageSummaryText" class="ve-inspector-stage-summary">Default placement</span>
+              </div>
+              <div class="ve-inspector-stage-actions">
+                <button id="imageOpenStageDirectorButton" class="primary" type="button" data-i18n="stage.inspector.open_director">Edit Position &amp; Motion on Stage</button>
+                <button id="imageResetStageTransformButton" class="secondary" type="button" data-i18n="stage.inspector.reset">Reset</button>
+              </div>
+            </div>
+
             <label>
               <span data-i18n="inspector.alias">Alias</span>
               <input id="imageNodeAliasInput" type="text" placeholder="e.g. eileen2" />
@@ -2276,6 +2356,83 @@
 
             <div class="inspector-actions">
               <button id="animationDeleteNodeButton" class="danger-button" type="button" data-i18n="inspector.delete-block">Delete Block</button>
+            </div>
+          </form>
+
+          <form id="cameraInspectorForm" class="inspector-form hidden">
+            <label>
+              <span data-i18n="inspector.node-type">Node Type</span>
+              <input id="cameraNodeTypeInput" type="text" readonly />
+            </label>
+
+            <label class="character-checkbox">
+              <input id="cameraNodeResetInput" type="checkbox" />
+              <span data-i18n="inspector.camera.reset">Reset camera to default view</span>
+            </label>
+
+            <label class="character-checkbox">
+              <input id="cameraNodePerspectiveInput" type="checkbox" />
+              <span data-i18n="inspector.camera.perspective">Enable 3D Stage (perspective True)</span>
+            </label>
+
+            <label>
+              <span data-i18n="inspector.layer">Layer</span>
+              <input id="cameraNodeLayerInput" type="text" placeholder="master" />
+            </label>
+
+            <label>
+              <span data-i18n="inspector.at-transform">At Transform</span>
+              <input id="cameraNodeAtInput" type="text" list="imageNodeAtOptions" placeholder="e.g. cam_push" />
+            </label>
+
+            <div class="ve-inspector-stage-card">
+              <div class="ve-inspector-stage-card-head">
+                <strong data-i18n="stage.inspector.camera_title">Camera Framing &amp; Motion</strong>
+                <span id="cameraStageSummaryText" class="ve-inspector-stage-summary">Default camera</span>
+              </div>
+              <div class="ve-inspector-stage-actions">
+                <button id="cameraOpenStageDirectorButton" class="primary" type="button" data-i18n="stage.inspector.open_camera_director">Edit Camera on Stage</button>
+              </div>
+            </div>
+
+            <div class="inspector-actions">
+              <button id="cameraDeleteNodeButton" class="danger-button" type="button" data-i18n="inspector.delete-block">Delete Block</button>
+            </div>
+          </form>
+
+          <form id="pauseInspectorForm" class="inspector-form hidden">
+            <label>
+              <span data-i18n="inspector.node-type">Node Type</span>
+              <input id="pauseNodeTypeInput" type="text" readonly />
+            </label>
+
+            <label>
+              <span data-i18n="inspector.pause.window_action">Dialogue Window</span>
+              <select id="pauseNodeWindowActionInput">
+                <option value="none" data-i18n="inspector.pause.window_none">No change</option>
+                <option value="hide" data-i18n="inspector.pause.window_hide">window hide</option>
+                <option value="show" data-i18n="inspector.pause.window_show">window show</option>
+                <option value="auto" data-i18n="inspector.pause.window_auto">window auto</option>
+              </select>
+            </label>
+
+            <label>
+              <span data-i18n="inspector.pause.duration">Pause Duration (seconds)</span>
+              <input id="pauseNodeDurationInput" type="text" placeholder="e.g. 1.5 (blank = wait click)" />
+            </label>
+
+            <label class="character-checkbox">
+              <input id="pauseNodeWaitInput" type="checkbox" />
+              <span data-i18n="inspector.pause.emit_pause">Emit pause statement</span>
+            </label>
+
+            <label class="character-checkbox">
+              <input id="pauseNodeHardInput" type="checkbox" />
+              <span data-i18n="inspector.pause.hard">Hard pause (cannot skip by click)</span>
+            </label>
+
+            <div class="inspector-actions">
+              <button id="pauseDeleteNodeButton" class="danger-button" type="button" data-i18n="inspector.delete-block">Delete Block</button>
             </div>
           </form>
 
@@ -2843,6 +3000,7 @@
             <div class="studio-shortcut-row"><span data-i18n="studio.canvas.layout">Tidy layout</span><kbd class="studio-kbd">L</kbd></div>
             <div class="studio-shortcut-row"><span data-i18n="studio.canvas.snap">Snap to grid</span><kbd class="studio-kbd">G</kbd></div>
             <div class="studio-shortcut-row"><span data-i18n="studio.canvas.minimap">Toggle minimap</span><kbd class="studio-kbd">M</kbd></div>
+            <div class="studio-shortcut-row"><span data-i18n="stage.pip.toggle">Toggle 16:9 Stage preview</span><kbd class="studio-kbd">P</kbd></div>
             <div class="studio-shortcut-row"><span>Add block</span><kbd class="studio-kbd">A</kbd></div>
             <div class="studio-shortcut-row"><span>Toggle panels</span><kbd class="studio-kbd">[ / ]</kbd></div>
             <div class="studio-shortcut-row"><span>Close / deselect</span><kbd class="studio-kbd">Esc</kbd></div>
@@ -2850,11 +3008,15 @@
         </div>
       </div>
 
+      <div id="stagePipHost" class="ve-stage-pip-host"></div>
+      <div id="stageDirectorHost" class="ve-stage-director-host"></div>
+
       <datalist id="imageTagSuggestionList"></datalist>
     </div>
 
     <script src="./i18n.js"></script>
     <script src="./app.js"></script>
     <script src="./studio_ux.js"></script>
+    <script type="module" src="./src/stage/bootstrap.js"></script>
   </body>
 </html>
