@@ -1,4 +1,4 @@
-/* Ren'Py Visual Editor — Shared 16:9 Virtual Stage Renderer & Direct Manipulation (v0.7+) */
+/* Ren'Py Visual Editor — 1:1 Native-Pixel 16:9 Stage Renderer & Real gui.rpy Overlay (v0.7+) */
 
 import {
   applyDragDeltaToTransform,
@@ -10,6 +10,7 @@ import {
   roundFloat,
 } from "./stage_math.js";
 import { evaluateMotionAtTime } from "./atl_engine.js";
+import { formatRenpyDialogueToHtml, resolveProjectGuiTheme } from "./gui_theme_resolver.js";
 
 function escapeHtml(text) {
   return `${text || ""}`
@@ -19,55 +20,17 @@ function escapeHtml(text) {
     .replaceAll('"', "&quot;");
 }
 
-function buildSpriteMediaElement(item, { isBackground = false } = {}) {
-  const asset = item.asset || { kind: "placeholder", label: item.name || "Image" };
-  const wrapper = document.createElement("div");
-  wrapper.className = "ve-stage-media";
-
-  if (asset.kind === "solid") {
-    wrapper.style.background = asset.color || "#0b0e14";
-    return wrapper;
-  }
-
-  if (asset.kind === "image" && asset.url) {
-    const img = document.createElement("img");
-    img.src = asset.url;
-    img.alt = item.name || "";
-    img.draggable = false;
-    img.className = isBackground ? "ve-stage-img ve-stage-img-bg" : "ve-stage-img";
-    img.onerror = () => {
-      img.remove();
-      wrapper.appendChild(buildPlaceholderGraphic(item.name || asset.path || "Image", isBackground ? "bg" : "sprite"));
-    };
-    wrapper.appendChild(img);
-    return wrapper;
-  }
-
-  if ((asset.kind === "layered" || asset.kind === "composite") && Array.isArray(item.layers) && item.layers.length) {
-    item.layers.forEach((layer) => {
-      const img = document.createElement("img");
-      img.src = layer.url;
-      img.alt = "";
-      img.draggable = false;
-      img.className = "ve-stage-img ve-stage-layered-img";
-      if (layer.x || layer.y) {
-        img.style.left = `${layer.x || 0}px`;
-        img.style.top = `${layer.y || 0}px`;
-        img.style.width = "auto";
-        img.style.height = "auto";
-      }
-      wrapper.appendChild(img);
-    });
-    return wrapper;
-  }
-
-  wrapper.appendChild(
-    buildPlaceholderGraphic(
-      asset.label || item.name || (isBackground ? "Background" : "Character"),
-      asset.kind === "live2d" ? "live2d" : (isBackground ? "bg" : "sprite"),
-    ),
-  );
-  return wrapper;
+function getEffectiveNaturalSize(item, stageW, stageH) {
+  const rawW = item?.asset?.width || (item?.key === "__background__" ? stageW : Math.round(stageH * 0.5));
+  const rawH = item?.asset?.height || (item?.key === "__background__" ? stageH : Math.round(stageH * 0.85));
+  const sx = Math.abs(Number(item?.defScaleX ?? 1)) || 1;
+  const sy = Math.abs(Number(item?.defScaleY ?? 1)) || 1;
+  return {
+    w: Math.max(1, rawW * sx),
+    h: Math.max(1, rawH * sy),
+    defFlipX: Number(item?.defScaleX ?? 1) < 0,
+    defFlipY: Number(item?.defScaleY ?? 1) < 0,
+  };
 }
 
 function buildPlaceholderGraphic(label, variant = "sprite") {
@@ -91,6 +54,7 @@ export class StageViewport {
   constructor(mountEl, options = {}) {
     this.mountEl = mountEl;
     this.interactive = Boolean(options.interactive);
+    this.assetLoader = options.assetLoader || null;
     this.showSafeZone = options.showSafeZone !== false;
     this.showGrid = Boolean(options.showGrid);
     this.showMotionPath = Boolean(options.showMotionPath);
@@ -99,12 +63,14 @@ export class StageViewport {
     this.onSelectSprite = options.onSelectSprite || null;
     this.onPlaybackTick = options.onPlaybackTick || null;
     this.onPlaybackEnd = options.onPlaybackEnd || null;
+    this.onNaturalDimensionsUpdated = options.onNaturalDimensionsUpdated || null;
 
     this.snapshot = null;
+    this.guiTheme = null;
     this.stageW = 1920;
     this.stageH = 1080;
     this.fitScale = 0.25;
-    this.activeOverrides = new Map(); // key -> StageTransform override during drag or playback
+    this.activeOverrides = new Map();
     this.snapGuides = [];
     this.dragState = null;
 
@@ -150,8 +116,10 @@ export class StageViewport {
       <div class="ve-stage-grid-line ve-grid-v ve-grid-third" style="left:66.667%"></div>
       <div class="ve-stage-grid-line ve-grid-v" style="left:75%"></div>
       <div class="ve-stage-grid-line ve-grid-h ve-grid-center" style="top:50%"></div>
-      <div class="ve-stage-grid-line ve-grid-h" style="top:78%"></div>
     `;
+
+    this.menuLayerEl = document.createElement("div");
+    this.menuLayerEl.className = "ve-stage-menu-layer hidden";
 
     this.safeZoneEl = document.createElement("div");
     this.safeZoneEl.className = "ve-stage-safezone";
@@ -167,6 +135,7 @@ export class StageViewport {
 
     this.stageEl.appendChild(this.cameraEl);
     this.stageEl.appendChild(this.gridLayerEl);
+    this.stageEl.appendChild(this.menuLayerEl);
     this.stageEl.appendChild(this.safeZoneEl);
     this.stageEl.appendChild(this.overlaySvg);
     this.stageEl.appendChild(this.handlesLayerEl);
@@ -179,9 +148,13 @@ export class StageViewport {
   _bindEvents() {
     this._onWindowPointerMove = (e) => this._handlePointerMove(e);
     this._onWindowPointerUp = (e) => this._handlePointerUp(e);
+    this._onFontLoaded = () => {
+      if (this.snapshot) this._renderDialogueAndMenu();
+    };
     window.addEventListener("pointermove", this._onWindowPointerMove);
     window.addEventListener("pointerup", this._onWindowPointerUp);
     window.addEventListener("pointercancel", this._onWindowPointerUp);
+    window.addEventListener("visual-editor-stage-font-loaded", this._onFontLoaded);
   }
 
   destroy() {
@@ -190,12 +163,14 @@ export class StageViewport {
     window.removeEventListener("pointermove", this._onWindowPointerMove);
     window.removeEventListener("pointerup", this._onWindowPointerUp);
     window.removeEventListener("pointercancel", this._onWindowPointerUp);
+    window.removeEventListener("visual-editor-stage-font-loaded", this._onFontLoaded);
   }
 
   setOptions({ showSafeZone, showGrid, showMotionPath } = {}) {
     if (showSafeZone !== undefined) this.showSafeZone = Boolean(showSafeZone);
     if (showGrid !== undefined) this.showGrid = Boolean(showGrid);
     if (showMotionPath !== undefined) this.showMotionPath = Boolean(showMotionPath);
+    this._renderDialogueAndMenu();
     this._renderOverlays();
   }
 
@@ -216,7 +191,7 @@ export class StageViewport {
     this.overlaySvg.setAttribute("viewBox", `0 0 ${this.stageW} ${this.stageH}`);
   }
 
-  setSnapshot(snapshot, { preserveOverrides = false } = {}) {
+  setSnapshot(snapshot, { preserveOverrides = false, projectState = null } = {}) {
     this.snapshot = snapshot;
     if (!preserveOverrides) {
       this.activeOverrides.clear();
@@ -226,6 +201,7 @@ export class StageViewport {
       this.stageH = snapshot.screenSize.height || 1080;
       this.updateScale();
     }
+    this.guiTheme = snapshot?.guiTheme || resolveProjectGuiTheme(projectState, { width: this.stageW, height: this.stageH }, this.assetLoader);
     this.render();
   }
 
@@ -245,6 +221,81 @@ export class StageViewport {
     return this.activeOverrides.get(key) || fallbackTransform;
   }
 
+  _buildMediaElement(item, { isBackground = false } = {}) {
+    const asset = item.asset || { kind: "placeholder", label: item.name || "Image" };
+    const wrapper = document.createElement("div");
+    wrapper.className = "ve-stage-media";
+
+    if (asset.kind === "solid") {
+      wrapper.style.background = asset.color || "#000000";
+      return wrapper;
+    }
+
+    const syncRealImageSize = (imgEl) => {
+      if (!imgEl.naturalWidth || !imgEl.naturalHeight) return;
+      if (asset.width !== imgEl.naturalWidth || asset.height !== imgEl.naturalHeight || !asset.dimensionsKnown) {
+        asset.width = imgEl.naturalWidth;
+        asset.height = imgEl.naturalHeight;
+        asset.dimensionsKnown = true;
+        this.assetLoader?.recordNaturalDimensions?.(asset.url, imgEl.naturalWidth, imgEl.naturalHeight);
+        if (asset.path) {
+          this.assetLoader?.recordNaturalDimensions?.(asset.path, imgEl.naturalWidth, imgEl.naturalHeight);
+        }
+        this._applyLiveTransforms();
+        this._renderHandles();
+        this._renderOverlays();
+        this.onNaturalDimensionsUpdated?.(item);
+      }
+    };
+
+    if (asset.kind === "image" && asset.url) {
+      const img = document.createElement("img");
+      img.src = asset.url;
+      img.alt = item.name || "";
+      img.draggable = false;
+      img.className = "ve-stage-img ve-stage-img-exact";
+      img.addEventListener("load", () => syncRealImageSize(img));
+      img.addEventListener("error", () => {
+        img.remove();
+        wrapper.appendChild(buildPlaceholderGraphic(item.name || asset.path || "Image", isBackground ? "bg" : "sprite"));
+      });
+      if (img.complete && img.naturalWidth > 0) {
+        queueMicrotask(() => syncRealImageSize(img));
+      }
+      wrapper.appendChild(img);
+      return wrapper;
+    }
+
+    if ((asset.kind === "layered" || asset.kind === "composite") && Array.isArray(item.layers) && item.layers.length) {
+      item.layers.forEach((layer, idx) => {
+        const img = document.createElement("img");
+        img.src = layer.url;
+        img.alt = "";
+        img.draggable = false;
+        img.className = "ve-stage-img ve-stage-layered-img";
+        if (idx === 0 && asset.kind === "layered") {
+          img.addEventListener("load", () => syncRealImageSize(img));
+        }
+        if (layer.x || layer.y) {
+          img.style.left = `${layer.x || 0}px`;
+          img.style.top = `${layer.y || 0}px`;
+          img.style.width = "auto";
+          img.style.height = "auto";
+        }
+        wrapper.appendChild(img);
+      });
+      return wrapper;
+    }
+
+    wrapper.appendChild(
+      buildPlaceholderGraphic(
+        asset.label || item.name || (isBackground ? "Background" : "Character"),
+        asset.kind === "live2d" ? "live2d" : (isBackground ? "bg" : "sprite"),
+      ),
+    );
+    return wrapper;
+  }
+
   render() {
     const snap = this.snapshot;
     this.bgLayerEl.innerHTML = "";
@@ -253,15 +304,19 @@ export class StageViewport {
 
     if (!snap) {
       this.safeZoneEl.classList.add("hidden");
+      this.menuLayerEl.classList.add("hidden");
       return;
     }
 
-    // Background
+    // Background (true Ren'Py black backdrop behind `scene` if image doesn't cover full frame)
     if (snap.background) {
       const bgWrap = document.createElement("div");
       bgWrap.className = "ve-stage-sprite ve-stage-bg-item";
       bgWrap.dataset.spriteKey = "__background__";
-      bgWrap.appendChild(buildSpriteMediaElement(snap.background, { isBackground: true }));
+      bgWrap.appendChild(this._buildMediaElement(snap.background, { isBackground: true }));
+      const tintEl = document.createElement("div");
+      tintEl.className = "ve-stage-tint-overlay";
+      bgWrap.appendChild(tintEl);
       this.bgLayerEl.appendChild(bgWrap);
     } else {
       const emptyBg = document.createElement("div");
@@ -269,7 +324,7 @@ export class StageViewport {
       this.bgLayerEl.appendChild(emptyBg);
     }
 
-    // Sprites
+    // Sprites (rendered in exact Ren'Py zorder & insertion order)
     (snap.sprites || []).forEach((sprite) => {
       const el = document.createElement("div");
       el.className = "ve-stage-sprite";
@@ -277,9 +332,8 @@ export class StageViewport {
         el.classList.add("is-active-sprite");
       }
       el.dataset.spriteKey = sprite.key;
-      el.appendChild(buildSpriteMediaElement(sprite, { isBackground: false }));
+      el.appendChild(this._buildMediaElement(sprite, { isBackground: false }));
 
-      // Tint overlay for matrixcolor TintMatrix preview
       const tintEl = document.createElement("div");
       tintEl.className = "ve-stage-tint-overlay";
       el.appendChild(tintEl);
@@ -299,25 +353,123 @@ export class StageViewport {
       this.spritesLayerEl.appendChild(el);
     });
 
-    // Safe Zone Dialogue Box
-    if (snap.dialogue && snap.windowVisible) {
-      this.safeZoneEl.innerHTML = `
-        <div class="ve-stage-textbox">
-          ${snap.dialogue.speaker ? `<div class="ve-stage-speaker" style="color:${escapeHtml(snap.dialogue.color || "#f26d5b")}">${escapeHtml(snap.dialogue.speaker)}</div>` : ""}
-          <div class="ve-stage-dialogue-text">${escapeHtml(snap.dialogue.text)}</div>
-        </div>
-      `;
-    } else {
-      this.safeZoneEl.innerHTML = `
-        <div class="ve-stage-textbox ve-stage-textbox-ghost">
-          <div class="ve-stage-textbox-hint">Dialogue Safe Zone</div>
-        </div>
-      `;
-    }
-
+    this._renderDialogueAndMenu();
     this._applyLiveTransforms();
     this._renderHandles();
     this._renderOverlays();
+  }
+
+  _renderDialogueAndMenu() {
+    const snap = this.snapshot;
+    const gui = this.guiTheme || resolveProjectGuiTheme(null, { width: this.stageW, height: this.stageH }, this.assetLoader);
+    if (!snap) return;
+
+    // 1. Choice Menu overlay (`menu:` node)
+    if (snap.menuOverlay?.choices?.length) {
+      this.menuLayerEl.classList.remove("hidden");
+      const choiceFont = gui.choiceFontFamily
+        ? `"${gui.choiceFontFamily}", var(--font-sans)`
+        : "var(--font-sans)";
+      const [bl, bt, br, bb] = gui.choiceButtonBorders || [100, 5, 100, 5];
+      const bgCss = gui.choiceIdleBgUrl
+        ? `background-image:url("${gui.choiceIdleBgUrl}");background-size:100% 100%;background-color:transparent;border:none;`
+        : `background:rgba(12,16,24,0.86);border:2px solid rgba(255,255,255,0.22);`;
+
+      this.menuLayerEl.innerHTML = `
+        <div class="ve-renpy-choice-vbox" style="gap:${gui.choiceSpacing}px;">
+          ${snap.menuOverlay.choices.map((c) => `
+            <div class="ve-renpy-choice-btn" style="
+              width:${gui.choiceButtonWidth}px;
+              ${gui.choiceButtonHeight ? `height:${gui.choiceButtonHeight}px;` : `min-height:${Math.round(gui.choiceTextSize * 2.1)}px;`}
+              padding:${Math.max(6, bt)}px ${Math.min(48, Math.max(18, bl))}px ${Math.max(6, bb)}px ${Math.min(48, Math.max(18, br))}px;
+              font-family:${choiceFont};
+              font-size:${gui.choiceTextSize}px;
+              color:${escapeHtml(gui.choiceIdleColor)};
+              text-align:${gui.choiceTextXalign === 0.5 ? "center" : (gui.choiceTextXalign === 1 ? "right" : "left")};
+              ${bgCss}
+            ">${formatRenpyDialogueToHtml(c.text)}</div>
+          `).join("")}
+        </div>
+      `;
+    } else {
+      this.menuLayerEl.classList.add("hidden");
+      this.menuLayerEl.innerHTML = "";
+    }
+
+    // 2. Real Ren'Py `say` Textbox (matches project's exact gui.rpy coordinates, textbox.png & fonts)
+    const tbTop = Math.round((this.stageH - gui.textboxHeight) * gui.textboxYalign);
+    this.safeZoneEl.style.top = `${tbTop}px`;
+    this.safeZoneEl.style.height = `${gui.textboxHeight}px`;
+    this.safeZoneEl.style.bottom = "auto";
+    this.safeZoneEl.style.padding = "0";
+
+    if (snap.dialogue && snap.windowVisible) {
+      const textFont = gui.textFontFamily
+        ? `"${gui.textFontFamily}", var(--font-sans)`
+        : "var(--font-sans)";
+      const nameFont = gui.nameFontFamily
+        ? `"${gui.nameFontFamily}", var(--font-sans)`
+        : textFont;
+      const tbBgStyle = gui.textboxBgUrl
+        ? `background-image:url("${gui.textboxBgUrl}");background-position:center bottom;background-repeat:no-repeat;background-size:auto 100%;background-color:transparent;`
+        : `background:linear-gradient(180deg, rgba(10,12,18,0.18) 0%, rgba(10,12,18,0.82) 18%, rgba(10,12,18,0.9) 100%);`;
+
+      const speakerColor = snap.dialogue.color || gui.accentColor || "#0099cc";
+      const whatColor = snap.dialogue.whatColor || gui.textColor || "#ffffff";
+      const nameTransform = gui.nameXalign ? `transform:translateX(-${gui.nameXalign * 100}%);` : "";
+      const dlgTransform = gui.dialogueTextXalign ? `transform:translateX(-${gui.dialogueTextXalign * 100}%);` : "";
+      const dlgAlign = gui.dialogueTextXalign === 0.5 ? "center" : (gui.dialogueTextXalign === 1 ? "right" : "left");
+
+      const [nbl, nbt, nbr, nbb] = gui.nameboxBorders || [5, 5, 5, 5];
+      const nameboxBgStyle = gui.nameboxBgUrl
+        ? `background-image:url("${gui.nameboxBgUrl}");background-size:100% 100%;padding:${nbt}px ${nbr}px ${nbb}px ${nbl}px;`
+        : "";
+
+      const sideHtml = snap.dialogue.sideImage?.url
+        ? `<img class="ve-renpy-side-image" src="${snap.dialogue.sideImage.url}" alt="" draggable="false" />`
+        : "";
+
+      this.safeZoneEl.innerHTML = `
+        <div class="ve-renpy-say-window" style="${tbBgStyle}">
+          ${sideHtml}
+          ${snap.dialogue.speaker ? `
+            <div class="ve-renpy-namebox" style="
+              left:${gui.nameXpos}px;
+              top:${gui.nameYpos}px;
+              ${gui.nameboxWidth ? `width:${gui.nameboxWidth}px;` : ""}
+              ${gui.nameboxHeight ? `height:${gui.nameboxHeight}px;` : ""}
+              ${nameTransform}
+              ${nameboxBgStyle}
+            ">
+              <span class="ve-renpy-who" style="font-family:${nameFont};font-size:${gui.nameTextSize}px;color:${escapeHtml(speakerColor)};">${escapeHtml(snap.dialogue.speaker)}</span>
+            </div>
+          ` : ""}
+          <div class="ve-renpy-what" style="
+            left:${gui.dialogueXpos}px;
+            top:${gui.dialogueYpos}px;
+            width:${gui.dialogueWidth}px;
+            ${dlgTransform}
+            text-align:${dlgAlign};
+            font-family:${textFont};
+            font-size:${gui.textSize}px;
+            color:${escapeHtml(whatColor)};
+          ">${formatRenpyDialogueToHtml(snap.dialogue.text)}</div>
+        </div>
+      `;
+      this.safeZoneEl.classList.remove("hidden");
+    } else if (this.interactive && this.showSafeZone) {
+      // In Director mode when no dialogue is active, show exact gui.textbox_height safe-zone guide
+      this.safeZoneEl.innerHTML = `
+        <div class="ve-renpy-safezone-guide">
+          <span>Textbox Safe Zone (${this.stageW}×${gui.textboxHeight}px)</span>
+        </div>
+      `;
+      this.safeZoneEl.classList.remove("hidden");
+    } else {
+      // Real Ren'Py `window auto`: hide textbox completely when showing visuals without dialogue
+      this.safeZoneEl.innerHTML = "";
+      this.safeZoneEl.classList.add("hidden");
+    }
   }
 
   _applyCameraTransform() {
@@ -353,43 +505,33 @@ export class StageViewport {
       const bgEl = this.bgLayerEl.querySelector(".ve-stage-bg-item");
       if (bgEl) {
         const bgT = this._getEffectiveTransform("__background__", snap.background.transform);
-        const natW = snap.background.asset?.width || this.stageW;
-        const natH = snap.background.asset?.height || this.stageH;
-        const rect = computeSpriteRect(bgT, natW, natH, this.stageW, this.stageH);
-        this._applyRectToElement(bgEl, rect, bgT);
+        const eff = getEffectiveNaturalSize({ ...snap.background, key: "__background__" }, this.stageW, this.stageH);
+        const rect = computeSpriteRect(bgT, eff.w, eff.h, this.stageW, this.stageH);
+        this._applyRectToElement(bgEl, rect, bgT, 1, eff);
       }
     }
 
     const usePerspective = Boolean(snap.camera?.perspective);
-    const camZoom = normalizeStageTransform(
-      this._getEffectiveTransform("__camera__", snap.camera?.transform),
-      "truecenter",
-    ).zoom;
 
     (snap.sprites || []).forEach((sprite) => {
       const el = this.spritesLayerEl.querySelector(`[data-sprite-key="${CSS.escape(sprite.key)}"]`);
       if (!el) return;
       const t = this._getEffectiveTransform(sprite.key, sprite.transform);
-      const natW = sprite.asset?.width || 520;
-      const natH = sprite.asset?.height || 900;
-      const rect = computeSpriteRect(t, natW, natH, this.stageW, this.stageH);
+      const eff = getEffectiveNaturalSize(sprite, this.stageW, this.stageH);
+      const rect = computeSpriteRect(t, eff.w, eff.h, this.stageW, this.stageH);
 
-      // Subtle 3D stage depth scale approximation when camera perspective is enabled
       let depthScale = 1;
       if (usePerspective && rect.zpos !== 0) {
         const focal = 1000;
         depthScale = clamp(focal / Math.max(150, focal - rect.zpos), 0.35, 2.5);
       }
 
-      this._applyRectToElement(el, rect, t, depthScale * (usePerspective ? 1 : 1));
+      this._applyRectToElement(el, rect, t, depthScale, eff);
       el.style.zIndex = `${10 + (sprite.zorder || 0)}`;
     });
-
-    // Silence unused var warning
-    void camZoom;
   }
 
-  _applyRectToElement(el, rect, transform, extraDepthScale = 1) {
+  _applyRectToElement(el, rect, transform, extraDepthScale = 1, eff = null) {
     el.style.left = `${rect.left}px`;
     el.style.top = `${rect.top}px`;
     el.style.width = `${rect.width}px`;
@@ -397,13 +539,16 @@ export class StageViewport {
     el.style.opacity = `${rect.alpha}`;
     el.style.transformOrigin = `${rect.anchorLocalX}px ${rect.anchorLocalY}px`;
 
+    const flipX = Boolean(rect.flipX) !== Boolean(eff?.defFlipX);
+    const flipY = Boolean(rect.flipY) !== Boolean(eff?.defFlipY);
+
     const transforms = [];
     if (Math.abs(rect.rotate) >= 0.01) {
       transforms.push(`rotate(${rect.rotate}deg)`);
     }
-    if (rect.flipX || rect.flipY || Math.abs(extraDepthScale - 1) >= 0.002) {
-      const sx = (rect.flipX ? -1 : 1) * extraDepthScale;
-      const sy = (rect.flipY ? -1 : 1) * extraDepthScale;
+    if (flipX || flipY || Math.abs(extraDepthScale - 1) >= 0.002) {
+      const sx = (flipX ? -1 : 1) * extraDepthScale;
+      const sy = (flipY ? -1 : 1) * extraDepthScale;
       transforms.push(`scale(${sx}, ${sy})`);
     }
     el.style.transform = transforms.join(" ");
@@ -428,6 +573,8 @@ export class StageViewport {
       return {
         key: "__background__",
         asset: snap.background.asset,
+        defScaleX: snap.background.defScaleX,
+        defScaleY: snap.background.defScaleY,
         transform: snap.background.transform,
       };
     }
@@ -442,9 +589,8 @@ export class StageViewport {
     if (!active) return;
 
     const t = this._getEffectiveTransform(active.key, active.transform);
-    const natW = active.asset?.width || 520;
-    const natH = active.asset?.height || 900;
-    const rect = computeSpriteRect(t, natW, natH, this.stageW, this.stageH);
+    const eff = getEffectiveNaturalSize(active, this.stageW, this.stageH);
+    const rect = computeSpriteRect(t, eff.w, eff.h, this.stageW, this.stageH);
 
     const box = document.createElement("div");
     box.className = "ve-stage-selection-box";
@@ -457,18 +603,15 @@ export class StageViewport {
       box.style.transform = `rotate(${rect.rotate}deg)`;
     }
 
-    // Scale handle sizes inversely so they always feel crisp at any viewport zoom
     const inv = 1 / Math.max(0.15, this.fitScale);
     box.style.setProperty("--handle-inv", `${inv}`);
 
-    // Drag body inside selection box
     box.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || event.target !== box) return;
       event.stopPropagation();
       this._beginDrag(event, "move", active);
     });
 
-    // Corner uniform scale handles
     ["nw", "ne", "sw", "se"].forEach((corner) => {
       const h = document.createElement("button");
       h.type = "button";
@@ -481,7 +624,6 @@ export class StageViewport {
       box.appendChild(h);
     });
 
-    // Rotation stem + knob
     const rotLine = document.createElement("div");
     rotLine.className = "ve-stage-rotate-stem";
     const rotKnob = document.createElement("button");
@@ -495,7 +637,6 @@ export class StageViewport {
     box.appendChild(rotLine);
     box.appendChild(rotKnob);
 
-    // Anchor crosshair indicator
     const anchorDot = document.createElement("div");
     anchorDot.className = "ve-stage-anchor-crosshair";
     anchorDot.style.left = `${rect.anchorLocalX}px`;
@@ -507,12 +648,8 @@ export class StageViewport {
 
   _renderOverlays() {
     this.gridLayerEl.classList.toggle("hidden", !this.showGrid);
-    this.safeZoneEl.classList.toggle("hidden", !this.showSafeZone);
 
-    // Render snap guide lines + motion path in SVG overlay
     const parts = [];
-
-    // Motion path curve (in Director mode)
     if (this.showMotionPath && this.motionPathData?.points?.length >= 2) {
       const pts = this.motionPathData.points;
       const d = pts.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
@@ -521,11 +658,10 @@ export class StageViewport {
         const cls = idx === this.motionPathData.activeIndex
           ? "ve-stage-motion-dot is-active"
           : "ve-stage-motion-dot";
-        parts.push(`<circle class="${cls}" cx="${p.x}" cy="${p.y}" r="${idx === this.motionPathData.activeIndex ? 14 : 9}" />`);
+        parts.push(`<circle class="${cls}" cx="${p.x}" cy="${p.y}" r="${idx === this.motionPathData.activeIndex ? 12 : 8}" />`);
       });
     }
 
-    // Active magnetic snap guides
     this.snapGuides.forEach((g) => {
       if (g.axis === "x") {
         parts.push(`<line class="ve-stage-snap-line" x1="${g.pos}" y1="0" x2="${g.pos}" y2="${this.stageH}" />`);
@@ -541,28 +677,30 @@ export class StageViewport {
     event.preventDefault();
     const startTransform = normalizeStageTransform(
       this._getEffectiveTransform(sprite.key, sprite.transform),
-      sprite.key === "__background__" ? "truecenter" : "center",
+      sprite.key === "__background__" ? "topleft" : "center",
     );
-    const natW = sprite.asset?.width || 520;
-    const natH = sprite.asset?.height || 900;
-    const startRect = computeSpriteRect(startTransform, natW, natH, this.stageW, this.stageH);
+    const eff = getEffectiveNaturalSize(sprite, this.stageW, this.stageH);
+    const startRect = computeSpriteRect(startTransform, eff.w, eff.h, this.stageW, this.stageH);
     const stageBounds = this.stageEl.getBoundingClientRect();
 
     const siblingRects = (this.snapshot?.sprites || [])
       .filter((s) => s.key !== sprite.key)
-      .map((s) => computeSpriteRect(
-        this._getEffectiveTransform(s.key, s.transform),
-        s.asset?.width || 520,
-        s.asset?.height || 900,
-        this.stageW,
-        this.stageH,
-      ));
+      .map((s) => {
+        const sEff = getEffectiveNaturalSize(s, this.stageW, this.stageH);
+        return computeSpriteRect(
+          this._getEffectiveTransform(s.key, s.transform),
+          sEff.w,
+          sEff.h,
+          this.stageW,
+          this.stageH,
+        );
+      });
 
     this.dragState = {
       mode,
       sprite,
-      natW,
-      natH,
+      natW: eff.w,
+      natH: eff.h,
       startClientX: event.clientX,
       startClientY: event.clientY,
       startTransform,
@@ -586,7 +724,7 @@ export class StageViewport {
       let candidate = applyDragDeltaToTransform(drag.startTransform, dxStage, dyStage, this.stageW, this.stageH);
       if (!event.altKey) {
         const candidateRect = computeSpriteRect(candidate, drag.natW, drag.natH, this.stageW, this.stageH);
-        const snapped = computeSnapGuides(candidateRect, this.stageW, this.stageH, drag.siblingRects, 18);
+        const snapped = computeSnapGuides(candidateRect, this.stageW, this.stageH, drag.siblingRects, 14);
         this.snapGuides = snapped.guides;
         if (snapped.dx !== 0 || snapped.dy !== 0) {
           candidate = applyDragDeltaToTransform(candidate, snapped.dx, snapped.dy, this.stageW, this.stageH);
@@ -599,8 +737,8 @@ export class StageViewport {
       const signX = drag.mode.includes("w") ? -1 : 1;
       const signY = drag.mode.includes("n") ? -1 : 1;
       const delta = (dxStage * signX + dyStage * signY) * 0.5;
-      const baseDiag = Math.max(120, (drag.startRect.width + drag.startRect.height) * 0.5);
-      const factor = clamp(1 + delta / baseDiag, 0.1, 6);
+      const baseDiag = Math.max(100, (drag.startRect.width + drag.startRect.height) * 0.5);
+      const factor = clamp(1 + delta / baseDiag, 0.05, 6);
       nextTransform = {
         ...drag.startTransform,
         enabled: true,
@@ -639,9 +777,6 @@ export class StageViewport {
     this.onTransformCommit?.(drag.lastTransform, drag.sprite);
   }
 
-  /**
-   * Play an ATL motion animation live in the browser stage at 60fps.
-   */
   playMotion(targetKey, compiled, baseTransform, { startTime = 0 } = {}) {
     this.stopPlayback();
     if (!compiled || !compiled.segments.length || compiled.totalDuration <= 0) {
@@ -693,9 +828,6 @@ export class StageViewport {
     this.playbackPayload = null;
   }
 
-  /**
-   * Play a quick visual preview of a Ren'Py `with` transition on the stage.
-   */
   playTransitionPreview(transitionName = "dissolve") {
     const curtain = this.transitionCurtainEl;
     if (!curtain) return;

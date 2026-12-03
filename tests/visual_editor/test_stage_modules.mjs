@@ -15,6 +15,9 @@ import {
   MOTION_PRESETS,
 } from "../../visual_editor/src/stage/atl_engine.js";
 import { buildStageContextSnapshot } from "../../visual_editor/src/stage/context_replay.js";
+import { StageAssetLoader } from "../../visual_editor/src/stage/asset_loader.js";
+import { formatRenpyDialogueToHtml, resolveProjectGuiTheme } from "../../visual_editor/src/stage/gui_theme_resolver.js";
+import { buildNodePreviewScript } from "../../visual_editor/src/stage/preview_launcher.js";
 
 // 1. Coordinate math + re-anchor without visual jump
 const t0 = {
@@ -141,5 +144,153 @@ assert.equal(snap.sprites[0].transform.xpos, 0);
 assert.equal(snap.camera.perspective, true);
 assert.equal(snap.camera.transform.zoom, 1.15);
 assert.equal(snap.dialogue.text, "Hello from the stage!");
+assert.equal(snap.windowVisible, true);
+assert.equal(snap.background.transform.xpos, 0);
+assert.equal(snap.background.transform.ypos, 0);
+assert.equal(snap.background.transform.xanchor, 0);
+assert.equal(snap.background.transform.yanchor, 0);
+
+// 9. Disconnected draft subgraph replay (dialogue -> show -> dialogue without edge from start)
+const draftGraph = {
+  id: "g_draft",
+  label: "start",
+  nodes: [
+    { id: "start", type: "start" },
+    { id: "d1", type: "dialogue", content: "First line" },
+    { id: "img1", type: "image", imageMode: "show", imageName: "hero smile" },
+    { id: "d2", type: "dialogue", content: "676767" },
+  ],
+  edges: [
+    { id: "ed1", fromNodeId: "d1", toNodeId: "img1" },
+    { id: "ed2", fromNodeId: "img1", toNodeId: "d2" },
+  ],
+};
+const draftState = {
+  images: [
+    { id: "def_hero", name: "hero smile", definitionType: "static", sourcePath: "images/hero.png", zoom: "0.5", alpha: "0.9" },
+  ],
+  characters: [],
+  transforms: [],
+  graphs: [draftGraph],
+};
+const draftSnap = buildStageContextSnapshot(draftState, draftGraph, "d2", null);
+assert.equal(draftSnap.sprites.length, 1, "Sprite shown upstream in disconnected draft chain must persist onto dialogue!");
+assert.equal(draftSnap.sprites[0].key, "hero");
+assert.equal(draftSnap.sprites[0].defScaleX, 0.5);
+assert.equal(draftSnap.sprites[0].defScaleY, 0.5);
+assert.equal(draftSnap.dialogue.text, "676767");
+assert.equal(draftSnap.windowVisible, true);
+
+// Window auto: selecting show node directly hides dialogue window
+const showOnlySnap = buildStageContextSnapshot(draftState, draftGraph, "img1", null);
+assert.equal(showOnlySnap.windowVisible, false);
+
+// 10. Cross-label jump inheritance + menu choices overlay
+const label1 = {
+  id: "g_l1",
+  label: "start",
+  nodes: [
+    { id: "s1", type: "start" },
+    { id: "bg1", type: "image", imageMode: "scene", imageName: "bg park" },
+    { id: "sh1", type: "image", imageMode: "show", imageName: "eileen happy", imageAt: "right" },
+    { id: "jp1", type: "flow", flowMode: "jump", flowTargetGraphId: "g_l2", flowTargetLabel: "chapter2" },
+  ],
+  edges: [
+    { id: "el1", fromNodeId: "s1", toNodeId: "bg1" },
+    { id: "el2", fromNodeId: "bg1", toNodeId: "sh1" },
+    { id: "el3", fromNodeId: "sh1", toNodeId: "jp1" },
+  ],
+};
+const label2 = {
+  id: "g_l2",
+  label: "chapter2",
+  nodes: [
+    { id: "s2", type: "start" },
+    { id: "m1", type: "menu", menuPrompt: "Where next?", menuChoices: [{ id: "c1", text: "Go left" }, { id: "c2", text: "Go right" }] },
+  ],
+  edges: [
+    { id: "em1", fromNodeId: "s2", toNodeId: "m1" },
+  ],
+};
+const crossSnap = buildStageContextSnapshot({ images: [], characters: [], transforms: [], graphs: [label1, label2] }, label2, "m1", null);
+assert.equal(crossSnap.inheritedFromLabel, "start");
+assert.equal(crossSnap.background.name, "bg park");
+assert.equal(crossSnap.sprites.length, 1);
+assert.equal(crossSnap.sprites[0].key, "eileen");
+assert.equal(crossSnap.menuOverlay.choices.length, 2);
+assert.equal(crossSnap.dialogue.text, "Where next?");
+
+// 11. AssetLoader real app.js image definition schema (layered, composite, static)
+const loader = new StageAssetLoader({ bridgeUrl: "http://127.0.0.1:9999/", bridgeToken: "tok" });
+loader.loaded = true;
+loader.screenSize = { width: 1280, height: 720 };
+loader.imageByPath.set("images/hero.png", { path: "images/hero.png", width: 1349, height: 2048 });
+const resolvedStatic = loader.resolveImageAsset(draftState.images[0], "hero smile");
+assert.equal(resolvedStatic.kind, "image");
+assert.equal(resolvedStatic.width, 1349);
+assert.equal(resolvedStatic.height, 2048);
+assert.equal(resolvedStatic.dimensionsKnown, true);
+
+loader.recordNaturalDimensions("images/newly_imported.jpg", 1349, 2048);
+const resolvedAfterOnload = loader.resolveImageAsset({
+  name: "newly imported",
+  definitionType: "static",
+  sourcePath: "images/newly_imported.jpg",
+});
+assert.equal(resolvedAfterOnload.width, 1349);
+assert.equal(resolvedAfterOnload.height, 2048);
+assert.equal(resolvedAfterOnload.dimensionsKnown, true);
+
+const resolvedComp = loader.resolveImageAsset({
+  name: "hero comp",
+  definitionType: "composite",
+  compositeSize: "640, 960",
+  compositeLayers: [{ x: 0, y: 0, image: "images/hero.png" }],
+});
+assert.equal(resolvedComp.kind, "composite");
+assert.equal(resolvedComp.width, 640);
+assert.equal(resolvedComp.height, 960);
+
+// 12. Real gui.rpy theme resolver (1280x720) & Ren'Py dialogue text tags
+const guiTheme = resolveProjectGuiTheme({
+  gui: {
+    guiVariables: [
+      { name: "textbox_height", value: "185" },
+      { name: "dialogue_xpos", value: "268" },
+      { name: "dialogue_ypos", value: "50" },
+      { name: "dialogue_width", value: "744" },
+      { name: "text_size", value: "22" },
+      { name: "name_xpos", value: "240" },
+      { name: "name_text_size", value: "30" },
+      { name: "accent_color", value: '"#ff5500"' },
+    ],
+  },
+}, { width: 1280, height: 720 }, null);
+assert.equal(guiTheme.textboxHeight, 185);
+assert.equal(guiTheme.dialogueXpos, 268);
+assert.equal(guiTheme.dialogueWidth, 744);
+assert.equal(guiTheme.textSize, 22);
+assert.equal(guiTheme.accentColor, "#ff5500");
+
+const taggedHtml = formatRenpyDialogueToHtml("Hello {b}bold{/b} {color=#ff0}gold{/color} <script>bad()</script>");
+assert.ok(taggedHtml.includes("<strong>bold</strong>"), taggedHtml);
+assert.ok(taggedHtml.includes('<span style="color:#ff0">gold</span>'), taggedHtml);
+assert.ok(!taggedHtml.includes("<script>"), taggedHtml);
+
+// 13. Real Ren'Py play-from-node preview script builder
+const preview = buildNodePreviewScript(
+  { buildDefinitionsExportCode: () => 'image hero smile = "images/hero.png"' },
+  draftState,
+  draftSnap,
+  "d2",
+);
+assert.ok(preview.previewCode.includes("config.developer = True"));
+assert.ok(preview.previewCode.includes("label _ve_stage_preview_run:"));
+assert.ok(preview.previewCode.includes("    scene black"));
+assert.ok(preview.previewCode.includes("    show hero smile"));
+assert.ok(preview.previewCode.includes('    "676767"'));
+assert.ok(!preview.previewCode.includes('"First line"'), "Upstream blocking dialogue must be skipped before warp target");
+const previewLines = preview.previewCode.split("\n");
+assert.equal(previewLines[preview.warpLine - 1], '    "676767"');
 
 console.log("ALL_STAGE_ESM_TESTS_PASSED");

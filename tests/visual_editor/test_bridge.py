@@ -139,6 +139,33 @@ class VisualEditorBridgeTests(unittest.TestCase):
         self.assertFalse(old_file.exists())
         self.assertTrue(Path(self.project.gamedir, "secret.rpy").is_file())
 
+    def test_preview_file_cleanup_and_validation(self):
+        preview_path = Path(veb.get_visual_editor_preview_path(self.project))
+        preview_path.write_text("label _ve_stage_preview_run:\n    return\n", encoding="utf-8")
+        self.assertTrue(veb.is_visual_editor_generated_script_path(self.project, str(preview_path)))
+
+        # Exporting automatically cleans up any leftover temporary preview file
+        exp = self.post_json("export", {
+            "state": {"schemaVersion": 2, "rev": 5},
+            "exportLayout": "multi_file",
+            "artifacts": [
+                {"type": "managed_file", "path": "game/ve_generated/10_ve_story_start.rpy", "code": "label start:\n    return\n"},
+            ],
+        })
+        self.assertTrue(exp["ok"])
+        self.assertFalse(preview_path.exists())
+
+        # Empty previewCode returns 400
+        req = urllib.request.Request(
+            self.bridge.url + "launch_preview",
+            data=json.dumps({"previewCode": ""}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "X-Visual-Editor-Token": self.token},
+            method="POST",
+        )
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req)
+        self.assertEqual(ctx.exception.code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

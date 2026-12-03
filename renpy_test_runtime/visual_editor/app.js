@@ -5675,13 +5675,15 @@ async function importSelectedAssetFile(file, suggestedPath, currentValue = "") {
 
   while (true) {
     try {
-      return await callBridge("import_asset_file", {
+      const importResult = await callBridge("import_asset_file", {
         path: normalizedSuggestedPath,
         fileName: file.name,
         contentBase64,
         matchExisting,
         allowOverwrite,
       });
+      window.__renpyStageController?.refreshAssets?.();
+      return importResult;
     } catch (error) {
       const bridgeData = error?.bridgeData || {};
 
@@ -16464,6 +16466,7 @@ window.__renpyStudio = {
     render();
     saveState("Deleted transform.");
   },
+  buildDefinitionsExportCode,
   buildVisualEditorMultiFileArtifacts,
   formatGeneratedVisualEditorCode,
   getHealthState: () => projectHealthState,

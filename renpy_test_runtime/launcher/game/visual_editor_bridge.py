@@ -16,6 +16,8 @@ import os.path
 import re
 import shutil
 import struct
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -110,6 +112,35 @@ def get_visual_editor_generated_dir(p):
 
 def get_visual_editor_multi_export_dir(p):
     return os.path.join(p.gamedir, "ve_generated")
+
+def get_visual_editor_preview_path(p):
+    return os.path.join(p.gamedir, "_ve_stage_preview.rpy")
+
+def cleanup_visual_editor_preview_file(p):
+    preview_path = get_visual_editor_preview_path(p)
+    for candidate in (preview_path, "{}c".format(preview_path)):
+        if os.path.isfile(candidate):
+            try:
+                os.remove(candidate)
+            except OSError:
+                pass
+
+def find_renpy_executable(renpy_base):
+    if not renpy_base:
+        return None
+    if sys.platform.startswith("win"):
+        candidates = [os.path.join(renpy_base, "renpy.exe")]
+    elif sys.platform == "darwin":
+        candidates = [
+            os.path.join(renpy_base, "renpy.app", "Contents", "MacOS", "renpy"),
+            os.path.join(renpy_base, "renpy.sh"),
+        ]
+    else:
+        candidates = [os.path.join(renpy_base, "renpy.sh")]
+    for candidate in candidates:
+        if os.path.isfile(candidate):
+            return candidate
+    return None
 
 def get_visual_editor_backup_dir(p):
     return os.path.join(p.path, "visual_editor", "backups")
@@ -1982,10 +2013,11 @@ def resolve_visual_editor_game_path(p, path):
 def is_visual_editor_generated_script_path(p, path):
     normalized_path = os.path.normcase(os.path.normpath(path))
     export_path = os.path.normcase(os.path.normpath(get_visual_editor_export_path(p)))
+    preview_path = os.path.normcase(os.path.normpath(get_visual_editor_preview_path(p)))
     generated_dir = os.path.normcase(os.path.normpath(get_visual_editor_generated_dir(p)))
     multi_dir = os.path.normcase(os.path.normpath(get_visual_editor_multi_export_dir(p)))
 
-    if normalized_path == export_path:
+    if normalized_path in (export_path, preview_path):
         return True
 
     for managed_dir in (generated_dir, multi_dir):
@@ -2633,6 +2665,7 @@ def write_visual_editor_export_file(p, code):
     if not code:
         raise Exception("Missing generated Ren'Py code.")
 
+    cleanup_visual_editor_preview_file(p)
     export_path = get_visual_editor_export_path(p)
     for stale_dir in (get_visual_editor_generated_dir(p), get_visual_editor_multi_export_dir(p)):
         if os.path.isdir(stale_dir):
@@ -2647,6 +2680,7 @@ def write_visual_editor_multi_file_export(p, artifacts):
     if not isinstance(artifacts, list) or not artifacts:
         raise Exception("Missing multi-file export artifacts.")
 
+    cleanup_visual_editor_preview_file(p)
     multi_dir = get_visual_editor_multi_export_dir(p)
     legacy_dir = get_visual_editor_generated_dir(p)
     legacy_single = get_visual_editor_export_path(p)
@@ -2976,6 +3010,58 @@ def replace_visual_editor_managed_block(text, marker_id, replacement):
     body_text = "{}\n".format(body) if body else ""
 
     return "".join(lines[:begin_index + 1]) + body_text + "".join(lines[end_index:])
+
+def launch_visual_editor_preview(p, renpy_base, preview_code, warp_line=1, server=None):
+    """Write temporary _ve_stage_preview.rpy and launch real Ren'Py warped directly to the selected node."""
+    renpy_exe = find_renpy_executable(renpy_base)
+    if not renpy_exe:
+        raise RuntimeError("Could not locate renpy executable under {}.".format(renpy_base))
+
+    # Terminate any previous preview process cleanly
+    prev_proc = getattr(server, "visual_editor_preview_proc", None) if server is not None else None
+    if prev_proc is not None and prev_proc.poll() is None:
+        try:
+            prev_proc.terminate()
+        except Exception:
+            pass
+
+    preview_path = get_visual_editor_preview_path(p)
+    cleanup_visual_editor_preview_file(p)
+    atomic_write_text(preview_path, (preview_code or "").rstrip() + "\n")
+
+    safe_line = max(1, int(warp_line or 1))
+    cmd = [
+        renpy_exe,
+        p.path,
+        "--warp",
+        "game/_ve_stage_preview.rpy:{}".format(safe_line),
+    ]
+
+    env = { k: v for k, v in os.environ.items() if not k.startswith("PYTHON") }
+    env["RENPY_SKIP_SPLASHSCREEN"] = "1"
+
+    proc = subprocess.Popen(cmd, cwd=renpy_base, env=env)
+    if server is not None:
+        server.visual_editor_preview_proc = proc
+
+    def _cleanup_after_exit(target_proc, project_obj, srv):
+        try:
+            target_proc.wait()
+        except Exception:
+            pass
+        # Only remove preview file if another preview hasn't replaced this process
+        if srv is None or getattr(srv, "visual_editor_preview_proc", None) is target_proc:
+            cleanup_visual_editor_preview_file(project_obj)
+
+    watcher = threading.Thread(target=_cleanup_after_exit, args=(proc, p, server), daemon=True)
+    watcher.start()
+
+    return {
+        "pid": proc.pid,
+        "previewPath": get_visual_editor_relative_path(p, preview_path),
+        "warpLine": safe_line,
+    }
+
 
 def write_visual_editor_artifact(p, artifact):
     artifact_type = artifact.get("type", "managed_file")
@@ -3358,6 +3444,31 @@ class VisualEditorBridgeHandler(BaseHTTPRequestHandler):
                     "imported": result["imported"],
                     "matchedExisting": result["matchedExisting"],
                     "overwrote": result["overwrote"],
+                })
+                return
+
+            if route == "launch_preview":
+                state = payload.get("state")
+                preview_code = payload.get("previewCode", "")
+                warp_line = payload.get("warpLine", 1)
+
+                if not preview_code:
+                    self.send_json(400, { "ok": False, "error": "Missing preview Ren'Py script code." })
+                    return
+
+                if isinstance(state, dict) and state:
+                    write_visual_editor_state_file(p, state)
+
+                result = launch_visual_editor_preview(
+                    p,
+                    self.server.visual_editor_renpy_base,
+                    preview_code,
+                    warp_line=warp_line,
+                    server=self.server,
+                )
+                self.send_json(200, {
+                    "ok": True,
+                    **result,
                 })
                 return
 

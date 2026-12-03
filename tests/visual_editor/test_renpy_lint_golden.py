@@ -108,6 +108,68 @@ console.log(JSON.stringify({ reusable, spriteInline, camInline }));
                 )
                 self.assertEqual(lint.returncode, 0, lint.stdout + "\n" + lint.stderr)
 
+    def test_preview_launcher_script_passes_real_renpy_lint(self):
+        """Verify temporary play-from-node preview script passes real Ren'Py lint with zero errors."""
+        if not (RENPY_EXE.is_file() and RENPY_STDLIB_ENCODINGS.exists()):
+            self.skipTest("Full renpy_test_runtime not present")
+
+        node_script = """
+import { buildStageContextSnapshot } from './visual_editor/src/stage/context_replay.js';
+import { buildNodePreviewScript } from './visual_editor/src/stage/preview_launcher.js';
+
+const graph = {
+  id: 'g1',
+  label: 'start',
+  nodes: [
+    { id: 'start', type: 'start' },
+    { id: 'd1', type: 'dialogue', content: 'Skipped draft line' },
+    { id: 'sh1', type: 'image', imageMode: 'show', imageName: 'hero smile', stageTransform: { enabled: true, xpos: 0.4, ypos: 1.0, xanchor: 0.5, yanchor: 1.0, zoom: 0.85 } },
+    { id: 'd2', type: 'dialogue', dialogueCharacterId: 'c1', content: 'Hello from preview!' }
+  ],
+  edges: [
+    { id: 'e1', fromNodeId: 'd1', toNodeId: 'sh1' },
+    { id: 'e2', fromNodeId: 'sh1', toNodeId: 'd2' }
+  ]
+};
+const state = {
+  characters: [{ id: 'c1', varName: 'e', displayName: 'Eileen' }],
+  images: [{ id: 'i1', name: 'hero smile', definitionType: 'static', sourcePath: 'images/hero.png' }],
+  transforms: [],
+  graphs: [graph],
+};
+const snap = buildStageContextSnapshot(state, graph, 'd2', null);
+const out = buildNodePreviewScript(
+  { buildDefinitionsExportCode: () => 'define e = Character("Eileen")\\nimage hero smile = Solid("#cc6644", xysize=(320, 640))' },
+  state,
+  snap,
+  'd2'
+);
+console.log(JSON.stringify(out));
+"""
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        out = json.loads(proc.stdout)
+        self.assertGreater(out["warpLine"], 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            game_dir = Path(tmp) / "game"
+            game_dir.mkdir(parents=True)
+            (game_dir / "script.rpy").write_text("label start:\n    return\n", encoding="utf-8")
+            (game_dir / "_ve_stage_preview.rpy").write_text(out["previewCode"], encoding="utf-8")
+            lint = subprocess.run(
+                [str(RENPY_EXE), tmp, "lint"],
+                cwd=str(RENPY_EXE.parent),
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+            self.assertEqual(lint.returncode, 0, lint.stdout + "\n" + lint.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

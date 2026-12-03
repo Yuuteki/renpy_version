@@ -2,6 +2,7 @@
 
 import { StageViewport } from "./stage_renderer.js";
 import { buildStageContextSnapshot } from "./context_replay.js";
+import { launchRealRenpyPreview } from "./preview_launcher.js";
 import { st } from "./stage_i18n.js";
 
 const STORAGE_KEY = "renpy-visual-editor:stage-pip-prefs";
@@ -26,7 +27,8 @@ export class PipStageController {
     this._buildDom();
     this.viewport = new StageViewport(this.stageMountEl, {
       interactive: false,
-      showSafeZone: true,
+      assetLoader: this.assetLoader,
+      showSafeZone: false,
       showGrid: false,
       showMotionPath: false,
     });
@@ -71,12 +73,15 @@ export class PipStageController {
     this.cardEl.innerHTML = `
       <header class="ve-pip-header" data-pip-drag="true">
         <div class="ve-pip-title-group">
-          <span class="ve-pip-badge">16:9</span>
+          <span class="ve-pip-badge" id="stagePipResBadge">16:9</span>
           <strong class="ve-pip-title" id="stagePipTitle">${st("stage.pip.title")}</strong>
         </div>
         <div class="ve-pip-controls">
           <button id="stagePipPlayBtn" class="ve-pip-btn" type="button" title="${st("stage.pip.play")}" aria-label="${st("stage.pip.play")}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          </button>
+          <button id="stagePipLaunchBtn" class="ve-pip-btn" type="button" title="${st("stage.pip.launch")}" aria-label="${st("stage.pip.launch")}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
           </button>
           <button id="stagePipExpandBtn" class="ve-pip-btn ve-pip-btn-accent" type="button" title="${st("stage.pip.expand")}" aria-label="${st("stage.pip.expand")}">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path></svg>
@@ -98,12 +103,14 @@ export class PipStageController {
 
     this.hostEl.appendChild(this.cardEl);
     this.headerEl = this.cardEl.querySelector(".ve-pip-header");
+    this.resBadgeEl = this.cardEl.querySelector("#stagePipResBadge");
     this.titleEl = this.cardEl.querySelector("#stagePipTitle");
     this.bodyEl = this.cardEl.querySelector("#stagePipBody");
     this.stageMountEl = this.cardEl.querySelector("#stagePipMount");
     this.contextEl = this.cardEl.querySelector("#stagePipContext");
     this.branchMountEl = this.cardEl.querySelector("#stagePipBranchMount");
     this.playBtn = this.cardEl.querySelector("#stagePipPlayBtn");
+    this.launchBtn = this.cardEl.querySelector("#stagePipLaunchBtn");
     this.expandBtn = this.cardEl.querySelector("#stagePipExpandBtn");
     this.collapseBtn = this.cardEl.querySelector("#stagePipCollapseBtn");
     this.resizeGripEl = this.cardEl.querySelector("#stagePipResizeGrip");
@@ -114,6 +121,15 @@ export class PipStageController {
     this.playBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       this.playCurrentPreview();
+    });
+
+    this.launchBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const graph = this.studio.getActiveGraph();
+      const targetId = graph?.selectedNodeId || graph?.nodes?.[0]?.id;
+      if (this.snapshot && targetId) {
+        launchRealRenpyPreview(this.studio, this.snapshot, targetId);
+      }
     });
 
     this.expandBtn.addEventListener("click", (e) => {
@@ -294,17 +310,27 @@ export class PipStageController {
       this.assetLoader,
       this.branchOverrides,
     );
-    this.viewport.setSnapshot(this.snapshot);
+    this.viewport.setSnapshot(this.snapshot, { projectState: state });
+
+    if (this.resBadgeEl && this.snapshot.screenSize) {
+      this.resBadgeEl.textContent = `${this.snapshot.screenSize.width}×${this.snapshot.screenSize.height}`;
+    }
 
     if (targetNode) {
       const display = this.studio.getNodeDisplay?.(targetNode);
       this.titleEl.textContent = display?.title || st("stage.pip.title");
       const spriteCount = this.snapshot.sprites.length;
       const bgName = this.snapshot.background?.name || "—";
-      this.contextEl.textContent = `${bgName} · ${spriteCount} ${spriteCount === 1 ? "sprite" : "sprites"}`;
+      const suffix = this.snapshot.inheritedFromLabel ? ` · ← ${this.snapshot.inheritedFromLabel}` : "";
+      this.contextEl.textContent = `${bgName} · ${spriteCount} ${spriteCount === 1 ? "sprite" : "sprites"}${suffix}`;
     } else {
       this.titleEl.textContent = st("stage.pip.title");
       this.contextEl.textContent = st("stage.pip.hint");
+    }
+
+    if (this.launchBtn) {
+      this.launchBtn.disabled = !this.studio.getHasBridge?.();
+      this.launchBtn.title = st("stage.pip.launch");
     }
 
     // Play button active when current node has playable ATL motion or transition

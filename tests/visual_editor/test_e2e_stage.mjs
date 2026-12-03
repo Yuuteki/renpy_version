@@ -136,13 +136,22 @@ async function main() {
   fs.writeFileSync(path.join(gameDir, "custom_notes.rpy"), "# handwritten user script\n", "utf-8");
   fs.writeFileSync(path.join(imgDir, "bg_room.png"), makePng(1920, 1080, [42, 56, 82]));
   fs.writeFileSync(path.join(imgDir, "eileen_happy.png"), makePng(480, 900, [242, 109, 91]));
+  fs.writeFileSync(path.join(imgDir, "tall_portrait.png"), makePng(640, 960, [96, 180, 140]));
 
   const initialState = {
     schemaVersion: 2,
     meta: { name: "E2E Stage Test", exportLayout: "multi_file" },
+    gui: {
+      guiVariables: [
+        { name: "textbox_height", value: "210" },
+        { name: "dialogue_xpos", value: "300" },
+        { name: "text_size", value: "26" },
+      ],
+    },
     images: [
-      { id: "img_bg", name: "bg room", category: "bg", type: "static", sourcePath: "images/bg_room.png" },
-      { id: "img_eileen", name: "eileen happy", category: "character", type: "static", sourcePath: "images/eileen_happy.png" },
+      { id: "img_bg", name: "bg room", category: "bg", definitionType: "static", sourcePath: "images/bg_room.png" },
+      { id: "img_eileen", name: "eileen happy", category: "character", definitionType: "static", sourcePath: "images/eileen_happy.png" },
+      { id: "img_tall", name: "tall portrait", category: "character", definitionType: "static", sourcePath: "images/tall_portrait.png" },
     ],
     characters: [
       { id: "char_e", varName: "e", displayName: "Eileen", color: "#f26d5b" },
@@ -157,11 +166,17 @@ async function main() {
         { id: "node_scene", type: "image", title: "Scene Image", imageMode: "scene", imageDefinitionId: "img_bg", imageName: "bg room", x: 320, y: 80 },
         { id: "node_show", type: "image", title: "Show Image", imageMode: "show", imageDefinitionId: "img_eileen", imageName: "eileen happy", imageAt: "left", x: 600, y: 80 },
         { id: "node_dlg", type: "dialogue", title: "Dialogue", dialogueCharacterId: "char_e", dialogueSpeaker: "Eileen", content: "Welcome to the 16:9 Stage!", x: 900, y: 80 },
+        // Disconnected draft subgraph (exact user-reported scenario: NOT wired from start)
+        { id: "draft_d1", type: "dialogue", title: "Draft Line 1", content: "Intro draft", x: 100, y: 420 },
+        { id: "draft_show", type: "image", title: "Draft Show", imageMode: "show", imageDefinitionId: "img_tall", imageName: "tall portrait", x: 360, y: 420 },
+        { id: "draft_d2", type: "dialogue", title: "Draft Line 2", dialogueCharacterId: "char_e", content: "676767", x: 620, y: 420 },
       ],
       edges: [
         { id: "e1", fromNodeId: "start", fromPortId: "out", toNodeId: "node_scene" },
         { id: "e2", fromNodeId: "node_scene", fromPortId: "out", toNodeId: "node_show" },
         { id: "e3", fromNodeId: "node_show", fromPortId: "out", toNodeId: "node_dlg" },
+        { id: "ed1", fromNodeId: "draft_d1", fromPortId: "out", toNodeId: "draft_show" },
+        { id: "ed2", fromNodeId: "draft_show", fromPortId: "out", toNodeId: "draft_d2" },
       ],
     }],
     activeGraphId: "graph_start",
@@ -296,10 +311,59 @@ while True:
     assert.ok(overlapCheck.dockZ > overlapCheck.pipZ, `Add Block dock zIndex (${overlapCheck.dockZ}) must exceed PiP (${overlapCheck.pipZ})`);
     assert.equal(overlapCheck.overlaps, false, `PiP should not overlap Add Block menu: ${JSON.stringify(overlapCheck)}`);
 
-    // Test Fullscreen Stage & Motion Director workflow
+    // Verify disconnected draft chain (draft_d1 -> draft_show -> draft_d2) preserves sprite at exact 640x960 + renders real gui.rpy textbox!
+    await cdp.eval(`(() => {
+      const g = window.__renpyStudio.getActiveGraph();
+      g.selectedNodeId = 'draft_d2';
+      window.__renpyStudio.render();
+    })()`);
+    const draftParityCheck = await waitFor(async () => {
+      return await cdp.eval(`(() => {
+        const spriteEl = document.querySelector('#stagePipWindow .ve-stage-sprites-layer .ve-stage-sprite');
+        const img = spriteEl?.querySelector('img.ve-stage-img');
+        const safeZone = document.querySelector('#stagePipWindow .ve-stage-safezone');
+        const whatEl = document.querySelector('#stagePipWindow .ve-renpy-what');
+        if (!spriteEl || !img || !img.complete || !img.naturalWidth || !safeZone || !whatEl) return null;
+        return {
+          naturalW: img.naturalWidth,
+          naturalH: img.naturalHeight,
+          cssW: spriteEl.style.width,
+          cssH: spriteEl.style.height,
+          textboxH: safeZone.style.height,
+          dialogueLeft: whatEl.style.left,
+          textSize: whatEl.style.fontSize,
+          dialogueText: whatEl.textContent,
+          resBadge: document.getElementById('stagePipResBadge')?.textContent || '',
+          launchBtnEnabled: !document.getElementById('stagePipLaunchBtn')?.disabled,
+        };
+      })()`);
+    }, 8000);
+    console.log("[e2e] draftParityCheck OK:", JSON.stringify(draftParityCheck));
+    assert.equal(draftParityCheck.naturalW, 640);
+    assert.equal(draftParityCheck.naturalH, 960);
+    assert.equal(draftParityCheck.cssW, "640px", `Sprite width must be exact native 640px, got ${draftParityCheck.cssW}`);
+    assert.equal(draftParityCheck.cssH, "960px", `Sprite height must be exact native 960px, got ${draftParityCheck.cssH}`);
+    assert.equal(draftParityCheck.textboxH, "210px", `Textbox height must match gui.textbox_height (210px), got ${draftParityCheck.textboxH}`);
+    assert.equal(draftParityCheck.dialogueLeft, "300px");
+    assert.equal(draftParityCheck.textSize, "26px");
+    assert.equal(draftParityCheck.dialogueText, "676767");
+    assert.equal(draftParityCheck.resBadge, "1920×1080");
+    assert.equal(draftParityCheck.launchBtnEnabled, true);
+
+    // Switch back to node_show and test Fullscreen Stage & Motion Director workflow
+    await cdp.eval(`(() => {
+      const g = window.__renpyStudio.getActiveGraph();
+      g.selectedNodeId = 'node_show';
+      window.__renpyStudio.render();
+    })()`);
     await cdp.eval(`document.getElementById('imageOpenStageDirectorButton').click()`);
     const dirOpen = await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`));
     assert.equal(dirOpen, true);
+    const dirLaunchReady = await cdp.eval(`(() => {
+      const btn = document.getElementById('directorLaunchBtn');
+      return Boolean(btn && !btn.classList.contains('hidden') && !btn.disabled);
+    })()`);
+    assert.equal(dirLaunchReady, true, "Director Run-in-Ren'Py button must be visible & enabled");
 
     // Switch to Presets tab -> click dim_inactive (matrixcolor!) -> Convert to Keyframes -> Save reusable Transform -> Apply
     await cdp.eval(`(() => {

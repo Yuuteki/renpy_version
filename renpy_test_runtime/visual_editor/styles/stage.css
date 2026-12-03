@@ -67,17 +67,17 @@
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
   pointer-events: none;
 }
 
-.ve-stage-img-bg {
-  object-fit: cover;
+.ve-stage-img-exact {
+  object-fit: fill;
 }
 
 .ve-stage-layered-img {
   position: absolute;
   inset: 0;
+  object-fit: fill;
 }
 
 .ve-stage-tint-overlay {
@@ -146,59 +146,99 @@
 .ve-grid-center { background: rgba(242, 109, 91, 0.34); }
 .ve-grid-third { background: rgba(255, 255, 255, 0.16); }
 
-/* Ren'Py Safe-Zone Textbox Overlay */
+/* Real Ren'Py `say` Textbox & `choice` Menu Overlay (Scaled to exact gui.rpy metrics) */
+.ve-stage-menu-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 35;
+}
+
+.ve-stage-menu-layer.hidden {
+  display: none;
+}
+
+.ve-renpy-choice-vbox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.ve-renpy-choice-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.3;
+  border-radius: 6px;
+  box-sizing: border-box;
+  white-space: normal;
+}
+
 .ve-stage-safezone {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 295px;
-  padding: 0 110px 36px;
-  display: flex;
-  align-items: flex-end;
   z-index: 40;
 }
 
-.ve-stage-textbox {
-  width: 100%;
-  min-height: 230px;
-  padding: 36px 52px;
-  border-radius: 18px;
-  background: rgba(11, 13, 19, 0.78);
-  border: 2px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(8px);
+.ve-stage-safezone.hidden {
+  display: none;
 }
 
-.ve-stage-textbox-ghost {
-  background: rgba(11, 13, 19, 0.32);
-  border-style: dashed;
-  border-color: rgba(255, 255, 255, 0.18);
+.ve-renpy-say-window {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ve-renpy-namebox {
+  position: absolute;
+  z-index: 2;
+  white-space: nowrap;
+}
+
+.ve-renpy-who {
+  display: inline-block;
+  font-weight: 600;
+  line-height: 1.2;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.ve-renpy-what {
+  position: absolute;
+  z-index: 2;
+  line-height: 1.42;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+.ve-renpy-side-image {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  max-height: 220%;
+  width: auto;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.ve-renpy-safezone-guide {
+  width: 100%;
+  height: 100%;
+  border-top: 2px dashed rgba(242, 109, 91, 0.45);
+  background: rgba(11, 13, 19, 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.ve-stage-textbox-hint {
-  color: rgba(255, 255, 255, 0.34);
-  font-size: 28px;
-  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.42);
+  font-size: 20px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.ve-stage-speaker {
-  font-size: 38px;
-  font-weight: 700;
-  margin-bottom: 14px;
-}
-
-.ve-stage-dialogue-text {
-  color: #f3f5f9;
-  font-size: 33px;
-  line-height: 1.48;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
 }
 
 /* SVG Snap Guides & Motion Path */
@@ -879,6 +919,15 @@
   background: var(--accent-soft);
   color: var(--text);
   border: 1px solid var(--accent-border);
+}
+
+.ve-dir-layer-item.is-clickable {
+  cursor: pointer;
+}
+
+.ve-dir-layer-item.is-clickable:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
 }
 
 .ve-dir-layer-item code {

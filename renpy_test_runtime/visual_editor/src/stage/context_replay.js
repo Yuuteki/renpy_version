@@ -1,8 +1,9 @@
-/* Ren'Py Visual Editor — Upstream Scene Graph Context Replayer (v0.7+) */
+/* Ren'Py Visual Editor — Accurate Upstream & Cross-Label Scene State Replayer (v0.7+) */
 
 import {
   BUILTIN_POSITIONS,
   DEFAULT_MATRIX_COLOR,
+  normalizeMatrixColor,
   normalizeStageTransform,
 } from "./stage_math.js";
 import {
@@ -36,7 +37,7 @@ function findImageDef(state, node) {
   const live2d = Array.isArray(state?.live2d) ? state.live2d : [];
   if (node.imageDefinitionId) {
     const l2d = live2d.find((d) => d.id === node.imageDefinitionId);
-    if (l2d) return { ...l2d, type: "live2d" };
+    if (l2d) return { ...l2d, definitionType: "live2d" };
   }
   return null;
 }
@@ -48,86 +49,246 @@ function findTransformDef(state, refName) {
   return list.find((t) => t.id === clean || t.name === clean) || null;
 }
 
+function parseOptionalNumber(value) {
+  if (value === undefined || value === null) return undefined;
+  const trimmed = `${value}`.trim();
+  if (!trimmed) return undefined;
+  const num = Number(trimmed);
+  return Number.isFinite(num) ? num : undefined;
+}
+
+function parseTuple2(value) {
+  const trimmed = `${value || ""}`.trim().replace(/^\(|\)$/g, "");
+  if (!trimmed) return null;
+  const parts = trimmed.split(",").map((s) => Number(s.trim()));
+  if (parts.length >= 2 && Number.isFinite(parts[0]) && Number.isFinite(parts[1])) {
+    return [parts[0], parts[1]];
+  }
+  return null;
+}
+
 /**
- * Find the upstream execution chain from graph start node to targetNodeId.
- * Also reports branch decision nodes along the path so the UI can allow switching branches.
+ * Extract Ren'Py transform properties authored directly on an `image` definition
+ * (e.g. zoom, xzoom, yzoom, xpos, ypos, xalign, yalign, alpha, rotate, matrixcolor).
+ */
+function extractImageDefinitionBaseProps(imageDef) {
+  if (!imageDef || typeof imageDef !== "object") {
+    return { scaleX: 1, scaleY: 1, transformOverrides: null };
+  }
+
+  const overrides = {};
+  let hasOverride = false;
+
+  const setIf = (key, val) => {
+    if (val !== undefined) {
+      overrides[key] = val;
+      hasOverride = true;
+    }
+  };
+
+  const posTuple = parseTuple2(imageDef.pos);
+  const anchorTuple = parseTuple2(imageDef.anchor);
+  const alignTuple = parseTuple2(imageDef.align);
+  const offsetTuple = parseTuple2(imageDef.offset);
+
+  if (alignTuple) {
+    setIf("xpos", alignTuple[0]);
+    setIf("xanchor", alignTuple[0]);
+    setIf("ypos", alignTuple[1]);
+    setIf("yanchor", alignTuple[1]);
+  }
+  const xalign = parseOptionalNumber(imageDef.xalign);
+  const yalign = parseOptionalNumber(imageDef.yalign);
+  if (xalign !== undefined) { setIf("xpos", xalign); setIf("xanchor", xalign); }
+  if (yalign !== undefined) { setIf("ypos", yalign); setIf("yanchor", yalign); }
+
+  if (posTuple) { setIf("xpos", posTuple[0]); setIf("ypos", posTuple[1]); }
+  if (anchorTuple) { setIf("xanchor", anchorTuple[0]); setIf("yanchor", anchorTuple[1]); }
+  if (offsetTuple) { setIf("xoffset", offsetTuple[0]); setIf("yoffset", offsetTuple[1]); }
+
+  setIf("xpos", parseOptionalNumber(imageDef.xpos));
+  setIf("ypos", parseOptionalNumber(imageDef.ypos));
+  setIf("xanchor", parseOptionalNumber(imageDef.xanchor));
+  setIf("yanchor", parseOptionalNumber(imageDef.yanchor));
+  setIf("xoffset", parseOptionalNumber(imageDef.xoffset));
+  setIf("yoffset", parseOptionalNumber(imageDef.yoffset));
+  setIf("rotate", parseOptionalNumber(imageDef.rotate));
+  setIf("alpha", parseOptionalNumber(imageDef.alpha));
+  setIf("zpos", parseOptionalNumber(imageDef.zpos));
+
+  // Image-definition scale applies to the displayable itself (multiplies with show's zoom!)
+  const defZoom = parseOptionalNumber(imageDef.zoom) ?? 1;
+  const defXzoom = parseOptionalNumber(imageDef.xzoom) ?? 1;
+  const defYzoom = parseOptionalNumber(imageDef.yzoom) ?? 1;
+
+  // Image-definition matrixcolor preset fields
+  if (imageDef.matrixColorMode && imageDef.matrixColorMode !== "none") {
+    const mc = { ...DEFAULT_MATRIX_COLOR };
+    if (imageDef.matrixColorMode === "tint" && imageDef.matrixColorTint) mc.tint = imageDef.matrixColorTint;
+    if (imageDef.matrixColorMode === "saturation") mc.saturation = parseOptionalNumber(imageDef.matrixColorSaturation) ?? 1;
+    if (imageDef.matrixColorMode === "sepia") mc.sepia = parseOptionalNumber(imageDef.matrixColorSepia) ?? 1;
+    if (imageDef.matrixColorMode === "brightness") mc.brightness = parseOptionalNumber(imageDef.matrixColorBrightness) ?? 0;
+    overrides.matrixcolor = normalizeMatrixColor(mc);
+    hasOverride = true;
+  }
+
+  return {
+    scaleX: defZoom * defXzoom,
+    scaleY: defZoom * defYzoom,
+    transformOverrides: hasOverride ? overrides : null,
+  };
+}
+
+/**
+ * Find the upstream execution chain leading to `targetNodeId`:
+ * 1. First try BFS forward from `start` (canonical execution path).
+ * 2. If `targetNodeId` lives inside a draft chain NOT yet wired to `start`,
+ *    walk backwards via incoming edges to the root of its connected chain so
+ *    upstream `scene / show / camera` nodes are NEVER dropped!
  */
 export function resolveUpstreamPath(graph, targetNodeId, branchOverrides = {}) {
   if (!graph || !Array.isArray(graph.nodes) || !graph.nodes.length) {
-    return { path: [], branchPoints: [] };
+    return { path: [], branchPoints: [], disconnectedFromStart: false };
   }
 
   const nodeMap = new Map(graph.nodes.map((n) => [n.id, n]));
   const target = nodeMap.get(targetNodeId);
   if (!target) {
-    return { path: [], branchPoints: [] };
+    return { path: [], branchPoints: [], disconnectedFromStart: false };
   }
 
-  const startNode = graph.nodes.find((n) => n.type === "start") || graph.nodes[0];
-  if (!startNode || startNode.id === targetNodeId) {
-    return { path: [target], branchPoints: [] };
+  const startNode = graph.nodes.find((n) => n.type === "start") || null;
+  if (startNode && startNode.id === targetNodeId) {
+    return { path: [target], branchPoints: [], disconnectedFromStart: false };
   }
 
   const outgoing = new Map();
+  const incoming = new Map();
   (graph.edges || []).forEach((edge) => {
-    if (!outgoing.has(edge.fromNodeId)) {
-      outgoing.set(edge.fromNodeId, []);
-    }
+    if (!nodeMap.has(edge.fromNodeId) || !nodeMap.has(edge.toNodeId)) return;
+    if (!outgoing.has(edge.fromNodeId)) outgoing.set(edge.fromNodeId, []);
     outgoing.get(edge.fromNodeId).push(edge);
+    if (!incoming.has(edge.toNodeId)) incoming.set(edge.toNodeId, []);
+    incoming.get(edge.toNodeId).push(edge);
   });
 
-  // BFS from startNode to find shortest path to targetNodeId, prioritizing overridden branch edges
-  const queue = [{ nodeId: startNode.id, path: [startNode.id], decisions: [] }];
-  const visited = new Set([startNode.id]);
+  // Phase 1: Forward BFS from `start`
+  if (startNode) {
+    const queue = [{ nodeId: startNode.id, path: [startNode.id], decisions: [] }];
+    const visited = new Set([startNode.id]);
 
-  while (queue.length) {
-    const current = queue.shift();
-    const edges = outgoing.get(current.nodeId) || [];
-    const overridePort = branchOverrides[current.nodeId];
+    while (queue.length) {
+      const current = queue.shift();
+      const edges = outgoing.get(current.nodeId) || [];
+      const overridePort = branchOverrides[current.nodeId];
 
-    // Sort so overridden branch port comes first
-    const orderedEdges = overridePort
-      ? [...edges].sort((a, b) => (a.fromPortId === overridePort ? -1 : b.fromPortId === overridePort ? 1 : 0))
-      : edges;
+      const orderedEdges = overridePort
+        ? [...edges].sort((a, b) => (a.fromPortId === overridePort ? -1 : b.fromPortId === overridePort ? 1 : 0))
+        : edges;
 
-    for (const edge of orderedEdges) {
-      if (edge.toNodeId === targetNodeId) {
-        const finalIds = [...current.path, edge.toNodeId];
-        const finalDecisions = edges.length > 1
-          ? [...current.decisions, { nodeId: current.nodeId, portId: edge.fromPortId, edges }]
-          : current.decisions;
-        return {
-          path: finalIds.map((id) => nodeMap.get(id)).filter(Boolean),
-          branchPoints: finalDecisions,
-        };
-      }
-      if (!visited.has(edge.toNodeId)) {
-        visited.add(edge.toNodeId);
-        const nextDecisions = edges.length > 1
-          ? [...current.decisions, { nodeId: current.nodeId, portId: edge.fromPortId, edges }]
-          : current.decisions;
-        queue.push({
-          nodeId: edge.toNodeId,
-          path: [...current.path, edge.toNodeId],
-          decisions: nextDecisions,
-        });
+      for (const edge of orderedEdges) {
+        if (edge.toNodeId === targetNodeId) {
+          const finalIds = [...current.path, edge.toNodeId];
+          const finalDecisions = edges.length > 1
+            ? [...current.decisions, { nodeId: current.nodeId, portId: edge.fromPortId, edges }]
+            : current.decisions;
+          return {
+            path: finalIds.map((id) => nodeMap.get(id)).filter(Boolean),
+            branchPoints: finalDecisions,
+            disconnectedFromStart: false,
+          };
+        }
+        if (!visited.has(edge.toNodeId)) {
+          visited.add(edge.toNodeId);
+          const nextDecisions = edges.length > 1
+            ? [...current.decisions, { nodeId: current.nodeId, portId: edge.fromPortId, edges }]
+            : current.decisions;
+          queue.push({
+            nodeId: edge.toNodeId,
+            path: [...current.path, edge.toNodeId],
+            decisions: nextDecisions,
+          });
+        }
       }
     }
   }
 
-  // Fallback when targetNode is currently disconnected from start: replay just the target node itself
-  return { path: [target], branchPoints: [] };
+  // Phase 2: Disconnected draft subgraph — walk backwards along incoming edges to chain head!
+  const reverseChain = [targetNodeId];
+  const seen = new Set([targetNodeId]);
+  const branchPoints = [];
+  let cursor = targetNodeId;
+
+  while (true) {
+    const inEdges = incoming.get(cursor) || [];
+    if (!inEdges.length) break;
+
+    // Prefer an unvisited parent (honoring branch override if user chose one)
+    const overrideFrom = branchOverrides[`in:${cursor}`];
+    const chosenEdge = (overrideFrom && inEdges.find((e) => e.fromNodeId === overrideFrom && !seen.has(e.fromNodeId)))
+      || inEdges.find((e) => !seen.has(e.fromNodeId));
+    if (!chosenEdge) break;
+
+    if (inEdges.length > 1) {
+      branchPoints.unshift({
+        nodeId: `in:${cursor}`,
+        portId: chosenEdge.fromNodeId,
+        edges: inEdges.map((e) => ({ ...e, fromPortId: e.fromNodeId })),
+      });
+    }
+
+    seen.add(chosenEdge.fromNodeId);
+    reverseChain.push(chosenEdge.fromNodeId);
+    cursor = chosenEdge.fromNodeId;
+  }
+
+  reverseChain.reverse();
+  return {
+    path: reverseChain.map((id) => nodeMap.get(id)).filter(Boolean),
+    branchPoints,
+    disconnectedFromStart: true,
+  };
+}
+
+/**
+ * Find an upstream caller graph that `jump`s or `call`s into `graph` so cross-label
+ * scene state (active background, sprites, camera) persists just like real Ren'Py.
+ */
+function findIncomingCrossLabelCaller(state, targetGraph, visitedGraphIds) {
+  if (!state?.graphs || !targetGraph) return null;
+  const targetId = targetGraph.id;
+  const targetLabel = `${targetGraph.label || ""}`.trim();
+
+  for (const candidate of state.graphs) {
+    if (!candidate || candidate.id === targetId || visitedGraphIds.has(candidate.id)) continue;
+    const flowNode = (candidate.nodes || []).find((n) => {
+      if (n.type !== "flow" && n.type !== "jump") return false;
+      const mode = n.flowMode || "jump";
+      if (mode !== "jump" && mode !== "call") return false;
+      const rawLabel = `${n.flowTargetLabel || n.targetLabel || n.content || ""}`.trim();
+      return (n.flowTargetGraphId && n.flowTargetGraphId === targetId)
+        || (targetLabel && rawLabel === targetLabel);
+    });
+    if (flowNode) {
+      return { callerGraph: candidate, callerNodeId: flowNode.id };
+    }
+  }
+  return null;
 }
 
 function resolveLayeredImageLayers(imageDef, selections, assetLoader) {
   const layers = [];
   if (!imageDef) return layers;
 
-  if (imageDef.type === "layered") {
-    const alwaysList = Array.isArray(imageDef.layeredAlways) ? imageDef.layeredAlways : [];
+  const defType = imageDef.definitionType || imageDef.type || "static";
+
+  if (defType === "layered") {
+    const alwaysList = Array.isArray(imageDef.layeredAlwaysLayers)
+      ? imageDef.layeredAlwaysLayers
+      : (Array.isArray(imageDef.layeredAlways) ? imageDef.layeredAlways : []);
     alwaysList.forEach((entry) => {
       if (entry?.displayable) {
-        const url = assetLoader.buildProjectFileUrl(entry.displayable);
+        const url = assetLoader?.buildProjectFileUrl(entry.displayable);
         if (url) layers.push({ url, path: entry.displayable });
       }
     });
@@ -139,21 +300,22 @@ function resolveLayeredImageLayers(imageDef, selections, assetLoader) {
         || attrs.find((a) => a.default)
         || attrs[0];
       if (chosen?.displayable) {
-        const url = assetLoader.buildProjectFileUrl(chosen.displayable);
+        const url = assetLoader?.buildProjectFileUrl(chosen.displayable);
         if (url) layers.push({ url, path: chosen.displayable });
       }
     });
-  } else if (imageDef.type === "composite") {
+  } else if (defType === "composite") {
     const compLayers = Array.isArray(imageDef.compositeLayers) ? imageDef.compositeLayers : [];
     compLayers.forEach((layer) => {
       if (layer?.displayable) {
-        const url = assetLoader.buildProjectFileUrl(layer.displayable);
+        const url = assetLoader?.buildProjectFileUrl(layer.displayable);
         if (url) {
+          const posTuple = parseTuple2(layer.position);
           layers.push({
             url,
             path: layer.displayable,
-            x: Number(layer.x) || 0,
-            y: Number(layer.y) || 0,
+            x: posTuple ? posTuple[0] : (Number(layer.x) || 0),
+            y: posTuple ? posTuple[1] : (Number(layer.y) || 0),
           });
         }
       }
@@ -162,16 +324,26 @@ function resolveLayeredImageLayers(imageDef, selections, assetLoader) {
   return layers;
 }
 
-function resolveNodeTransformAndMotion(state, node, existingTransform = null, { isCamera = false } = {}) {
-  const defaultPreset = isCamera ? "truecenter" : "center";
+function resolveNodeTransformAndMotion(state, node, existingTransform = null, { isCamera = false, isScene = false, imageDefBase = null } = {}) {
+  const defaultPreset = isCamera ? "truecenter" : (isScene ? "topleft" : "center");
   let base = existingTransform
     ? normalizeStageTransform(existingTransform, defaultPreset)
     : normalizeStageTransform(null, defaultPreset);
 
+  // Apply any base position/alpha/matrixcolor authored directly on the `image` definition
+  if (!existingTransform && imageDefBase?.transformOverrides) {
+    base = normalizeStageTransform({
+      ...base,
+      ...imageDefBase.transformOverrides,
+      matrixcolor: imageDefBase.transformOverrides.matrixcolor || base.matrixcolor,
+    }, defaultPreset);
+  }
+
   let motion = normalizeStageMotion(node.stageMotion);
 
   // 1. Parse `at` transforms (comma-separated list e.g. "left, slide_in")
-  const atList = `${node.imageAt || ""}`
+  const rawAt = isCamera ? node.cameraAt : node.imageAt;
+  const atList = `${rawAt || ""}`
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
@@ -222,13 +394,34 @@ function resolveNodeTransformAndMotion(state, node, existingTransform = null, { 
   };
 }
 
-/**
- * Replay the scene state up to `targetNodeId` so the 16:9 Stage shows exact visual context.
- */
-export function buildStageContextSnapshot(state, graph, targetNodeId, assetLoader, branchOverrides = {}) {
-  const screenSize = assetLoader?.screenSize || { width: 1920, height: 1080 };
-  const { path, branchPoints } = resolveUpstreamPath(graph, targetNodeId, branchOverrides);
+function findSideImageForCharacter(state, charDef, assetLoader) {
+  if (!charDef || !Array.isArray(state?.images)) return null;
+  const tag = `${charDef.imageTag || charDef.varName || ""}`.trim().toLowerCase();
+  if (!tag) return null;
+  const sideDef = state.images.find((img) => {
+    if (!img?.isSideImage) return false;
+    const n = `${img.name || ""}`.trim().toLowerCase();
+    return n === tag || n.startsWith(`${tag} `) || n === `side ${tag}` || n.startsWith(`side ${tag} `);
+  });
+  if (!sideDef || !assetLoader) return null;
+  return assetLoader.resolveImageAsset(sideDef, sideDef.name, { isBackground: false });
+}
 
+/**
+ * Replay the scene state up to `targetNodeId` so the 16:9 Stage matches real Ren'Py state.
+ */
+export function buildStageContextSnapshot(
+  state,
+  graph,
+  targetNodeId,
+  assetLoader,
+  branchOverrides = {},
+  _visitedGraphIds = new Set(),
+) {
+  const screenSize = assetLoader?.screenSize || { width: 1920, height: 1080 };
+  const { path, branchPoints, disconnectedFromStart } = resolveUpstreamPath(graph, targetNodeId, branchOverrides);
+
+  // Inherit upstream cross-label scene state when entering a non-start label via jump/call
   let background = null;
   const spriteMap = new Map();
   let insertionOrder = 0;
@@ -238,8 +431,37 @@ export function buildStageContextSnapshot(state, graph, targetNodeId, assetLoade
     activeMotion: null,
     nodeId: null,
   };
+  let inheritedFromLabel = null;
+
+  if (graph && !disconnectedFromStart && !_visitedGraphIds.has(graph.id)) {
+    const nextVisited = new Set(_visitedGraphIds);
+    nextVisited.add(graph.id);
+    const caller = findIncomingCrossLabelCaller(state, graph, nextVisited);
+    if (caller) {
+      const prevSnap = buildStageContextSnapshot(
+        state,
+        caller.callerGraph,
+        caller.callerNodeId,
+        assetLoader,
+        {},
+        nextVisited,
+      );
+      background = prevSnap.background;
+      (prevSnap.sprites || []).forEach((s) => {
+        spriteMap.set(s.key, { ...s, isTargetNode: false });
+        insertionOrder = Math.max(insertionOrder, s.order || 0);
+      });
+      if (prevSnap.camera) {
+        camera = { ...prevSnap.camera };
+      }
+      inheritedFromLabel = caller.callerGraph.label || caller.callerGraph.id;
+    }
+  }
+
   let dialogue = null;
+  let menuOverlay = null;
   let windowVisible = false;
+  let windowExplicitMode = "auto"; // "auto" | "show" | "hide"
   let activeSpriteKey = null;
   let activeTransition = null;
   let activePlayback = null;
@@ -251,36 +473,36 @@ export function buildStageContextSnapshot(state, graph, targetNodeId, assetLoade
       const mode = node.imageMode || "show";
       const imageDef = findImageDef(state, node);
       const imageName = `${node.imageName || imageDef?.name || ""}`.trim();
+      const defBase = extractImageDefinitionBaseProps(imageDef);
+
+      // Ren'Py `window auto`: scene/show/hide auto-hides the dialogue box when switching visuals
+      if (windowExplicitMode === "auto") {
+        windowVisible = false;
+      }
+      menuOverlay = null;
 
       if (mode === "scene") {
         spriteMap.clear();
         activeSpriteKey = null;
         if (imageName) {
           const asset = assetLoader
-            ? assetLoader.resolveImageAsset(imageDef, imageName)
+            ? assetLoader.resolveImageAsset(imageDef, imageName, { isBackground: true })
             : { kind: "placeholder", label: imageName, width: screenSize.width, height: screenSize.height };
-          const resolved = resolveNodeTransformAndMotion(state, node, {
-            coordMode: "relative",
-            xpos: 0.5,
-            ypos: 0.5,
-            xanchor: 0.5,
-            yanchor: 0.5,
-            zoom: 1,
-            xzoom: 1,
-            yzoom: 1,
-            rotate: 0,
-            alpha: 1,
-            zpos: 0,
-            matrixcolor: { ...DEFAULT_MATRIX_COLOR },
+          // Real Ren'Py `scene bg` defaults to top-left (0, 0) at 1:1 pixels (NOT stretched center)
+          const resolved = resolveNodeTransformAndMotion(state, node, null, {
+            isScene: true,
+            imageDefBase: defBase,
           });
           background = {
             nodeId: node.id,
             name: imageName,
             asset,
+            defScaleX: defBase.scaleX,
+            defScaleY: defBase.scaleY,
             layers: (asset.kind === "layered" || asset.kind === "composite")
               ? resolveLayeredImageLayers(imageDef, node.imageLayeredSelections, assetLoader)
               : [],
-            transform: isTarget ? resolved.restingTransform : resolved.restingTransform,
+            transform: resolved.restingTransform,
             baseTransform: resolved.baseTransform,
             compiledMotion: resolved.compiledMotion,
           };
@@ -298,25 +520,28 @@ export function buildStageContextSnapshot(state, graph, targetNodeId, assetLoade
           background = {
             nodeId: node.id,
             name: "black",
-            asset: { kind: "solid", color: "#07090d", width: screenSize.width, height: screenSize.height },
+            asset: { kind: "solid", color: "#000000", width: screenSize.width, height: screenSize.height },
+            defScaleX: 1,
+            defScaleY: 1,
             layers: [],
-            transform: normalizeStageTransform(null, "truecenter"),
+            transform: normalizeStageTransform(null, "topleft"),
           };
         }
       } else if (mode === "hide") {
         const tag = getImagePrimaryTag(imageName, node.imageAlias);
         spriteMap.delete(tag);
       } else {
-        // show
+        // show: persists on stage across all following dialogue/menu/pause nodes until `scene` or `hide`!
         const tag = getImagePrimaryTag(imageName, node.imageAlias);
         const prev = spriteMap.get(tag);
-        const asset = imageDef?.type === "live2d"
-          ? { kind: "live2d", label: `${imageDef.name || imageName} (Live2D)`, width: 580, height: 960 }
-          : (assetLoader
-            ? assetLoader.resolveImageAsset(imageDef, imageName)
-            : { kind: "placeholder", label: imageName || tag, width: 520, height: 900 });
+        const asset = assetLoader
+          ? assetLoader.resolveImageAsset(imageDef, imageName, { isBackground: false })
+          : { kind: "placeholder", label: imageName || tag, width: 520, height: 900 };
 
-        const resolved = resolveNodeTransformAndMotion(state, node, prev?.transform || null);
+        const resolved = resolveNodeTransformAndMotion(state, node, prev?.transform || null, {
+          isScene: false,
+          imageDefBase: defBase,
+        });
         const zorder = Number.isFinite(Number(node.imageZorder)) && `${node.imageZorder ?? ""}`.trim() !== ""
           ? Number(node.imageZorder)
           : (prev?.zorder ?? 0);
@@ -331,6 +556,8 @@ export function buildStageContextSnapshot(state, graph, targetNodeId, assetLoade
           zorder,
           order: prev ? prev.order : ++insertionOrder,
           asset,
+          defScaleX: defBase.scaleX,
+          defScaleY: defBase.scaleY,
           layers: (asset.kind === "layered" || asset.kind === "composite")
             ? resolveLayeredImageLayers(imageDef, node.imageLayeredSelections, assetLoader)
             : [],
@@ -353,6 +580,7 @@ export function buildStageContextSnapshot(state, graph, targetNodeId, assetLoade
         }
       }
     } else if (node.type === "camera") {
+      menuOverlay = null;
       if (node.cameraReset) {
         camera = {
           transform: normalizeStageTransform(null, "truecenter"),
@@ -382,23 +610,56 @@ export function buildStageContextSnapshot(state, graph, targetNodeId, assetLoade
       }
     } else if (node.type === "dialogue") {
       windowVisible = true;
+      menuOverlay = null;
       const charDef = (state?.characters || []).find((c) => c.id === node.dialogueCharacterId);
-      const speakerName = charDef?.displayName || charDef?.name || (node.dialogueSpeaker && node.dialogueSpeaker !== "Narrator" ? node.dialogueSpeaker : "");
-      const speakerColor = charDef?.color || "#f26d5b";
+      const rawSpeaker = charDef?.displayName || charDef?.name || (node.dialogueSpeaker && node.dialogueSpeaker !== "Narrator" ? node.dialogueSpeaker : "");
+      const speakerName = rawSpeaker
+        ? `${charDef?.whoPrefix || ""}${rawSpeaker}${charDef?.whoSuffix || ""}`
+        : "";
+      const speakerColor = charDef?.whoColor || charDef?.color || "";
+      const whatColor = charDef?.whatColor || "";
       const firstLine = (Array.isArray(node.dialogueLines) && node.dialogueLines.length)
         ? node.dialogueLines[0]?.text
         : `${node.content || ""}`.split(/\r?\n\s*\r?\n/)[0];
+      const fullText = `${charDef?.whatPrefix || ""}${`${firstLine || "..."}`.trim()}${charDef?.whatSuffix || ""}`;
       dialogue = {
         nodeId: node.id,
         speaker: speakerName,
         color: speakerColor,
-        text: `${firstLine || "..."}`.trim(),
+        whatColor,
+        text: fullText,
+        sideImage: findSideImageForCharacter(state, charDef, assetLoader),
+      };
+    } else if (node.type === "menu") {
+      const prompt = `${node.menuPrompt || ""}`.trim();
+      if (prompt) {
+        windowVisible = true;
+        dialogue = {
+          nodeId: node.id,
+          speaker: "",
+          color: "",
+          whatColor: "",
+          text: prompt,
+          sideImage: null,
+        };
+      }
+      menuOverlay = {
+        nodeId: node.id,
+        choices: (Array.isArray(node.menuChoices) ? node.menuChoices : []).map((c, idx) => ({
+          id: c.id || `choice_${idx}`,
+          text: `${c.text || ""}`.trim() || `Choice ${idx + 1}`,
+        })),
       };
     } else if (node.type === "pause") {
+      menuOverlay = null;
       if (node.pauseWindowAction === "hide") {
+        windowExplicitMode = "hide";
         windowVisible = false;
       } else if (node.pauseWindowAction === "show") {
+        windowExplicitMode = "show";
         windowVisible = true;
+      } else if (node.pauseWindowAction === "auto") {
+        windowExplicitMode = "auto";
       }
     } else if (node.type === "animation") {
       if (isTarget || stepIndex === path.length - 1) {
@@ -422,11 +683,15 @@ export function buildStageContextSnapshot(state, graph, targetNodeId, assetLoade
     sprites,
     camera,
     dialogue,
+    menuOverlay,
     windowVisible,
     activeSpriteKey,
     activeTransition,
     activePlayback,
     branchPoints,
+    disconnectedFromStart,
+    inheritedFromLabel,
+    pathNodes: path,
     pathNodeIds: path.map((n) => n.id),
   };
 }

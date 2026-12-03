@@ -22,6 +22,7 @@ import {
   sanitizeTransformName,
 } from "./atl_engine.js";
 import { buildStageContextSnapshot } from "./context_replay.js";
+import { launchRealRenpyPreview } from "./preview_launcher.js";
 import { StageViewport } from "./stage_renderer.js";
 import { st } from "./stage_i18n.js";
 
@@ -73,11 +74,14 @@ export class StageDirectorModal {
     this._buildDom();
     this.viewport = new StageViewport(this.stageMountEl, {
       interactive: true,
+      assetLoader: this.assetLoader,
       showSafeZone: this.showSafeZone,
       showGrid: this.showGrid,
       showMotionPath: this.showMotionPath,
       onTransformChange: (nextTransform) => this._handleStageDrag(nextTransform, false),
       onTransformCommit: (nextTransform) => this._handleStageDrag(nextTransform, true),
+      onSelectSprite: (sprite) => this._handleSwitchToLayerNode(sprite?.nodeId),
+      onNaturalDimensionsUpdated: () => this._syncMotionPathOverlay(),
       onPlaybackTick: (cur, total) => this._updatePlaybackReadout(cur, total),
       onPlaybackEnd: () => {
         this.isPlaying = false;
@@ -127,6 +131,10 @@ export class StageDirectorModal {
           </div>
 
           <div class="ve-director-topbar-right">
+            <button id="directorLaunchBtn" class="secondary ve-dir-btn" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+              <span data-dir-i18n="stage.director.run_renpy">${st("stage.director.run_renpy")}</span>
+            </button>
             <button id="directorAtlToggleBtn" class="secondary ve-dir-btn" type="button" data-dir-i18n="stage.director.atl_preview">${st("stage.director.atl_preview")}</button>
             <button id="directorDiscardBtn" class="secondary ve-dir-btn" type="button" data-dir-i18n="stage.director.discard">${st("stage.director.discard")}</button>
             <button id="directorApplyBtn" class="primary ve-dir-btn" type="button" data-dir-i18n="stage.director.apply">${st("stage.director.apply")}</button>
@@ -252,6 +260,7 @@ export class StageDirectorModal {
     this.transformNameInput = this.backdropEl.querySelector("#directorTransformNameInput");
     this.atlDrawerEl = this.backdropEl.querySelector("#directorAtlDrawer");
     this.atlCodeEl = this.backdropEl.querySelector("#directorAtlCode");
+    this.launchBtn = this.backdropEl.querySelector("#directorLaunchBtn");
     this.playBtn = this.backdropEl.querySelector("#directorPlayBtn");
     this.playLabelEl = this.backdropEl.querySelector("#directorPlayLabel");
     this.timeReadoutEl = this.backdropEl.querySelector("#directorTimeReadout");
@@ -323,6 +332,14 @@ export class StageDirectorModal {
     });
 
     this.playBtn.addEventListener("click", () => this.togglePlayback());
+    this.launchBtn.addEventListener("click", () => {
+      if (this.mode !== "node" || !this.targetNodeId) return;
+      this._commitChanges();
+      const state = this.studio.getState();
+      const graph = this.studio.getActiveGraph();
+      const freshSnap = buildStageContextSnapshot(state, graph, this.targetNodeId, this.assetLoader);
+      launchRealRenpyPreview(this.studio, freshSnap, this.targetNodeId);
+    });
 
     // Coord mode toggle
     this.coordRelBtn = this.backdropEl.querySelector("#directorCoordRelBtn");
@@ -371,7 +388,7 @@ export class StageDirectorModal {
       this._patchActivePose({ xzoom: roundFloat(-(cur.xzoom || 1), 3), enabled: true });
     });
     this.backdropEl.querySelector("#dirResetPoseBtn").addEventListener("click", () => {
-      const reset = normalizeStageTransform(null, this.isCamera ? "truecenter" : "center");
+      const reset = normalizeStageTransform(null, this._getDefaultPresetName());
       this._patchActivePose({ ...reset, enabled: true });
     });
 
@@ -533,12 +550,13 @@ export class StageDirectorModal {
     this.snapshot = buildStageContextSnapshot(state, graph, target.id, this.assetLoader);
     this.activeTargetKey = this.snapshot.activeSpriteKey || (this.isCamera ? "__camera__" : null);
 
-    // Seed draftTransform from node's resolved baseTransform so existing `at left` etc. starts accurately!
+    // Seed draftTransform from node's resolved baseTransform so existing `at left` / `scene` starts accurately!
+    const defaultPreset = this._getDefaultPresetName();
     const activeObj = this._findActiveSnapshotObject();
-    const existingBase = activeObj?.baseTransform || normalizeStageTransform(target.stageTransform, this.isCamera ? "truecenter" : "center");
+    const existingBase = activeObj?.baseTransform || normalizeStageTransform(target.stageTransform, defaultPreset);
     this.draftTransform = normalizeStageTransform(
       target.stageTransform?.enabled ? target.stageTransform : { ...existingBase, enabled: Boolean(target.stageTransform?.enabled) },
-      this.isCamera ? "truecenter" : "center",
+      defaultPreset,
     );
     this.draftMotion = normalizeStageMotion(target.stageMotion);
     if (this.draftMotion.mode === "keyframes" && this.draftMotion.keyframes.length) {
@@ -550,6 +568,8 @@ export class StageDirectorModal {
     this.targetSubEl.textContent = display?.content || "";
     this.transformNameRowEl.classList.add("hidden");
     this.exportBarEl.classList.remove("hidden");
+    this.launchBtn.classList.remove("hidden");
+    this.launchBtn.disabled = !this.studio.getHasBridge?.();
     this.exportModeSelect.value = this.draftMotion.exportMode || "inline";
     this.saveTransformNameInput.value = this.draftMotion.transformRef || "";
 
@@ -576,8 +596,10 @@ export class StageDirectorModal {
     }
 
     // Build a clean preview stage snapshot with a demo sprite (first static sprite in project or silhouette)
-    const firstSpriteDef = (state.images || []).find((img) => img.type === "static" && img.category !== "bg");
-    const firstBgDef = (state.images || []).find((img) => img.type === "static" && img.category === "bg");
+    const isStaticDef = (img) => !img.definitionType || img.definitionType === "static" || img.type === "static";
+    const isBgDef = (img) => img.category === "bg" || /^bg\b/i.test(`${img.name || ""}`.trim());
+    const firstSpriteDef = (state.images || []).find((img) => isStaticDef(img) && !isBgDef(img));
+    const firstBgDef = (state.images || []).find((img) => isStaticDef(img) && isBgDef(img));
     const demoAsset = this.assetLoader.resolveImageAsset(firstSpriteDef, firstSpriteDef?.name || "Preview Sprite");
     const bgAsset = firstBgDef ? this.assetLoader.resolveImageAsset(firstBgDef, firstBgDef.name) : null;
 
@@ -589,7 +611,9 @@ export class StageDirectorModal {
         name: firstBgDef.name,
         asset: bgAsset,
         layers: [],
-        transform: normalizeStageTransform(null, "truecenter"),
+        defScaleX: 1,
+        defScaleY: 1,
+        transform: normalizeStageTransform(null, "topleft"),
       } : null,
       sprites: [{
         key: "preview_sprite",
@@ -599,6 +623,8 @@ export class StageDirectorModal {
         order: 1,
         asset: demoAsset,
         layers: [],
+        defScaleX: 1,
+        defScaleY: 1,
         transform: this.draftTransform,
         baseTransform: this.draftTransform,
       }],
@@ -607,6 +633,7 @@ export class StageDirectorModal {
         perspective: false,
       },
       dialogue: null,
+      menuOverlay: null,
       windowVisible: false,
       activeSpriteKey: this.activeTargetKey,
     };
@@ -616,6 +643,7 @@ export class StageDirectorModal {
     this.transformNameRowEl.classList.remove("hidden");
     this.transformNameInput.value = this.draftTransformName;
     this.exportBarEl.classList.add("hidden");
+    this.launchBtn.classList.add("hidden");
 
     this._openModal();
   }
@@ -642,7 +670,7 @@ export class StageDirectorModal {
     this.backdropEl.classList.remove("hidden");
     requestAnimationFrame(() => {
       this.backdropEl.classList.add("is-open");
-      this.viewport.setSnapshot(this.snapshot);
+      this.viewport.setSnapshot(this.snapshot, { projectState: this.studio.getState() });
       this.viewport.updateScale();
       this._syncAllUi();
     });
@@ -686,6 +714,24 @@ export class StageDirectorModal {
     }
   }
 
+  _getDefaultPresetName() {
+    if (this.isCamera) return "truecenter";
+    if (this.activeTargetKey === "__background__") return "topleft";
+    return "center";
+  }
+
+  _handleSwitchToLayerNode(nodeId) {
+    if (this.mode !== "node" || !nodeId || nodeId === this.targetNodeId) return;
+    if (`${nodeId}`.startsWith("__")) return;
+    const graph = this.studio.getActiveGraph?.();
+    const candidate = graph?.nodes?.find((n) => n.id === nodeId);
+    if (!candidate || (candidate.type !== "image" && candidate.type !== "camera") || candidate.imageMode === "hide") {
+      return;
+    }
+    this._commitChanges();
+    this.openForNode(nodeId);
+  }
+
   _findActiveSnapshotObject() {
     if (!this.snapshot) return null;
     if (this.activeTargetKey === "__camera__") return this.snapshot.camera;
@@ -695,9 +741,14 @@ export class StageDirectorModal {
 
   _getActiveNaturalSize() {
     const obj = this._findActiveSnapshotObject();
+    const isFullFrame = this.isCamera || this.activeTargetKey === "__background__";
+    const rawW = obj?.asset?.width || (isFullFrame ? this.viewport.stageW : Math.round(this.viewport.stageH * 0.5));
+    const rawH = obj?.asset?.height || (isFullFrame ? this.viewport.stageH : Math.round(this.viewport.stageH * 0.85));
+    const sx = Math.abs(Number(obj?.defScaleX ?? 1)) || 1;
+    const sy = Math.abs(Number(obj?.defScaleY ?? 1)) || 1;
     return {
-      w: obj?.asset?.width || (this.isCamera ? this.viewport.stageW : 520),
-      h: obj?.asset?.height || (this.isCamera ? this.viewport.stageH : 900),
+      w: Math.max(1, rawW * sx),
+      h: Math.max(1, rawH * sy),
     };
   }
 
@@ -717,7 +768,7 @@ export class StageDirectorModal {
     if (this._isEditingSelectedKeyframe()) {
       const compiled = compileStageMotion(this.draftMotion, this.draftTransform);
       const seg = compiled.segments.filter((s) => s.kind !== "pause")[this.selectedKeyframeIndex];
-      return normalizeStageTransform(seg?.to || this.draftTransform, this.isCamera ? "truecenter" : "center");
+      return normalizeStageTransform(seg?.to || this.draftTransform, this._getDefaultPresetName());
     }
     return this.draftTransform;
   }
@@ -745,7 +796,7 @@ export class StageDirectorModal {
         matrixcolor: patch.matrixcolor
           ? normalizeMatrixColor(patch.matrixcolor)
           : this.draftTransform.matrixcolor,
-      }, this.isCamera ? "truecenter" : "center");
+      }, this._getDefaultPresetName());
     }
 
     this._syncStagePreview();
@@ -765,7 +816,7 @@ export class StageDirectorModal {
       };
       this.draftTransform.enabled = true;
     } else {
-      this.draftTransform = normalizeStageTransform({ ...nextTransform, enabled: true }, this.isCamera ? "truecenter" : "center");
+      this.draftTransform = normalizeStageTransform({ ...nextTransform, enabled: true }, this._getDefaultPresetName());
     }
     this._syncInspectorFields();
     this._syncMotionPathOverlay();
@@ -797,24 +848,45 @@ export class StageDirectorModal {
   _syncLayersList() {
     const snap = this.snapshot;
     if (!snap) return;
+    const esc = (text) => `${text || ""}`.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
     const rows = [];
     rows.push({
       key: "__camera__",
+      nodeId: snap.camera?.nodeId || "",
       label: "Camera",
       meta: snap.camera?.perspective ? "3D" : "2D",
     });
     (snap.sprites || []).forEach((s) => {
-      rows.push({ key: s.key, label: s.name || s.key, meta: `z:${s.zorder || 0}` });
+      rows.push({
+        key: s.key,
+        nodeId: s.nodeId || "",
+        label: s.name || s.key,
+        meta: `z:${s.zorder || 0}`,
+      });
     });
     if (snap.background) {
-      rows.push({ key: "__background__", label: snap.background.name || "Background", meta: "bg" });
+      rows.push({
+        key: "__background__",
+        nodeId: snap.background.nodeId || "",
+        label: snap.background.name || "Background",
+        meta: "bg",
+      });
     }
-    this.layersListEl.innerHTML = rows.map((row) => `
-      <div class="ve-dir-layer-item ${row.key === this.activeTargetKey ? "is-active" : ""}">
-        <span>${row.label}</span>
-        <code>${row.meta}</code>
-      </div>
-    `).join("");
+    this.layersListEl.innerHTML = rows.map((row) => {
+      const clickable = this.mode === "node" && row.nodeId && !`${row.nodeId}`.startsWith("__") && row.key !== this.activeTargetKey;
+      return `
+        <div class="ve-dir-layer-item ${row.key === this.activeTargetKey ? "is-active" : ""} ${clickable ? "is-clickable" : ""}" data-layer-node-id="${esc(row.nodeId)}">
+          <span>${esc(row.label)}</span>
+          <code>${esc(row.meta)}</code>
+        </div>
+      `;
+    }).join("");
+
+    this.layersListEl.querySelectorAll(".ve-dir-layer-item.is-clickable").forEach((el) => {
+      el.addEventListener("click", () => {
+        this._handleSwitchToLayerNode(el.dataset.layerNodeId);
+      });
+    });
   }
 
   _syncInspectorFields() {
