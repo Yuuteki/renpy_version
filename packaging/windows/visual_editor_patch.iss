@@ -35,6 +35,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Files]
 Source: "{#StageDir}\patch_payload\visual_editor\*"; DestDir: "{app}\visual_editor"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\patch_payload\launcher\game\project.rpy"; DestDir: "{app}\launcher\game"; Flags: ignoreversion
+Source: "{#StageDir}\patch_payload\launcher\game\visual_editor_bridge.py"; DestDir: "{app}\launcher\game"; Flags: ignoreversion
 Source: "{#StageDir}\patch_payload\launcher\game\front_page.rpy"; DestDir: "{app}\launcher\game"; Flags: ignoreversion
 Source: "{#StageDir}\patch_payload\_visual_editor_patch\*"; DestDir: "{app}\_visual_editor_patch"; Flags: ignoreversion recursesubdirs createallsubdirs
 
@@ -160,6 +161,15 @@ begin
   if not BackupFileIfExists(
     AddBackslash(RenPyDir) + 'launcher\game\project.rpy',
     AddBackslash(BackupRoot) + 'launcher\game\project.rpy'
+  ) then
+  begin
+    Result := False;
+    Exit;
+  end;
+
+  if not BackupFileIfExists(
+    AddBackslash(RenPyDir) + 'launcher\game\visual_editor_bridge.py',
+    AddBackslash(BackupRoot) + 'launcher\game\visual_editor_bridge.py'
   ) then
   begin
     Result := False;

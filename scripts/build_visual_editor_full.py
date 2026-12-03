@@ -28,7 +28,10 @@ RUNTIME = ROOT / "renpy_test_runtime"
 DEFAULT_OUTPUT_ROOT = ROOT / "build" / "visual_editor_full"
 INNO_SCRIPT = ROOT / "packaging" / "windows" / "visual_editor_full.iss"
 CHANGELOG = ROOT / "CHANGELOG.md"
-VC_VERSION = ROOT / "renpy" / "vc_version.py"
+VC_VERSION_CANDIDATES = [
+    ROOT / "renpy" / "vc_version.py",
+    RUNTIME / "renpy" / "vc_version.py",
+]
 
 EXCLUDE_FILE_NAMES = {
     "log.txt",
@@ -81,12 +84,13 @@ def extract_changelog_section(version: str) -> str:
 
 
 def detect_base_renpy_version() -> str:
-    match = re.search(r"^version = '([^']+)'", read_text(VC_VERSION), flags=re.MULTILINE)
+    for candidate in VC_VERSION_CANDIDATES:
+        if candidate.is_file():
+            match = re.search(r"^version = '([^']+)'", read_text(candidate), flags=re.MULTILINE)
+            if match:
+                return match.group(1).strip()
 
-    if not match:
-        raise RuntimeError(f"Could not detect the base Ren'Py version from {VC_VERSION}.")
-
-    return match.group(1).strip()
+    raise RuntimeError(f"Could not detect the base Ren'Py version from {VC_VERSION_CANDIDATES}.")
 
 
 def should_skip_dir(path: Path) -> bool:

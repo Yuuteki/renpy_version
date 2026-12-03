@@ -33,7 +33,10 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUTPUT_ROOT = ROOT / "build" / "visual_editor_patch"
 INNO_SCRIPT = ROOT / "packaging" / "windows" / "visual_editor_patch.iss"
 CHANGELOG = ROOT / "CHANGELOG.md"
-VC_VERSION = ROOT / "renpy" / "vc_version.py"
+VC_VERSION_CANDIDATES = [
+    ROOT / "renpy" / "vc_version.py",
+    ROOT / "renpy_test_runtime" / "renpy" / "vc_version.py",
+]
 
 
 @dataclass(frozen=True)
@@ -45,6 +48,7 @@ class PatchSource:
 PATCH_SOURCES = [
     PatchSource(ROOT / "visual_editor", Path("visual_editor")),
     PatchSource(ROOT / "launcher" / "game" / "project.rpy", Path("launcher") / "game" / "project.rpy"),
+    PatchSource(ROOT / "launcher" / "game" / "visual_editor_bridge.py", Path("launcher") / "game" / "visual_editor_bridge.py"),
     PatchSource(ROOT / "launcher" / "game" / "front_page.rpy", Path("launcher") / "game" / "front_page.rpy"),
 ]
 
@@ -83,12 +87,13 @@ def extract_changelog_section(version: str) -> str:
 
 
 def detect_base_renpy_version() -> str:
-    match = re.search(r"^version = '([^']+)'", read_text(VC_VERSION), flags=re.MULTILINE)
+    for candidate in VC_VERSION_CANDIDATES:
+        if candidate.is_file():
+            match = re.search(r"^version = '([^']+)'", read_text(candidate), flags=re.MULTILINE)
+            if match:
+                return match.group(1).strip()
 
-    if not match:
-        raise RuntimeError(f"Could not detect the base Ren'Py version from {VC_VERSION}.")
-
-    return match.group(1).strip()
+    raise RuntimeError(f"Could not detect the base Ren'Py version from {VC_VERSION_CANDIDATES}.")
 
 
 def iter_payload_files(root: Path) -> Iterable[Path]:
