@@ -325,10 +325,31 @@ const imageNodeLayeredFieldsEl = document.getElementById("imageNodeLayeredFields
 const imageNodeLayeredHelpEl = document.getElementById("imageNodeLayeredHelp");
 const imageNodeLayeredGroupListEl = document.getElementById("imageNodeLayeredGroupList");
 const imageDeleteNodeButton = document.getElementById("imageDeleteNodeButton");
+const imageStageDirectorCardEl = document.getElementById("imageStageDirectorCard");
+const imageStageSummaryTextEl = document.getElementById("imageStageSummaryText");
+const imageOpenStageDirectorButton = document.getElementById("imageOpenStageDirectorButton");
+const imageResetStageTransformButton = document.getElementById("imageResetStageTransformButton");
 const animationInspectorFormEl = document.getElementById("animationInspectorForm");
 const animationNodeTypeInput = document.getElementById("animationNodeTypeInput");
 const animationNodeTransitionInput = document.getElementById("animationNodeTransitionInput");
 const animationDeleteNodeButton = document.getElementById("animationDeleteNodeButton");
+const cameraInspectorFormEl = document.getElementById("cameraInspectorForm");
+const cameraNodeTypeInput = document.getElementById("cameraNodeTypeInput");
+const cameraNodeResetInput = document.getElementById("cameraNodeResetInput");
+const cameraNodePerspectiveInput = document.getElementById("cameraNodePerspectiveInput");
+const cameraNodeLayerInput = document.getElementById("cameraNodeLayerInput");
+const cameraNodeAtInput = document.getElementById("cameraNodeAtInput");
+const cameraStageSummaryTextEl = document.getElementById("cameraStageSummaryText");
+const cameraOpenStageDirectorButton = document.getElementById("cameraOpenStageDirectorButton");
+const cameraDeleteNodeButton = document.getElementById("cameraDeleteNodeButton");
+const pauseInspectorFormEl = document.getElementById("pauseInspectorForm");
+const pauseNodeTypeInput = document.getElementById("pauseNodeTypeInput");
+const pauseNodeWindowActionInput = document.getElementById("pauseNodeWindowActionInput");
+const pauseNodeDurationInput = document.getElementById("pauseNodeDurationInput");
+const pauseNodeWaitInput = document.getElementById("pauseNodeWaitInput");
+const pauseNodeHardInput = document.getElementById("pauseNodeHardInput");
+const pauseDeleteNodeButton = document.getElementById("pauseDeleteNodeButton");
+const projectExportLayoutInput = document.getElementById("projectExportLayoutInput");
 const audioInspectorFormEl = document.getElementById("audioInspectorForm");
 const audioNodeTypeInput = document.getElementById("audioNodeTypeInput");
 const audioNodeActionInput = document.getElementById("audioNodeActionInput");
@@ -442,8 +463,11 @@ const defaultViewport = {
   scale: 1,
 };
 
+const VISUAL_EDITOR_SCHEMA_VERSION = 2;
+
 const defaultProjectMeta = {
   name: "Ren'Py Visual Project",
+  exportLayout: "multi_file",
   voiceMode: "manual",
   autoVoiceTemplate: "voice/{id}.ogg",
   multilingualVoices: true,
@@ -468,9 +492,9 @@ const defaultExportMap = {
   labels: {},
 };
 
-const generatedProjectSettingsPath = "game/visual_editor_generated/00_project_settings.rpy";
-const generatedDefinitionsPath = "game/visual_editor_generated/10_definitions.rpy";
-const generatedGuiPath = "game/visual_editor_generated/20_gui.rpy";
+const generatedProjectSettingsPath = "game/ve_generated/00_ve_settings.rpy";
+const generatedDefinitionsPath = "game/ve_generated/01_ve_definitions.rpy";
+const generatedGuiPath = "game/ve_generated/02_ve_gui.rpy";
 const generatedLabelsPath = "game/generated_visual_editor.rpy";
 
 const projectKeymapEventCategories = [
@@ -1710,7 +1734,15 @@ async function hydrateStateFromBridge() {
     const response = await callBridge("state");
 
     if (response.exists && response.state) {
-      state = normalizeState(response.state);
+      const incomingState = response.state;
+      // Preserve single-file export layout for legacy v0.6 projects unless user switches explicitly
+      if (!incomingState?.meta?.exportLayout && response.defaultExportLayout === "single_file") {
+        incomingState.meta = {
+          ...(incomingState.meta || {}),
+          exportLayout: "single_file",
+        };
+      }
+      state = normalizeState(incomingState);
       window.localStorage.setItem(storageKey, JSON.stringify(state, null, 2));
       render();
       setSidebarSection(activeSidebarSectionId);
@@ -1719,7 +1751,12 @@ async function hydrateStateFromBridge() {
       setStatus(pendingLaunchStatusText || t("status.loaded_project_state"));
       pendingLaunchStatusText = "";
     } else if (response.importedState) {
-      state = normalizeState(response.importedState);
+      const importedState = response.importedState;
+      importedState.meta = {
+        ...(importedState.meta || {}),
+        exportLayout: response.defaultExportLayout || "multi_file",
+      };
+      state = normalizeState(importedState);
       window.localStorage.setItem(storageKey, JSON.stringify(state, null, 2));
       render();
       setSidebarSection(activeSidebarSectionId);
@@ -1873,8 +1910,41 @@ function normalizeGuiState(rawGui) {
   };
 }
 
+function normalizeTransformDefinition(raw, index = 0) {
+  if (!raw || typeof raw !== "object") {
+    return {
+      id: `transform_${index + 1}`,
+      name: `custom_transform_${index + 1}`,
+      scope: "sprite",
+      stageTransform: null,
+      stageMotion: null,
+    };
+  }
+  const safeName = `${raw.name || `custom_transform_${index + 1}`}`
+    .trim()
+    .replace(/[^A-Za-z0-9_]+/g, "_")
+    .replace(/^_+|_+$/g, "") || `custom_transform_${index + 1}`;
+  return {
+    id: raw.id || `transform_${index + 1}`,
+    name: /^[0-9]/.test(safeName) ? `t_${safeName}` : safeName,
+    scope: raw.scope === "camera" ? "camera" : "sprite",
+    stageTransform: raw.stageTransform && typeof raw.stageTransform === "object"
+      ? structuredClone(raw.stageTransform)
+      : null,
+    stageMotion: raw.stageMotion && typeof raw.stageMotion === "object"
+      ? structuredClone(raw.stageMotion)
+      : null,
+  };
+}
+
 function normalizeState(rawState) {
   const rawMeta = rawState.meta || {};
+  const isLegacyUnversioned = !rawState.schemaVersion && !rawMeta.exportLayout;
+  const normalizedExportLayout = rawMeta.exportLayout === "single_file"
+    ? "single_file"
+    : rawMeta.exportLayout === "multi_file"
+      ? "multi_file"
+      : (isLegacyUnversioned && rawState.graphs ? "single_file" : "multi_file");
   const normalizedGraphs = Array.isArray(rawState.graphs) && rawState.graphs.length
     ? rawState.graphs.map((graph, index) => normalizeGraph(graph, index))
     : [normalizeLegacyGraph(rawState)];
@@ -1899,15 +1969,20 @@ function normalizeState(rawState) {
   const normalizedDefinitions = Array.isArray(rawState.definitions)
     ? rawState.definitions.map((definition, index) => normalizeDefinition(definition, index))
     : [];
+  const normalizedTransforms = Array.isArray(rawState.transforms)
+    ? rawState.transforms.map((item, index) => normalizeTransformDefinition(item, index))
+    : [];
   const activeGraphId = normalizedGraphs.some((graph) => graph.id === rawState.activeGraphId)
     ? rawState.activeGraphId
     : normalizedGraphs[0]?.id ?? null;
 
   return {
+    schemaVersion: VISUAL_EDITOR_SCHEMA_VERSION,
     meta: {
       ...defaultProjectMeta,
       ...rawMeta,
       name: rawMeta.name || defaultProjectMeta.name,
+      exportLayout: normalizedExportLayout,
       voiceMode: rawMeta.voiceMode === "auto" ? "auto" : "manual",
       autoVoiceTemplate: `${rawMeta.autoVoiceTemplate || ""}`.trim() || defaultProjectMeta.autoVoiceTemplate,
       multilingualVoices: rawMeta.multilingualVoices !== false,
@@ -1935,6 +2010,7 @@ function normalizeState(rawState) {
     variables: normalizedVariables,
     achievements: normalizedAchievements,
     definitions: normalizedDefinitions,
+    transforms: normalizedTransforms,
     gui: normalizeGuiState(rawState.gui),
     activeGraphId,
   };
@@ -2084,6 +2160,45 @@ function normalizeGraphNode(node, graphIndex, nodeIndex) {
       imageLive2DStill: Boolean(node.imageLive2DStill),
       imageLive2DAdditionalAttributes: `${node.imageLive2DAdditionalAttributes || ""}`.trim(),
       imageLayeredSelections: normalizeImageNodeLayeredSelectionState(node.imageLayeredSelections),
+      stageTransform: node.stageTransform && typeof node.stageTransform === "object"
+        ? structuredClone(node.stageTransform)
+        : null,
+      stageMotion: node.stageMotion && typeof node.stageMotion === "object"
+        ? structuredClone(node.stageMotion)
+        : null,
+    };
+  }
+
+  if (node.type === "camera") {
+    return {
+      ...node,
+      title: node.title || "Camera",
+      content: "",
+      cameraReset: Boolean(node.cameraReset),
+      cameraPerspective: Boolean(node.cameraPerspective),
+      cameraLayer: `${node.cameraLayer || ""}`.trim(),
+      cameraAt: `${node.cameraAt || ""}`.trim(),
+      stageTransform: node.stageTransform && typeof node.stageTransform === "object"
+        ? structuredClone(node.stageTransform)
+        : null,
+      stageMotion: node.stageMotion && typeof node.stageMotion === "object"
+        ? structuredClone(node.stageMotion)
+        : null,
+    };
+  }
+
+  if (node.type === "pause") {
+    const winAction = ["none", "hide", "show", "auto"].includes(node.pauseWindowAction)
+      ? node.pauseWindowAction
+      : "none";
+    return {
+      ...node,
+      title: node.title || "Pause",
+      content: "",
+      pauseDuration: `${node.pauseDuration ?? ""}`.trim(),
+      pauseWait: node.pauseWait !== false,
+      pauseHard: Boolean(node.pauseHard),
+      pauseWindowAction: winAction,
     };
   }
 
@@ -4336,7 +4451,12 @@ function renderImageNodeAtOptions() {
     return;
   }
 
-  imageNodeAtOptionsEl.innerHTML = builtInTransformPresets
+  const customTransformNames = (state.transforms || [])
+    .map((item) => `${item?.name || ""}`.trim())
+    .filter(Boolean);
+  const allOptions = Array.from(new Set([...builtInTransformPresets, ...customTransformNames]));
+
+  imageNodeAtOptionsEl.innerHTML = allOptions
     .map((preset) => `<option value="${escapeHtml(preset)}"></option>`)
     .join("");
 }
@@ -6061,6 +6181,17 @@ function getNodeDisplay(node) {
       detailParts.push(`at:${at}`);
     }
 
+    if (mode !== "hide" && node.stageTransform?.enabled) {
+      detailParts.push(`stage(${node.stageTransform.xpos},${node.stageTransform.ypos})`);
+    }
+
+    if (mode !== "hide" && node.stageMotion?.mode && node.stageMotion.mode !== "none") {
+      const motionLabel = node.stageMotion.mode === "preset"
+        ? (node.stageMotion.presetId || "preset")
+        : `${(node.stageMotion.keyframes || []).length}kf`;
+      detailParts.push(`motion:${motionLabel}`);
+    }
+
     return {
       typeLabel: "image",
       title,
@@ -6071,8 +6202,43 @@ function getNodeDisplay(node) {
   if (node.type === "animation") {
     return {
       typeLabel: "animation",
-      title: "Animation",
-      content: getAnimationNodeTransition(node),
+      title: "Transition",
+      content: `with ${getAnimationNodeTransition(node)}`,
+    };
+  }
+
+  if (node.type === "camera") {
+    const parts = [];
+    if (node.cameraReset) parts.push("reset");
+    if (node.cameraPerspective) parts.push("3D perspective");
+    if (node.cameraAt) parts.push(`at:${node.cameraAt}`);
+    if (node.stageTransform?.enabled) {
+      const z = node.stageTransform.zoom ?? 1;
+      parts.push(`zoom:${z}`);
+    }
+    if (node.stageMotion?.mode && node.stageMotion.mode !== "none") {
+      parts.push(node.stageMotion.mode === "preset" ? (node.stageMotion.presetId || "preset") : `${(node.stageMotion.keyframes || []).length}kf`);
+    }
+    return {
+      typeLabel: "camera",
+      title: "Camera",
+      content: parts.join(" · ") || "Default camera",
+    };
+  }
+
+  if (node.type === "pause") {
+    const parts = [];
+    if (node.pauseWindowAction && node.pauseWindowAction !== "none") {
+      parts.push(`window ${node.pauseWindowAction}`);
+    }
+    if (node.pauseWait !== false) {
+      const dur = `${node.pauseDuration || ""}`.trim();
+      parts.push(dur ? `pause ${dur}s${node.pauseHard ? " (hard)" : ""}` : "pause (click)");
+    }
+    return {
+      typeLabel: "pause",
+      title: "Pause",
+      content: parts.join(" · ") || "pause",
     };
   }
 
@@ -6366,6 +6532,8 @@ const NODE_TYPE_ACCENTS = {
   dialogue: "#f4b860",
   image: "#56a8f5",
   animation: "#f26d5b",
+  camera: "#c084fc",
+  pause: "#94a3b8",
   audio: "#38c9b0",
   menu: "#f08c4b",
   condition: "#7da2e0",
@@ -6389,6 +6557,8 @@ function getNodeTypeIconSvg(nodeType) {
     dialogue: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1.2-4.6A8 8 0 1 1 21 12Z"></path></svg>`,
     image: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"></rect><circle cx="8.5" cy="10" r="1.5"></circle><path d="m6 16 4.5-4.5 3 2.5 2.5-2.5L19 16"></path></svg>`,
     animation: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"></path></svg>`,
+    camera: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="13" height="11" rx="2"></rect><path d="m16 10.5 5-3v9l-5-3v-3Z"></path></svg>`,
+    pause: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg>`,
     audio: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10v4M9 7v10M13 5v14M17 8v8M21 11v2"></path></svg>`,
     menu: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.2"></circle><circle cx="18" cy="8" r="2.2"></circle><circle cx="18" cy="17" r="2.2"></circle><path d="M8.2 6.6C12 7 12 8 15.8 8M8.2 7.4C12 10 11 17 15.8 17"></path></svg>`,
     condition: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 9-8 9-8-9 8-9Z"></path></svg>`,
@@ -7189,11 +7359,26 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
     const imageName = getImageNodeName(node);
     const resourceAttributes = mode === "hide" ? [] : getImageNodeResourceAttributeTokens(node);
     const layer = (node.imageLayer || "").trim();
-    const at = (node.imageAt || "").trim();
+    const rawAtTokens = (node.imageAt || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const usesTransformRef = mode !== "hide"
+      && node.stageMotion?.exportMode === "transform"
+      && `${node.stageMotion?.transformRef || ""}`.trim();
+    if (usesTransformRef && !rawAtTokens.includes(usesTransformRef)) {
+      rawAtTokens.push(usesTransformRef);
+    }
+    const at = rawAtTokens.join(", ");
     const alias = (node.imageAlias || "").trim();
     const behind = (node.imageBehind || "").trim();
     const zorder = `${node.imageZorder ?? ""}`.trim();
     const parts = [];
+
+    const inlineMotion = usesTransformRef ? null : node.stageMotion;
+    const inlineAtlLines = mode === "hide"
+      ? []
+      : generateStageAtlLinesCompat(node.stageTransform, inlineMotion, { isCamera: false });
 
     if (mode === "scene") {
       parts.push("scene");
@@ -7241,7 +7426,68 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
       }
     }
 
-    appendIndentedLine(lines, indentLevel, parts.join(" "));
+    if (inlineAtlLines.length) {
+      appendIndentedLine(lines, indentLevel, `${parts.join(" ")}:`);
+      inlineAtlLines.forEach((atlLine) => {
+        appendIndentedLine(lines, indentLevel + 1, atlLine);
+      });
+    } else {
+      appendIndentedLine(lines, indentLevel, parts.join(" "));
+    }
+  } else if (node.type === "camera") {
+    const camLayer = `${node.cameraLayer || ""}`.trim();
+    const rawAtTokens = `${node.cameraAt || ""}`
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const usesTransformRef = !node.cameraReset
+      && node.stageMotion?.exportMode === "transform"
+      && `${node.stageMotion?.transformRef || ""}`.trim();
+    if (usesTransformRef && !rawAtTokens.includes(usesTransformRef)) {
+      rawAtTokens.push(usesTransformRef);
+    }
+    const camAt = rawAtTokens.join(", ");
+    const parts = ["camera"];
+    if (camLayer && camLayer !== "master") {
+      parts.push(camLayer);
+    }
+    if (!node.cameraReset && camAt) {
+      parts.push("at", camAt);
+    }
+
+    const camAtlLines = [];
+    if (node.cameraPerspective) {
+      camAtlLines.push("perspective True");
+    }
+    if (!node.cameraReset) {
+      const inlineMotion = usesTransformRef ? null : node.stageMotion;
+      camAtlLines.push(...generateStageAtlLinesCompat(node.stageTransform, inlineMotion, { isCamera: true }));
+    }
+
+    if (camAtlLines.length) {
+      appendIndentedLine(lines, indentLevel, `${parts.join(" ")}:`);
+      camAtlLines.forEach((atlLine) => {
+        appendIndentedLine(lines, indentLevel + 1, atlLine);
+      });
+    } else {
+      appendIndentedLine(lines, indentLevel, parts.join(" "));
+    }
+  } else if (node.type === "pause") {
+    if (node.pauseWindowAction && node.pauseWindowAction !== "none") {
+      appendIndentedLine(lines, indentLevel, `window ${node.pauseWindowAction}`);
+    }
+    if (node.pauseWait !== false) {
+      const dur = `${node.pauseDuration || ""}`.trim();
+      if (node.pauseHard && dur) {
+        appendIndentedLine(lines, indentLevel, `$ renpy.pause(${dur}, hard=True)`);
+      } else if (node.pauseHard) {
+        appendIndentedLine(lines, indentLevel, "$ renpy.pause(hard=True)");
+      } else if (dur) {
+        appendIndentedLine(lines, indentLevel, `pause ${dur}`);
+      } else {
+        appendIndentedLine(lines, indentLevel, "pause");
+      }
+    }
   } else if (node.type === "animation") {
     appendIndentedLine(lines, indentLevel, `with ${getAnimationNodeTransition(node)}`);
   } else if (node.type === "python") {
@@ -8232,6 +8478,74 @@ function buildProjectSettingsExportCode() {
   ].filter(Boolean).join("\n\n");
 }
 
+function generateStageAtlLinesCompat(stageTransform, stageMotion, options = {}) {
+  if (window.__renpyStageEngine?.generateStageAtlLines) {
+    return window.__renpyStageEngine.generateStageAtlLines(stageTransform, stageMotion, options);
+  }
+  if (!stageTransform?.enabled) {
+    return [];
+  }
+  const lines = ["subpixel True"];
+  const parts = [];
+  const isPixel = stageTransform.coordMode === "pixel";
+  const fmtCoord = (v) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return isPixel ? "0" : "0.0";
+    if (isPixel) return `${Math.round(n)}`;
+    const s = `${Math.round(n * 1000) / 1000}`;
+    return s.includes(".") ? s : `${s}.0`;
+  };
+  parts.push(`xpos ${fmtCoord(stageTransform.xpos ?? 0.5)}`);
+  parts.push(`ypos ${fmtCoord(stageTransform.ypos ?? 1.0)}`);
+  parts.push(`xanchor ${fmtCoord(stageTransform.xanchor ?? 0.5)}`);
+  parts.push(`yanchor ${fmtCoord(stageTransform.yanchor ?? 1.0)}`);
+  if (Number(stageTransform.zoom ?? 1) !== 1) {
+    parts.push(`zoom ${fmtCoord(stageTransform.zoom)}`);
+  }
+  lines.push(parts.join(" "));
+  return lines;
+}
+
+function formatTransformDefinitionCompat(transformDef) {
+  if (window.__renpyStageEngine?.formatTransformDefinitionCode) {
+    return window.__renpyStageEngine.formatTransformDefinitionCode(transformDef);
+  }
+  if (!transformDef) return "";
+  const safeName = `${transformDef.name || transformDef.id || "custom_transform"}`
+    .trim()
+    .replace(/[^A-Za-z0-9_]+/g, "_") || "custom_transform";
+  const body = generateStageAtlLinesCompat(transformDef.stageTransform, transformDef.stageMotion, {
+    isCamera: transformDef.scope === "camera",
+  });
+  if (!body.length) {
+    return `transform ${safeName}:\n    subpixel True`;
+  }
+  return `transform ${safeName}:\n${body.map((line) => `    ${line}`).join("\n")}`;
+}
+
+function formatStageSummaryText(node, isCamera = false) {
+  const parts = [];
+  if (node?.stageTransform?.enabled) {
+    const t = node.stageTransform;
+    if (isCamera) {
+      parts.push(`zoom ${t.zoom ?? 1}`);
+      if (Math.abs(Number(t.rotate || 0)) >= 0.01) parts.push(`rot ${t.rotate}°`);
+    } else {
+      parts.push(`(${t.xpos ?? 0.5}, ${t.ypos ?? 1.0})`);
+      if (Math.abs(Number(t.zoom ?? 1) - 1) >= 0.001) parts.push(`${t.zoom}x`);
+    }
+  }
+  if (node?.stageMotion?.mode === "preset" && node.stageMotion.presetId) {
+    parts.push(`preset: ${node.stageMotion.presetId}`);
+  } else if (node?.stageMotion?.mode === "keyframes" && Array.isArray(node.stageMotion.keyframes) && node.stageMotion.keyframes.length) {
+    parts.push(`${node.stageMotion.keyframes.length} keyframes`);
+  }
+  if (node?.stageMotion?.exportMode === "transform" && node.stageMotion.transformRef) {
+    parts.push(`at ${node.stageMotion.transformRef}`);
+  }
+  return parts.join(" · ") || (isCamera ? "Default camera" : "Default placement");
+}
+
 function buildDefinitionsExportCode() {
   return [
     ...state.definitions.map(formatDefinitionCode),
@@ -8241,6 +8555,7 @@ function buildDefinitionsExportCode() {
     ...state.live2d.map(formatLive2DDefinitionCode),
     ...state.audio.map(formatAudioDefinitionCode),
     ...state.achievements.map(formatAchievementCode),
+    ...(state.transforms || []).map(formatTransformDefinitionCompat),
   ].filter(Boolean).join("\n\n");
 }
 
@@ -8315,6 +8630,74 @@ function buildVisualEditorExportArtifacts() {
       name: getGraphExportLabelName(graph),
     })),
   ));
+
+  return artifacts;
+}
+
+function buildVisualEditorMultiFileArtifacts() {
+  state = normalizeState(state);
+
+  const projectSettingsCode = buildProjectSettingsExportCode();
+  const definitionCode = buildDefinitionsExportCode();
+  const guiCode = formatGuiGeneratedCode(state.gui);
+  const artifacts = [];
+
+  if (projectSettingsCode) {
+    artifacts.push(createManagedFileArtifact(
+      generatedProjectSettingsPath,
+      [buildGeneratedSection("Project Settings", projectSettingsCode)],
+      "No visual editor project settings were exported.",
+    ));
+  }
+
+  if (definitionCode) {
+    artifacts.push(createManagedFileArtifact(
+      generatedDefinitionsPath,
+      [buildGeneratedSection("Definitions", definitionCode)],
+      "No visual editor definitions were exported.",
+    ));
+  }
+
+  if (guiCode) {
+    artifacts.push(createManagedFileArtifact(
+      generatedGuiPath,
+      [buildGeneratedSection("GUI", guiCode)],
+      "No visual editor GUI content was exported.",
+    ));
+  }
+
+  const usedFileNames = new Set();
+  state.graphs.forEach((graph, index) => {
+    const binding = getGraphExportBinding(graph);
+
+    if (binding?.mode === "managed_label_body" && binding.path) {
+      artifacts.push(createManagedLabelBodyArtifact(graph, binding));
+      return;
+    }
+
+    const safeLabel = getGraphExportLabelName(graph) || `label_${index + 1}`;
+    let fileBase = `10_ve_story_${safeLabel}`;
+    let suffix = 2;
+    while (usedFileNames.has(fileBase.toLowerCase())) {
+      fileBase = `10_ve_story_${safeLabel}_${suffix++}`;
+    }
+    usedFileNames.add(fileBase.toLowerCase());
+
+    artifacts.push(createManagedFileArtifact(
+      `game/ve_generated/${fileBase}.rpy`,
+      [buildGeneratedSection(`Label: ${safeLabel}`, formatLabelGraphCode(graph))],
+      "Empty label graph.",
+      [{ type: "label", name: safeLabel }],
+    ));
+  });
+
+  if (!artifacts.length) {
+    artifacts.push(createManagedFileArtifact(
+      generatedDefinitionsPath,
+      [],
+      "No visual editor definitions were exported.",
+    ));
+  }
 
   return artifacts;
 }
@@ -11983,6 +12366,8 @@ function renderInspector() {
     startInspectorFormEl.classList.add("hidden");
     imageInspectorFormEl.classList.add("hidden");
     animationInspectorFormEl.classList.add("hidden");
+    cameraInspectorFormEl?.classList.add("hidden");
+    pauseInspectorFormEl?.classList.add("hidden");
     audioInspectorFormEl.classList.add("hidden");
     dialogueInspectorFormEl.classList.add("hidden");
     inputInspectorFormEl.classList.add("hidden");
@@ -11999,6 +12384,8 @@ function renderInspector() {
   const selectedIsStart = selectedNode.type === "start";
   const selectedIsImage = selectedNode.type === "image";
   const selectedIsAnimation = selectedNode.type === "animation";
+  const selectedIsCamera = selectedNode.type === "camera";
+  const selectedIsPause = selectedNode.type === "pause";
   const selectedIsAudio = selectedNode.type === "audio";
   const selectedIsDialogue = selectedNode.type === "dialogue";
   const selectedIsInput = selectedNode.type === "input";
@@ -12013,6 +12400,8 @@ function renderInspector() {
   startInspectorFormEl.classList.toggle("hidden", !selectedIsStart);
   imageInspectorFormEl.classList.toggle("hidden", !selectedIsImage);
   animationInspectorFormEl.classList.toggle("hidden", !selectedIsAnimation);
+  cameraInspectorFormEl?.classList.toggle("hidden", !selectedIsCamera);
+  pauseInspectorFormEl?.classList.toggle("hidden", !selectedIsPause);
   audioInspectorFormEl.classList.toggle("hidden", !selectedIsAudio);
   dialogueInspectorFormEl.classList.toggle("hidden", !selectedIsDialogue);
   inputInspectorFormEl.classList.toggle("hidden", !selectedIsInput);
@@ -12022,7 +12411,7 @@ function renderInspector() {
   flowInspectorFormEl.classList.toggle("hidden", !selectedIsFlow);
   screenInspectorFormEl.classList.toggle("hidden", !selectedIsScreen);
   pythonInspectorFormEl.classList.toggle("hidden", !selectedIsPython);
-  inspectorFormEl.classList.toggle("hidden", selectedIsStart || selectedIsImage || selectedIsAnimation || selectedIsAudio || selectedIsDialogue || selectedIsInput || selectedIsAchievement || selectedIsMenu || selectedIsCondition || selectedIsFlow || selectedIsScreen || selectedIsPython);
+  inspectorFormEl.classList.toggle("hidden", selectedIsStart || selectedIsImage || selectedIsAnimation || selectedIsCamera || selectedIsPause || selectedIsAudio || selectedIsDialogue || selectedIsInput || selectedIsAchievement || selectedIsMenu || selectedIsCondition || selectedIsFlow || selectedIsScreen || selectedIsPython);
 
   if (selectedIsStart) {
     startNodeTypeInput.value = "Start";
@@ -12055,6 +12444,10 @@ function renderInspector() {
 
     imageNameFieldEl.classList.remove("hidden");
     imageAtFieldEl.classList.toggle("hidden", imageMode === "hide");
+    imageStageDirectorCardEl?.classList.toggle("hidden", imageMode === "hide");
+    if (imageStageSummaryTextEl) {
+      imageStageSummaryTextEl.textContent = formatStageSummaryText(selectedNode, false);
+    }
     imageAliasFieldEl.classList.toggle("hidden", imageMode !== "show");
     imageBehindFieldEl.classList.toggle("hidden", imageMode !== "show");
     imageZorderFieldEl.classList.toggle("hidden", imageMode !== "show");
@@ -12064,8 +12457,30 @@ function renderInspector() {
   }
 
   if (selectedIsAnimation) {
-    animationNodeTypeInput.value = "Animation";
+    animationNodeTypeInput.value = "Transition (with)";
     animationNodeTransitionInput.value = getAnimationNodeTransition(selectedNode);
+    return;
+  }
+
+  if (selectedIsCamera) {
+    cameraNodeTypeInput.value = "Camera";
+    cameraNodeResetInput.checked = Boolean(selectedNode.cameraReset);
+    cameraNodePerspectiveInput.checked = Boolean(selectedNode.cameraPerspective);
+    cameraNodeLayerInput.value = selectedNode.cameraLayer || "";
+    cameraNodeAtInput.value = selectedNode.cameraAt || "";
+    renderImageNodeAtOptions();
+    if (cameraStageSummaryTextEl) {
+      cameraStageSummaryTextEl.textContent = formatStageSummaryText(selectedNode, true);
+    }
+    return;
+  }
+
+  if (selectedIsPause) {
+    pauseNodeTypeInput.value = "Pause";
+    pauseNodeWindowActionInput.value = selectedNode.pauseWindowAction || "none";
+    pauseNodeDurationInput.value = selectedNode.pauseDuration || "";
+    pauseNodeWaitInput.checked = selectedNode.pauseWait !== false;
+    pauseNodeHardInput.checked = Boolean(selectedNode.pauseHard);
     return;
   }
 
@@ -12232,6 +12647,9 @@ function render() {
   renderProjectSideImageSettings();
   renderProjectSaveLoadSettings();
   renderProjectKeymapSettings();
+  if (projectExportLayoutInput) {
+    projectExportLayoutInput.value = state.meta?.exportLayout === "single_file" ? "single_file" : "multi_file";
+  }
   renderVisualProjectStats();
   renderGraph();
   renderInspector();
@@ -12926,7 +13344,12 @@ async function exportGraph() {
       return;
     }
 
-    await callBridge("export", { state, code });
+    const exportLayout = state.meta?.exportLayout === "single_file" ? "single_file" : "multi_file";
+    const exportPayload = exportLayout === "multi_file"
+      ? { state, code, exportLayout, artifacts: buildVisualEditorMultiFileArtifacts() }
+      : { state, code, exportLayout };
+
+    await callBridge("export", exportPayload);
     const deletedSummary = formatDeletedPathSummary(scriptCleanup.deletedPaths);
     setProjectJsonSyncMeta("good", t("sync.project_json.good"));
     setExportSyncMeta("good", t("sync.export.good"));
@@ -12964,7 +13387,11 @@ async function takeoverLegacyFiles() {
   }
 
   try {
-    const response = await callBridge("takeover_legacy_files", { state, code });
+    const exportLayout = state.meta?.exportLayout === "single_file" ? "single_file" : "multi_file";
+    const takeoverPayload = exportLayout === "multi_file"
+      ? { state, code, exportLayout, artifacts: buildVisualEditorMultiFileArtifacts() }
+      : { state, code, exportLayout };
+    const response = await callBridge("takeover_legacy_files", takeoverPayload);
     state = normalizeState(response.state || state);
     window.localStorage.setItem(storageKey, JSON.stringify(state, null, 2));
     setProjectJsonSyncMeta("good", t("sync.project_json.gui_takeover"));
@@ -15389,6 +15816,69 @@ animationDeleteNodeButton.addEventListener("click", () => {
 
   deleteNode(graph.selectedNodeId);
 });
+cameraDeleteNodeButton?.addEventListener("click", () => {
+  const graph = getActiveGraph();
+  if (!graph?.selectedNodeId) return;
+  deleteNode(graph.selectedNodeId);
+});
+pauseDeleteNodeButton?.addEventListener("click", () => {
+  const graph = getActiveGraph();
+  if (!graph?.selectedNodeId) return;
+  deleteNode(graph.selectedNodeId);
+});
+imageOpenStageDirectorButton?.addEventListener("click", () => {
+  const graph = getActiveGraph();
+  if (graph?.selectedNodeId) {
+    window.__renpyStageController?.openDirectorForNode?.(graph.selectedNodeId);
+  }
+});
+imageResetStageTransformButton?.addEventListener("click", () => {
+  updateSelectedNode({ stageTransform: null, stageMotion: null });
+  saveState("Reset stage placement and motion.");
+});
+cameraOpenStageDirectorButton?.addEventListener("click", () => {
+  const graph = getActiveGraph();
+  if (graph?.selectedNodeId) {
+    window.__renpyStageController?.openDirectorForNode?.(graph.selectedNodeId);
+  }
+});
+cameraNodeResetInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ cameraReset: event.target.checked });
+  saveState("Updated camera reset mode.");
+});
+cameraNodePerspectiveInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ cameraPerspective: event.target.checked });
+  saveState("Updated 3D stage perspective.");
+});
+cameraNodeLayerInput?.addEventListener("input", (event) => {
+  updateSelectedNode({ cameraLayer: event.target.value.trim() });
+  saveState("Updated camera layer.");
+});
+cameraNodeAtInput?.addEventListener("input", (event) => {
+  updateSelectedNode({ cameraAt: event.target.value.trim() });
+  saveState("Updated camera transform.");
+});
+pauseNodeWindowActionInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ pauseWindowAction: event.target.value });
+  saveState("Updated dialogue window action.");
+});
+pauseNodeDurationInput?.addEventListener("input", (event) => {
+  updateSelectedNode({ pauseDuration: event.target.value.trim() });
+  saveState("Updated pause duration.");
+});
+pauseNodeWaitInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ pauseWait: event.target.checked });
+  saveState("Updated pause wait flag.");
+});
+pauseNodeHardInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ pauseHard: event.target.checked });
+  saveState("Updated hard pause option.");
+});
+projectExportLayoutInput?.addEventListener("change", (event) => {
+  state.meta.exportLayout = event.target.value === "single_file" ? "single_file" : "multi_file";
+  render();
+  saveState(`Switched export layout to ${state.meta.exportLayout}.`);
+});
 audioDeleteNodeButton.addEventListener("click", () => {
   const graph = getActiveGraph();
 
@@ -15657,9 +16147,35 @@ function createNodeForType(nodeType, graph, options = {}) {
   if (nodeType === "animation") {
     return {
       ...baseNode,
-      title: "Animation",
+      title: "Transition",
       content: "",
       animationTransition: "dissolve",
+    };
+  }
+
+  if (nodeType === "camera") {
+    return {
+      ...baseNode,
+      title: "Camera",
+      content: "",
+      cameraReset: false,
+      cameraPerspective: false,
+      cameraLayer: "",
+      cameraAt: "",
+      stageTransform: null,
+      stageMotion: null,
+    };
+  }
+
+  if (nodeType === "pause") {
+    return {
+      ...baseNode,
+      title: "Pause",
+      content: "",
+      pauseDuration: "1.0",
+      pauseWait: true,
+      pauseHard: false,
+      pauseWindowAction: "none",
     };
   }
 
@@ -15916,6 +16432,39 @@ window.__renpyStudio = {
   getHoveredEdgeId: () => hoveredEdgeId,
   openGuiEditor: () => openGuiEditorButton?.click(),
   getHasBridge: () => hasBridge,
+  getBridgeConfig: () => ({ bridgeUrl, bridgeToken, projectPath, hasBridge }),
+  callBridge,
+  updateSelectedNode,
+  updateNodeById(nodeId, patch, message = "") {
+    const graph = getActiveGraph();
+    if (!graph || !nodeId) return;
+    graph.nodes = graph.nodes.map((n) => (n.id === nodeId ? { ...n, ...patch } : n));
+    render();
+    if (message) {
+      saveState(message);
+    }
+  },
+  upsertTransform(transformDef, message = "") {
+    const normalized = normalizeTransformDefinition(transformDef, (state.transforms || []).length);
+    const list = Array.isArray(state.transforms) ? [...state.transforms] : [];
+    const idx = list.findIndex((item) => item.id === normalized.id || item.name === normalized.name);
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], ...normalized, id: list[idx].id };
+    } else {
+      list.push(normalized);
+    }
+    state.transforms = list;
+    render();
+    saveState(message || `Saved transform "${normalized.name}".`);
+    return idx >= 0 ? list[idx] : normalized;
+  },
+  deleteTransform(transformId) {
+    state.transforms = (state.transforms || []).filter((item) => item.id !== transformId);
+    render();
+    saveState("Deleted transform.");
+  },
+  buildVisualEditorMultiFileArtifacts,
+  formatGeneratedVisualEditorCode,
   getHealthState: () => projectHealthState,
   getCanvasEl: () => canvasEl,
   getGraphNodesEl: () => graphNodesEl,

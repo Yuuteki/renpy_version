@@ -2,6 +2,31 @@
 
 本文件记录这个 Ren'Py 可视化编辑分支的重要更新。
 
+## [0.7] - 2026-12-03
+
+### Added
+
+- **主编辑器 16:9 悬浮实时舞台 + 一键全屏舞台与动效工作台（方案 2）**：
+  - 画布右下角新增可拖拽位置、可自由缩放、可折叠（快捷键 `P`）的 **PiP 16:9 上下文舞台**，选中任意剧情/立绘/镜头节点时自动回放上游 `scene / show / hide / camera / dialogue` 演出链，实时呈现真实项目背景图、同框立绘与对话框安全区，支持一键预览当前动效或转场。
+  - 双击 PiP 舞台或在立绘/镜头属性栏点击按钮即可一键展开 **全屏 16:9 舞台与动效工作台**：支持鼠标直操拖拽立绘（带磁吸参考线与方向键微调）、四角缩放（`zoom`）、旋转柄（`rotate` / `Shift` 15° 吸附）、九宫格无跳变锚点切换（`xanchor / yanchor`）、水平镜像与相对比例（`0–1`）/逻辑像素（`px`）无损互转。
+  - 新增两档式立绘/镜头动效编排：内置 **18 个高频 Galgame 与运镜预设**（进退场、点头、惊讶小跳、受击抖动、呼吸循环、非说话变暗、回忆泛黄、镜头推进/震动等），并支持**轻量级关键帧时间轴**（Ren'Py 原生 `warper` 缓动、停顿 `pause`、循环 `repeat`、运动轨迹预览与 **`matrixcolor` 亮度/饱和度/对比度/复古/染色关键帧过渡**），一键生成干净的 Ren'Py ATL 代码。
+- **可复用变换库（`Transforms`）**：左侧栏新增变换库面板，可将任意舞台站位与关键帧动效保存为 `transform <name>:` 全局复用，并自动补全到节点的 `at` 候选列表。
+- **新增 `Camera`（镜头 / 3D 舞台）与 `Pause`（停顿 / 对话框显隐）节点**：支持 `camera:`、`perspective True`、`zpos` 纵深以及 `window show / hide / auto`、`pause` 与强制停顿 `renpy.pause(..., hard=True)`；原 `Animation` 节点明确区分为 **转场（`Transition / with`）**。
+- **本地资产只读代理与数据防损机制**：
+  - 本地 Bridge 新增沙箱化 `GET /project_file/*`（支持 `ETag` 与音频 `Range` 请求）和 `GET /project_assets`（纯 Python 快速解析图片宽高与项目虚拟分辨率），浏览器可直接渲染真实项目素材。
+  - `project.json` 升级至 `schemaVersion: 2`，所有写盘升级为 `.tmp` + `os.replace` 原子写入；每次覆盖前自动保存去重滚动快照（`visual_editor/backups/snapshots/`，最多保留 20 份），并支持在设置面板一键恢复。
+- **干净的多文件导出模式**：新项目默认导出到 `game/ve_generated/`（拆分 `00_ve_settings.rpy`、`01_ve_definitions.rpy`、`02_ve_gui.rpy` 及按 Label 拆分的 `10_ve_story_<label>.rpy`），自动清理失效生成文件且不触碰手写 `.rpy`；`v0.6` 老工程默认保持单文件兼容并可在设置中自由切换。
+- **自动化回归测试套件**：新增 `tests/visual_editor/`（Python Bridge 单元测试、ES Module 数学/ATL/回放单元测试与无头 Chrome 端到端测试）。
+
+### Changed
+
+- **后端 Bridge 解耦重构**：将 `launcher/game/project.rpy` 中约 2,800 行可视化编辑器后端逻辑提取至独立模块 `launcher/game/visual_editor_bridge.py`，并显式声明 `.js/.mjs` 等 MIME 类型以兼容 Windows 原生浏览器 ES Modules。
+- **零构建 ES Modules 前端底座**：新增 `visual_editor/src/stage/` 模块目录与 `visual_editor/styles/stage.css`，主编辑器按渐进式架构接入共享 16:9 舞台内核。
+
+### Fixed
+
+- 修复 `scripts/build_visual_editor_patch.py` 与 `scripts/build_visual_editor_full.py` 在未构建本地 Cython 时找不到 `renpy/vc_version.py` 的问题，自动回退读取 `renpy_test_runtime/renpy/vc_version.py`，并将 `visual_editor_bridge.py` 纳入补丁打包与运行时同步脚本。
+
 ## [0.6] - 2026-12-03
 
 ### Added

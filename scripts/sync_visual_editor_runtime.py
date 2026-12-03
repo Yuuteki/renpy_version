@@ -24,6 +24,7 @@ RUNTIME_VISUAL_EDITOR_DIR = RUNTIME / "visual_editor"
 
 LAUNCHER_FILES = [
     ROOT / "launcher" / "game" / "project.rpy",
+    ROOT / "launcher" / "game" / "visual_editor_bridge.py",
     ROOT / "launcher" / "game" / "front_page.rpy",
 ]
 
