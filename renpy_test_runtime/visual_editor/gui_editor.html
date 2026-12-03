@@ -44,6 +44,8 @@
             </select>
           </label>
 
+          <button id="guiPreviewRenpyButton" class="secondary gui-action-btn" type="button" data-i18n="gui.topbar.preview_renpy">Preview in Ren'Py</button>
+          <button id="guiExportButton" class="secondary gui-action-btn" type="button" data-i18n="gui.topbar.export_gui">Export GUI .rpy</button>
           <button id="guiSaveButton" class="primary gui-save-btn" type="button" data-i18n="gui.button.save">Save GUI Draft</button>
         </div>
       </header>
@@ -62,7 +64,13 @@
             <button class="gui-nav-button" type="button" data-gui-section="visualCanvasSection">
               <span class="gui-nav-label">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"></rect><path d="M8 20h8M12 18v2"></path></svg>
-                <span data-i18n="gui.nav.visual_canvas">Visual Canvas</span>
+                <span data-i18n="gui.nav.visual_canvas">Visual Screens</span>
+              </span>
+            </button>
+            <button class="gui-nav-button" type="button" data-gui-section="screenBuilderSection">
+              <span class="gui-nav-label">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="8" rx="1.5"></rect><rect x="3" y="13" width="18" height="8" rx="1.5"></rect></svg>
+                <span data-i18n="gui.nav.screen_builder">Screen Builder</span>
               </span>
             </button>
             <div class="gui-nav-divider" aria-hidden="true"></div>
@@ -133,6 +141,10 @@
 
           <section id="visualCanvasSection" class="gui-section hidden">
             <div id="visualCanvasMount"></div>
+          </section>
+
+          <section id="screenBuilderSection" class="gui-section hidden">
+            <div id="screenBuilderMount"></div>
           </section>
 
           <section id="stylesSection" class="gui-section hidden">

@@ -254,7 +254,8 @@ while True:
     });
 
     // =========================================================================
-    // PART A: GUI Editor — Quick Theme + WYSIWYG 16:9 Canvas + 9-Slice Slicer
+    // PART A: Full GUI Studio — Theme/Resolution/Outlines/PNG Recolor/28 Slots,
+    //         All 10 Official Screens + Menu Editor + 8-Arg 9-Slice + Screen Builder + Direct Export!
     // =========================================================================
     const guiUrl = `${bridgeInfo.url}editor/gui_editor.html?project=${encodeURIComponent(tmpDir)}&bridge=${encodeURIComponent(bridgeInfo.url)}&token=${encodeURIComponent(bridgeInfo.token)}`;
     await cdp.send("Page.navigate", { url: guiUrl });
@@ -263,36 +264,130 @@ while True:
       if (!window.__guiWorkbench) return false;
       return Boolean(document.querySelector('#quickThemeSection.is-active') && document.querySelector('[data-preset-id="cyber_neon"]'));
     })()`), 10000);
-    assert.equal(guiReady, true, "GUI Editor must open directly on Quick Theme");
+    assert.equal(guiReady, true, "GUI Editor must open directly on Theme & Assets");
 
-    // Apply Cyber Neon preset, open Visual Canvas, switch screen & state, edit 9-slice Borders!
     const guiResult = await cdp.eval(`(async () => {
+      // 1. Apply Cyber Neon preset, switch resolution to 1920x1080, enable outlines, verify 4 artwork tabs
       document.querySelector('[data-preset-id="cyber_neon"]').click();
+      const resSel = document.getElementById('qtResolutionSelect');
+      resSel.value = '1920x1080';
+      resSel.dispatchEvent(new Event('change', { bubbles: true }));
+      const outCheck = document.getElementById('qtOutlineEnabled');
+      outCheck.checked = true;
+      outCheck.dispatchEvent(new Event('change', { bubbles: true }));
+
+      let totalSlots = 0;
+      for (const tab of document.querySelectorAll('[data-art-cat]')) {
+        tab.click();
+        totalSlots += document.querySelectorAll('#qtArtworkGrid .ve-qt-art-slot').length;
+      }
+
+      // 2. Regenerate Theme PNGs into project game/gui/
+      document.getElementById('qtRecolorPngsBtn').click();
+      await new Promise((r) => setTimeout(r, 900));
+
+      // 3. Open Visual Screens & cycle through all 10 official screens
       document.getElementById('qtOpenCanvasBtn').click();
       await new Promise((r) => setTimeout(r, 80));
       const canvasActive = document.getElementById('visualCanvasSection').classList.contains('is-active');
+      const screenTabs = Array.from(document.querySelectorAll('[data-vc-screen]')).map((b) => b.dataset.vcScreen);
+      for (const sid of screenTabs) {
+        document.querySelector('[data-vc-screen="' + sid + '"]').click();
+      }
+
+      // 4. Add a custom button in Main Menu (screen navigation)
+      document.querySelector('[data-vc-screen="main_menu"]').click();
+      const beforeNavCount = document.querySelectorAll('[data-nav-idx]').length;
+      document.getElementById('vcAddNavBtn').click();
+      const afterNavCount = document.querySelectorAll('[data-nav-idx]').length;
+
+      // 5. Switch to Choice screen, test 8-arg 9-slice + tile=True
       document.querySelector('[data-vc-screen="choice"]').click();
       document.querySelector('[data-vc-state="hover"]').click();
-      document.getElementById('vcOpen9SliceBtn').click();
+      document.querySelector('[data-vc-9slice="0"]').click();
       await new Promise((r) => setTimeout(r, 80));
       const nsOpen = !document.getElementById('guiNineSliceBackdrop').classList.contains('hidden');
       const leftIn = document.getElementById('nsLeftInput');
       leftIn.value = '24';
       leftIn.dispatchEvent(new Event('input', { bubbles: true }));
+      const usePad = document.getElementById('nsUsePaddingCheck');
+      usePad.checked = true;
+      usePad.dispatchEvent(new Event('change', { bubbles: true }));
+      const tileChk = document.getElementById('nsTileCheck');
+      tileChk.checked = true;
+      tileChk.dispatchEvent(new Event('change', { bubbles: true }));
       document.getElementById('nsApplyBtn').click();
-      const vars = window.__guiStudio.getState().gui.guiVariables;
+
+      // 6. Switch to Screen Builder, create custom screen, add a textbutton widget
+      document.querySelector('[data-gui-section="screenBuilderSection"]').click();
+      await new Promise((r) => setTimeout(r, 80));
+      document.getElementById('sbNewScreenBtn').click();
+      document.querySelector('[data-sb-add="textbutton"]').click();
+      const sbCode = document.getElementById('sbCodePreview').textContent || '';
+
+      // 7. Click Topbar Export GUI .rpy directly!
+      document.getElementById('guiExportButton').click();
+      await new Promise((r) => setTimeout(r, 350));
+
+      const st = window.__guiStudio.getState();
+      const vars = st.gui.guiVariables;
       return {
+        totalSlots,
         canvasActive,
+        screenTabCount: screenTabs.length,
+        beforeNavCount,
+        afterNavCount,
         nsOpen,
         accent: vars.find((v) => v.name === 'accent_color')?.value,
+        outlines: vars.find((v) => v.name === 'dialogue_text_outlines')?.value,
         choiceBorders: vars.find((v) => v.name === 'choice_button_borders')?.value,
+        choiceTile: vars.find((v) => v.name === 'choice_button_tile')?.value,
+        hasNavigationScreen: st.gui.screens.some((s) => s.name === 'navigation'),
+        sbCodeHasScreen: sbCode.includes('screen custom_screen_'),
       };
     })()`);
-    console.log("[e2e v0.8] GUI Workbench OK:", JSON.stringify(guiResult));
+    console.log("[e2e v0.8] Full GUI Studio OK:", JSON.stringify(guiResult));
+    assert.ok(guiResult.totalSlots >= 28, `Expected >=28 artwork slots across 4 tabs, got ${guiResult.totalSlots}`);
     assert.equal(guiResult.canvasActive, true);
+    assert.equal(guiResult.screenTabCount, 10, "Visual Screens must offer all 10 official Ren'Py screens");
+    assert.equal(guiResult.afterNavCount, guiResult.beforeNavCount + 1);
     assert.equal(guiResult.nsOpen, true);
     assert.equal(guiResult.accent, '"#22d3ee"');
+    assert.ok(guiResult.outlines?.includes("#000000"), `Unexpected outlines: ${guiResult.outlines}`);
     assert.ok(guiResult.choiceBorders?.startsWith("Borders(24,"), `Unexpected borders: ${guiResult.choiceBorders}`);
+    assert.equal(guiResult.choiceTile, "True");
+    assert.equal(guiResult.hasNavigationScreen, true);
+    assert.equal(guiResult.sbCodeHasScreen, true);
+
+    // Verify Regenerate Theme PNGs actually wrote PNGs onto disk!
+    assert.ok(fs.existsSync(path.join(guiDir, "skip.png")), "Regenerated gui/skip.png must exist on disk");
+    assert.ok(fs.existsSync(path.join(guiDir, "slider", "horizontal_idle_bar.png")), "Regenerated slider PNG must exist");
+
+    // Verify Direct Export GUI .rpy wrote game/ve_generated/02_ve_gui.rpy with strict init offset = -2/-1/0!
+    const exportedGuiPath = path.join(gameDir, "ve_generated", "02_ve_gui.rpy");
+    assert.ok(fs.existsSync(exportedGuiPath), "Direct Export GUI must write 02_ve_gui.rpy");
+    const exportedGuiCode = fs.readFileSync(exportedGuiPath, "utf-8");
+    assert.ok(exportedGuiCode.indexOf("init offset = -2") >= 0);
+    assert.ok(exportedGuiCode.indexOf("init offset = -1") > exportedGuiCode.indexOf("init offset = -2"));
+    assert.ok(exportedGuiCode.includes("gui.init(1920, 1080)"));
+    assert.ok(/screen navigation(\(\))?:/.test(exportedGuiCode), "Exported GUI must include screen navigation");
+    assert.ok(exportedGuiCode.includes("screen custom_screen_"), "Exported GUI must include custom built screen");
+
+    // Verify REAL renpy.exe lint accepts the exact browser-exported 02_ve_gui.rpy!
+    const renpyExe = path.join(ROOT, "renpy_test_runtime", "renpy.exe");
+    const stdlibCheck = path.join(ROOT, "renpy_test_runtime", "lib", "python3.12", "encodings");
+    if (fs.existsSync(renpyExe) && fs.existsSync(stdlibCheck)) {
+      const tmpScript = path.join(gameDir, "ve_generated", "10_ve_story_start.rpy");
+      fs.writeFileSync(tmpScript, 'label start:\n    "GUI E2E lint check."\n    return\n', "utf-8");
+      const { spawnSync } = await import("node:child_process");
+      const lintRun = spawnSync(renpyExe, [tmpDir, "lint"], {
+        cwd: path.dirname(renpyExe),
+        encoding: "utf-8",
+        timeout: 45000,
+      });
+      assert.equal(lintRun.status, 0, `Browser-exported 02_ve_gui.rpy failed real renpy.exe lint!\n--- CODE ---\n${exportedGuiCode}\n--- STDOUT ---\n${lintRun.stdout}\n--- STDERR ---\n${lintRun.stderr}`);
+      console.log("[e2e v0.8] Real renpy.exe lint on browser-exported 02_ve_gui.rpy: PASSED (exit 0)");
+    }
 
     // =========================================================================
     // PART B: Main Editor — Script Batch Import (50 lines), Multi-Select/Copy/Group,

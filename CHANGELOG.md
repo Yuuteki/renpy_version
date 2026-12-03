@@ -2,6 +2,17 @@
 
 本文件记录这个 Ren'Py 可视化编辑分支的重要更新。
 
+## [0.8.1] - 2026-12-04
+
+### Added
+
+- **GUI 编辑器全面重构（对齐 Ren'Py 8.5.2 官方 `gui.rst` / `gui_advanced.rst` 全能力）**：
+  - **严格 `init offset = -2 / -1 / 0` 导出顺序 + 顶栏一键导出与真机界面预览**：修复 `02_ve_gui.rpy` 导出初始化相位（`init offset = -2` 写入 `gui.init(W, H)` 与 `define gui.*` → `init offset = -1` 写入 `style` 与 `screen` → `init offset = 0` 写入 `config.* / default`），新增 `POST /export_gui` 接口及 GUI 顶栏 **导出 GUI .rpy** 与 **真机预览界面** 按钮（直接用 `renpy.exe` 打开当前正在编辑的官方界面或自定义 Screen）。
+  - **主题与贴图工坊升级（`quick_theme.js` + `gui_png_generator.js` + `nine_slice.js`）**：支持分辨率预设与自定义（`gui.init`）、`gui.about`、`gui.language`、完整 10 色全局配色系统、**按当前配色一键重绘 25 张默认 GUI PNG**（勾选保留手动上传贴图）、全部 5 个字体槽位与 6 项字号滑块、可视化台词文字描边/投影编辑器（`gui.dialogue_text_outlines`）、分 4 大标签页覆盖 **Ren'Py 官方全部 28+ 贴图槽位**，以及支持 **4/8 参数 `Borders(...)`（含负值内边距）与 `tile=True/False` 平铺模式** 的九宫格切图器。
+  - **官方 10 大界面全覆盖可视化画布（`screen_preview.js` + `visual_canvas.js`）**：扩展至全部 **10 个官方界面**（`say` 对话框、`main_menu` 主菜单、`choice` 分支选项、`quick_menu` 快捷菜单、`save` 存读档、`preferences` 系统设置、`history` 历史记录、`confirm` 确认弹窗、`skip_notify` 快进/通知、`nvl` 全屏 NVL），所有核心区域支持画布直接拖拽定位与缩放；主菜单内置 **导航按钮可视化编辑器**（增删/改名/排序/显隐/Action/`vbox`/`hbox` 切换，直接编译生成真实 `screen navigation`），快捷菜单内置 **快捷按钮与四方位可视化编辑器**（直接编译生成真实 `screen quick_menu`）。
+  - **第三层「自由拼装 Screen（WYSIWYG Screen Builder）」(`screen_builder.js`)**：在 16:9 画布上可视化创建和编辑任意自定义 `screen`（HUD、角色资料卡、商店、画廊等），内置 15 种官方控件工具箱（`frame / window / vbox / hbox / grid / fixed / viewport / text / textbutton / imagebutton / add / bar / vbar / input / null`）、层级树联动、画布拖拽 `xpos/ypos` 与手柄缩放 `xsize/ysize`、项目图片选择器、可视化 Action 构建器与实时 Ren'Py Screen 代码预览。
+- **扩展回归测试**：`test_v08_modules.mjs`、`test_bridge.py`、`test_renpy_lint_golden.py` 及 `test_e2e_v08_gui_and_workbench.mjs` 全面覆盖 8 参数 Borders、描边、PNG 重绘、10 界面直操、导航按钮增删、自由拼装 Screen 及浏览器导出 `02_ve_gui.rpy` 的真实 `renpy.exe lint` 零报错校验。
+
 ## [0.8] - 2026-12-04
 
 ### Added

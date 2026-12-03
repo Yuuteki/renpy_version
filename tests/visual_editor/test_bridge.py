@@ -220,6 +220,19 @@ class VisualEditorBridgeTests(unittest.TestCase):
         ]
         self.assertTrue(mapped, f"Expected error mapped to node_bad_jump, got: {bad_res['issues']}")
 
+    def test_export_gui_endpoint(self):
+        Path(self.project.gamedir, "gui.rpy").write_text("define gui.accent_color = '#0099cc'\n", encoding="utf-8")
+        res = self.post_json("export_gui", {
+            "state": {"schemaVersion": 2, "rev": 8},
+            "guiCode": 'init offset = -2\n\ndefine gui.accent_color = "#22d3ee"\n',
+        })
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["guiExportPath"], "game/ve_generated/02_ve_gui.rpy")
+        self.assertIn("gui.rpy", res["legacyGuiFiles"])
+        written = Path(self.project.gamedir, "ve_generated", "02_ve_gui.rpy").read_text(encoding="utf-8")
+        self.assertIn("init offset = -2", written)
+        self.assertIn('#22d3ee', written)
+
 
 if __name__ == "__main__":
     unittest.main()

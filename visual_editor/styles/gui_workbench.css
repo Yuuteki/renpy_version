@@ -971,3 +971,550 @@
   justify-content: flex-end;
   gap: 8px;
 }
+
+
+/* ==========================================================================
+   4. Expanded Theme Studio, 10-Screen Controls, Menu Editors & Screen Builder
+   ========================================================================== */
+.gui-action-btn {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+
+.ve-qt-subcheck {
+  padding-top: 2px;
+}
+
+.ve-qt-res-custom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ve-qt-about-field textarea,
+.ve-qt-field textarea {
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--field-border, rgba(255, 255, 255, 0.14));
+  background: var(--field-bg, rgba(10, 12, 18, 0.65));
+  color: var(--text);
+  font-size: 12px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.ve-qt-outline-box {
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.08));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ve-qt-outline-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ve-qt-outline-head .ve-qt-check-field {
+  padding-top: 0;
+}
+
+.ve-qt-outline-head code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ve-qt-outline-controls {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ve-qt-outline-controls.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.ve-qt-outline-controls input[type="color"] {
+  height: 32px;
+  width: 100%;
+  padding: 2px;
+}
+
+.ve-qt-art-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--panel-border, rgba(255, 255, 255, 0.08));
+  padding-bottom: 8px;
+}
+
+.ve-qt-art-tabs em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.72;
+  margin-left: 3px;
+}
+
+.ve-qt-art-info {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.ve-qt-art-path {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.ve-qt-custom-tag {
+  font-style: normal;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--accent-soft, rgba(242, 109, 91, 0.16));
+  color: var(--text);
+  margin-left: 4px;
+}
+
+/* Additional Official Screen Preview Pieces */
+.ve-gui-pref-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ve-gui-confirm-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.ve-gui-confirm-actions {
+  width: 100%;
+  display: flex;
+  gap: 42px;
+}
+
+.ve-gui-pill-banner {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Menu / Quick Menu Button Editors in Visual Canvas Inspector */
+.ve-vc-list-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.09));
+}
+
+.ve-vc-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ve-vc-inline-row {
+  display: grid;
+  grid-template-columns: 1fr 90px;
+  gap: 6px;
+}
+
+.ve-vc-btn-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.ve-vc-btn-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 6px;
+  background: rgba(8, 10, 16, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ve-vc-btn-row-top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ve-vc-btn-label {
+  flex: 1;
+  min-width: 0;
+  height: 25px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid var(--field-border, rgba(255, 255, 255, 0.14));
+  background: var(--field-bg, rgba(10, 12, 18, 0.72));
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.ve-vc-btn-vis {
+  width: 62px;
+  height: 25px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid var(--field-border, rgba(255, 255, 255, 0.14));
+  background: var(--field-bg, rgba(10, 12, 18, 0.72));
+  color: var(--text);
+  font-size: 11px;
+}
+
+.ve-vc-btn-action {
+  width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(6, 8, 12, 0.65);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.ve-vc-icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.ve-vc-del-btn:hover {
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+}
+
+.ve-vc-inspector-col .ve-qt-check-field {
+  padding-top: 2px;
+}
+
+/* 8-Arg 9-Slice Modal Extras */
+.ve-ns-advanced-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.ve-ns-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ve-ns-inputs.hidden {
+  display: none;
+}
+
+/* ==========================================================================
+   5. Tier 3: WYSIWYG Custom Screen Builder
+   ========================================================================== */
+.ve-sb-shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 310px;
+  gap: 12px;
+  height: calc(100vh - 82px);
+  min-height: 540px;
+}
+
+.ve-sb-left,
+.ve-sb-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ve-sb-panel,
+.ve-sb-right {
+  padding: 12px;
+  border-radius: 9px;
+  background: var(--panel, rgba(20, 23, 31, 0.88));
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.1));
+}
+
+.ve-sb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ve-sb-tree-panel {
+  flex: 1;
+  min-height: 140px;
+}
+
+.ve-sb-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ve-sb-tree-tools {
+  display: flex;
+  gap: 4px;
+}
+
+.ve-sb-screen-list,
+.ve-sb-node-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.ve-sb-toolbox-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.ve-sb-tool-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--control-border, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 120ms ease, background 120ms ease;
+}
+
+.ve-sb-tool-btn:hover {
+  border-color: var(--accent, #f26d5b);
+  background: var(--accent-soft, rgba(242, 109, 91, 0.14));
+}
+
+.ve-sb-tool-btn code {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.ve-sb-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 11.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ve-sb-tree-row:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ve-sb-tree-row.is-active {
+  background: var(--accent-soft, rgba(242, 109, 91, 0.16));
+  border-color: var(--accent-border, rgba(242, 109, 91, 0.45));
+  color: var(--text);
+}
+
+.ve-sb-node-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--muted);
+}
+
+.ve-sb-node-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ve-sb-center {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ve-sb-canvas-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  background: var(--panel, rgba(20, 23, 31, 0.88));
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.1));
+  flex-wrap: wrap;
+}
+
+.ve-sb-screen-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ve-sb-screen-meta label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ve-sb-screen-meta input[type="text"],
+.ve-sb-screen-meta input[type="number"] {
+  width: 110px;
+  height: 27px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid var(--field-border, rgba(255, 255, 255, 0.14));
+  background: var(--field-bg, rgba(10, 12, 18, 0.65));
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.ve-sb-screen-meta input[type="number"] {
+  width: 64px;
+}
+
+.ve-sb-screen-meta .ve-qt-check-field {
+  padding-top: 0;
+}
+
+.ve-sb-widget {
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.ve-sb-widget:hover {
+  outline: 1.5px dashed rgba(255, 255, 255, 0.55);
+}
+
+.ve-sb-widget.is-selected {
+  outline: 2.5px solid var(--accent, #f26d5b);
+  cursor: move;
+}
+
+.ve-vc-handle-s {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+
+.ve-sb-canvas-empty,
+.ve-sb-empty-mini {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 12px 6px;
+}
+
+.ve-sb-canvas-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  text-align: center;
+  padding: 40px;
+}
+
+.ve-sb-inspector-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ve-sb-action-box {
+  padding: 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ve-sb-code-details {
+  margin-top: auto;
+  border-top: 1px solid var(--panel-border, rgba(255, 255, 255, 0.09));
+  padding-top: 8px;
+}
+
+.ve-sb-code-details summary {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ve-sb-code-pre {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: rgba(8, 10, 15, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #dbe4f5;
+  max-height: 190px;
+  overflow: auto;
+  white-space: pre;
+}

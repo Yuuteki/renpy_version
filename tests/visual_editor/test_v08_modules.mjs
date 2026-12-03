@@ -1,14 +1,32 @@
 import assert from "node:assert/strict";
 import {
+  CORE_GUI_ARTWORK_SLOTS,
   QUICK_THEME_PRESETS,
   applyQuickThemePreset,
   formatBordersExpr,
+  formatBordersFull,
+  formatOutlinesExpr,
+  getGuiStyleProp,
   getGuiVarRaw,
+  getNavigationConfig,
+  getQuickMenuConfig,
+  getStoreVarRaw,
   normalizeHexColor,
   parseBordersExpr,
+  parseBordersFull,
+  parseOutlinesExpr,
+  saveNavigationConfig,
+  saveQuickMenuConfig,
+  setGuiStyleProp,
   setGuiVarRaw,
 } from "../../visual_editor/src/gui/gui_state_helpers.js";
 import { clampNineSliceBorders } from "../../visual_editor/src/gui/nine_slice.js";
+import {
+  createWidgetNode,
+  parseNodeProperties,
+  setNodePropertyLine,
+} from "../../visual_editor/src/gui/screen_builder.js";
+import { buildGuiPreviewScript } from "../../visual_editor/src/gui/gui_preview_launcher.js";
 import {
   insertScriptEntriesIntoGraph,
   parseScriptLinesToDialogueEntries,
@@ -18,9 +36,10 @@ import {
   pasteSubgraphIntoGraph,
 } from "../../visual_editor/src/workbench/graph_tools.js";
 
-// 1. GUI Theme presets & Borders helpers
-const state = { gui: { guiVariables: [], config: [] }, characters: [], graphs: [] };
+// 1. GUI Theme presets, 28 Artwork Slots, 4/8-arg Borders & Outlines helpers
+const state = { gui: { guiVariables: [], config: [], styles: [], screens: [], store: [] }, characters: [], graphs: [] };
 assert.equal(QUICK_THEME_PRESETS.length, 4);
+assert.ok(CORE_GUI_ARTWORK_SLOTS.length >= 28, `Expected >=28 official GUI artwork slots, got ${CORE_GUI_ARTWORK_SLOTS.length}`);
 const applied = applyQuickThemePreset(state, "cyber_neon");
 assert.equal(applied.id, "cyber_neon");
 assert.equal(getGuiVarRaw(state, "accent_color"), '"#22d3ee"');
@@ -28,6 +47,53 @@ assert.equal(normalizeHexColor('"#abc"'), "#aabbcc");
 
 setGuiVarRaw(state, "frame_borders", formatBordersExpr([16, 12, 16, 12]));
 assert.deepEqual(parseBordersExpr(getGuiVarRaw(state, "frame_borders")), [16, 12, 16, 12]);
+
+// 8-argument Borders with negative inner padding (per docs/gui.rst)
+const eightArg = formatBordersFull([24, 16, 24, 16], [-4, 8, -4, 8], true);
+assert.equal(eightArg, "Borders(24, 16, 24, 16, -4, 8, -4, 8)");
+const parsed8 = parseBordersFull(eightArg);
+assert.equal(parsed8.hasPadding, true);
+assert.deepEqual(parsed8.slice, [24, 16, 24, 16]);
+assert.deepEqual(parsed8.padding, [-4, 8, -4, 8]);
+
+// Dialogue text outlines helper
+const outExpr = formatOutlinesExpr({ enabled: true, width: 2, color: "#112233", xoff: 1, yoff: 2 });
+assert.equal(outExpr, '[ (2, "#112233", 1, 2) ]');
+assert.deepEqual(parseOutlinesExpr(outExpr), { enabled: true, width: 2, color: "#112233", xoff: 1, yoff: 2 });
+assert.equal(formatOutlinesExpr({ enabled: false }), "[]");
+
+// Style helper
+setGuiStyleProp(state, "choice_vbox", "ypos", "310", "position");
+assert.equal(getGuiStyleProp(state, "choice_vbox", "ypos"), "310");
+
+// Visual Navigation & Quick Menu builders -> compile directly into real Ren'Py screens
+const navCfg = getNavigationConfig(state);
+navCfg.items.push({ id: "nav_gallery", label: "Gallery", action: 'ShowMenu("gallery")', visibility: "main_menu" });
+saveNavigationConfig(state, { ...navCfg, layout: "hbox", yalign: 0.8 });
+const navScr = state.gui.screens.find((s) => s.name === "navigation");
+assert.ok(navScr, "screen navigation must be created");
+assert.equal(navScr.nodes[0].type, "hbox");
+assert.ok(navScr.nodes[0].propertiesExpression.includes("yalign 0.8"));
+
+const qmCfg = getQuickMenuConfig(state);
+saveQuickMenuConfig(state, { ...qmCfg, position: "top_right", enabledByDefault: true });
+assert.equal(getStoreVarRaw(state, "quick_menu"), "True");
+assert.equal(getGuiStyleProp(state, "quick_menu", "yalign"), "0.02");
+assert.ok(state.gui.screens.some((s) => s.name === "quick_menu"));
+
+// Screen Builder pure helpers
+const frameNode = createWidgetNode("frame");
+assert.ok(frameNode.propertiesExpression.includes("xpos 80"));
+const updatedProps = setNodePropertyLine(frameNode.propertiesExpression, "xpos", "140");
+assert.equal(parseNodeProperties(updatedProps).xpos, "140");
+const barNode = createWidgetNode("bar");
+assert.equal(barNode.valueKind, "raw");
+assert.equal(barNode.valueRaw, "StaticValue(70, 100)");
+
+// GUI Preview script builder
+assert.equal(buildGuiPreviewScript("main_menu").useNormalLaunch, true);
+assert.ok(buildGuiPreviewScript("preferences").previewCode.includes("call screen preferences"));
+assert.ok(buildGuiPreviewScript("status_hud").previewCode.includes("call screen status_hud"));
 
 // 2. 9-slice clamping
 assert.deepEqual(clampNineSliceBorders([150, -4, 40, 80], 200, 100), [99, 0, 40, 49]);

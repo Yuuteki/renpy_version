@@ -1,15 +1,12 @@
-/* Ren'Py Visual Editor — Interactive Visual 9-Slice Borders(l, t, r, b) Slicer Modal (v0.8) */
+/* Ren'Py Visual Editor — Upgraded 4/8-Arg Borders + Tile 9-Slice Slicer Modal (v0.8+) */
 
-import { formatBordersExpr, parseBordersExpr } from "./gui_state_helpers.js";
+import { formatBordersFull, parseBordersFull } from "./gui_state_helpers.js";
 import { gt } from "./gui_i18n.js";
 
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, Math.round(v)));
 }
 
-/**
- * Pure helper for clamping & formatting 9-slice Borders values (unit-testable).
- */
 export function clampNineSliceBorders([l, t, r, b], imgW, imgH) {
   const maxX = Math.max(1, Math.floor((imgW || 200) / 2) - 1);
   const maxY = Math.max(1, Math.floor((imgH || 100) / 2) - 1);
@@ -28,7 +25,11 @@ export class NineSliceModal {
     this.imageUrl = "";
     this.imagePath = "gui/frame.png";
     this.bordersVar = "frame_borders";
+    this.tileVar = "";
     this.borders = [12, 12, 12, 12];
+    this.padding = [12, 12, 12, 12];
+    this.hasPadding = false;
+    this.tileMode = false;
     this.imgW = 240;
     this.imgH = 120;
     this.onApply = null;
@@ -73,6 +74,18 @@ export class NineSliceModal {
               <label><span>Right</span><input id="nsRightInput" type="number" min="0" step="1" /></label>
               <label><span>Bottom</span><input id="nsBottomInput" type="number" min="0" step="1" /></label>
             </div>
+
+            <div class="ve-ns-advanced-row">
+              <label class="ve-ns-check"><input id="nsUsePaddingCheck" type="checkbox" /> <span data-ns-i18n="gui.ns.use_padding">${gt("gui.ns.use_padding")}</span></label>
+              <label id="nsTileLabel" class="ve-ns-check"><input id="nsTileCheck" type="checkbox" /> <span data-ns-i18n="gui.ns.tile_mode">${gt("gui.ns.tile_mode")}</span></label>
+            </div>
+
+            <div id="nsPaddingInputs" class="ve-ns-inputs hidden">
+              <label><span>Pad L</span><input id="nsPadLInput" type="number" step="1" /></label>
+              <label><span>Pad T</span><input id="nsPadTInput" type="number" step="1" /></label>
+              <label><span>Pad R</span><input id="nsPadRInput" type="number" step="1" /></label>
+              <label><span>Pad B</span><input id="nsPadBInput" type="number" step="1" /></label>
+            </div>
           </div>
 
           <aside class="ve-ns-previews">
@@ -103,6 +116,10 @@ export class NineSliceModal {
     this.imageBoxEl = this.backdropEl.querySelector("#nsImageBox");
     this.imgEl = this.backdropEl.querySelector("#nsImg");
     this.fallbackTexEl = this.backdropEl.querySelector("#nsFallbackTex");
+    this.usePaddingCheck = this.backdropEl.querySelector("#nsUsePaddingCheck");
+    this.paddingInputsWrap = this.backdropEl.querySelector("#nsPaddingInputs");
+    this.tileLabelEl = this.backdropEl.querySelector("#nsTileLabel");
+    this.tileCheck = this.backdropEl.querySelector("#nsTileCheck");
     this.lines = {
       l: this.backdropEl.querySelector(".ve-ns-line-l"),
       r: this.backdropEl.querySelector(".ve-ns-line-r"),
@@ -115,6 +132,12 @@ export class NineSliceModal {
       r: this.backdropEl.querySelector("#nsRightInput"),
       b: this.backdropEl.querySelector("#nsBottomInput"),
     };
+    this.padInputs = {
+      l: this.backdropEl.querySelector("#nsPadLInput"),
+      t: this.backdropEl.querySelector("#nsPadTInput"),
+      r: this.backdropEl.querySelector("#nsPadRInput"),
+      b: this.backdropEl.querySelector("#nsPadBInput"),
+    };
     this.previews = [
       this.backdropEl.querySelector("#nsPreviewWide"),
       this.backdropEl.querySelector("#nsPreviewTall"),
@@ -125,8 +148,16 @@ export class NineSliceModal {
   _bindEvents() {
     this.backdropEl.querySelector("#nsCancelBtn").addEventListener("click", () => this.close());
     this.backdropEl.querySelector("#nsApplyBtn").addEventListener("click", () => {
-      const expr = formatBordersExpr(this.borders);
-      this.onApply?.({ borders: [...this.borders], expr, bordersVar: this.bordersVar });
+      const expr = formatBordersFull(this.borders, this.padding, this.hasPadding);
+      this.onApply?.({
+        borders: [...this.borders],
+        padding: [...this.padding],
+        hasPadding: this.hasPadding,
+        tileMode: this.tileMode,
+        tileVar: this.tileVar,
+        expr,
+        bordersVar: this.bordersVar,
+      });
       this.close();
     });
 
@@ -141,6 +172,25 @@ export class NineSliceModal {
         this.borders = clampNineSliceBorders(next, this.imgW, this.imgH);
         this._syncUi();
       });
+      this.padInputs[key].addEventListener("input", () => {
+        const next = [...this.padding];
+        next[idx] = Number(this.padInputs[key].value) || 0;
+        this.padding = next;
+        this._syncUi();
+      });
+    });
+
+    this.usePaddingCheck.addEventListener("change", () => {
+      this.hasPadding = this.usePaddingCheck.checked;
+      if (this.hasPadding && this.padding.every((v) => v === 0)) {
+        this.padding = [...this.borders];
+      }
+      this._syncUi();
+    });
+
+    this.tileCheck.addEventListener("change", () => {
+      this.tileMode = this.tileCheck.checked;
+      this._syncUi();
     });
 
     this.imageBoxEl.querySelectorAll("[data-ns-edge]").forEach((lineEl) => {
@@ -156,8 +206,7 @@ export class NineSliceModal {
       if (!rect.width || !rect.height) return;
       const relX = (e.clientX - rect.left) / rect.width;
       const relY = (e.clientY - rect.top) / rect.height;
-      const [l, t, r, b] = this.borders;
-      let next = [l, t, r, b];
+      const next = [...this.borders];
       if (this.dragEdge === "l") next[0] = relX * this.imgW;
       if (this.dragEdge === "r") next[2] = (1 - relX) * this.imgW;
       if (this.dragEdge === "t") next[1] = relY * this.imgH;
@@ -177,17 +226,31 @@ export class NineSliceModal {
     });
   }
 
-  open({ imageUrl = "", imagePath = "gui/frame.png", bordersVar = "frame_borders", rawBorders = "", onApply = null }) {
+  open({
+    imageUrl = "",
+    imagePath = "gui/frame.png",
+    bordersVar = "frame_borders",
+    tileVar = "",
+    rawBorders = "",
+    tileMode = false,
+    onApply = null,
+  }) {
     this.imageUrl = imageUrl || "";
     this.imagePath = imagePath || "gui/frame.png";
     this.bordersVar = bordersVar || "frame_borders";
-    this.borders = parseBordersExpr(rawBorders, [12, 12, 12, 12]);
+    this.tileVar = tileVar || "";
+    const parsed = parseBordersFull(rawBorders, [12, 12, 12, 12]);
+    this.borders = parsed.slice;
+    this.padding = parsed.padding;
+    this.hasPadding = parsed.hasPadding;
+    this.tileMode = Boolean(tileMode);
     this.onApply = onApply;
     this.isOpen = true;
 
     this.backdropEl.querySelectorAll("[data-ns-i18n]").forEach((el) => {
       el.textContent = gt(el.dataset.nsI18n);
     });
+    this.tileLabelEl.classList.toggle("hidden", !this.tileVar);
 
     if (this.imageUrl) {
       this.imgEl.classList.remove("hidden");
@@ -227,29 +290,33 @@ export class NineSliceModal {
 
   _syncUi() {
     const [l, t, r, b] = this.borders;
-    const expr = formatBordersExpr(this.borders);
-    this.exprCodeEl.textContent = `Frame("${this.imagePath}", ${expr})`;
+    const expr = formatBordersFull(this.borders, this.padding, this.hasPadding);
+    const tileArg = this.tileVar ? `, tile=${this.tileMode ? "True" : "False"}` : "";
+    this.exprCodeEl.textContent = `Frame("${this.imagePath}", ${expr}${tileArg})`;
     this.inputs.l.value = `${l}`;
     this.inputs.t.value = `${t}`;
     this.inputs.r.value = `${r}`;
     this.inputs.b.value = `${b}`;
 
-    const lPct = (l / Math.max(1, this.imgW)) * 100;
-    const rPct = (r / Math.max(1, this.imgW)) * 100;
-    const tPct = (t / Math.max(1, this.imgH)) * 100;
-    const bPct = (b / Math.max(1, this.imgH)) * 100;
+    this.usePaddingCheck.checked = this.hasPadding;
+    this.paddingInputsWrap.classList.toggle("hidden", !this.hasPadding);
+    this.padInputs.l.value = `${this.padding[0]}`;
+    this.padInputs.t.value = `${this.padding[1]}`;
+    this.padInputs.r.value = `${this.padding[2]}`;
+    this.padInputs.b.value = `${this.padding[3]}`;
+    this.tileCheck.checked = this.tileMode;
 
-    this.lines.l.style.left = `${lPct}%`;
-    this.lines.r.style.right = `${rPct}%`;
-    this.lines.t.style.top = `${tPct}%`;
-    this.lines.b.style.bottom = `${bPct}%`;
+    this.lines.l.style.left = `${(l / Math.max(1, this.imgW)) * 100}%`;
+    this.lines.r.style.right = `${(r / Math.max(1, this.imgW)) * 100}%`;
+    this.lines.t.style.top = `${(t / Math.max(1, this.imgH)) * 100}%`;
+    this.lines.b.style.bottom = `${(b / Math.max(1, this.imgH)) * 100}%`;
 
     this.previews.forEach((box) => {
       if (this.imageUrl) {
         box.style.borderImageSource = `url("${this.imageUrl}")`;
         box.style.borderImageSlice = `${t} ${r} ${b} ${l} fill`;
         box.style.borderImageWidth = `${Math.min(36, t)}px ${Math.min(36, r)}px ${Math.min(36, b)}px ${Math.min(36, l)}px`;
-        box.style.borderImageRepeat = "stretch";
+        box.style.borderImageRepeat = this.tileMode ? "repeat" : "stretch";
         box.style.borderStyle = "solid";
         box.style.borderColor = "transparent";
         box.style.background = "transparent";

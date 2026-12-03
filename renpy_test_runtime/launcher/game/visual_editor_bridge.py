@@ -3754,6 +3754,34 @@ class VisualEditorBridgeHandler(BaseHTTPRequestHandler):
                 })
                 return
 
+            if route == "export_gui":
+                state = payload.get("state")
+                gui_code = payload.get("guiCode", "")
+                if not gui_code:
+                    self.send_json(400, { "ok": False, "error": "Missing generated GUI Ren'Py code." })
+                    return
+
+                if isinstance(state, dict) and state:
+                    write_visual_editor_state_file(p, state)
+
+                cleanup_visual_editor_preview_file(p)
+                gui_dir = get_visual_editor_multi_export_dir(p)
+                if not os.path.isdir(gui_dir):
+                    os.makedirs(gui_dir)
+                gui_path = os.path.join(gui_dir, "02_ve_gui.rpy")
+                atomic_write_text(gui_path, gui_code.rstrip() + "\n")
+
+                legacy_files = [
+                    name for name in ("gui.rpy", "screens.rpy", "options.rpy")
+                    if os.path.isfile(os.path.join(p.gamedir, name))
+                ]
+                self.send_json(200, {
+                    "ok": True,
+                    "guiExportPath": get_visual_editor_relative_path(p, gui_path),
+                    "legacyGuiFiles": legacy_files,
+                })
+                return
+
             if route == "export":
                 state = payload.get("state", {})
                 export_layout = (payload.get("exportLayout") or "").strip()

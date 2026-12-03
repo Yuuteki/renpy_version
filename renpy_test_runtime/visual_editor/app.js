@@ -1901,6 +1901,9 @@ function normalizeGuiState(rawGui) {
       : null,
     musicRooms: Array.isArray(rawGui.musicRooms) ? rawGui.musicRooms : [],
     galleries: Array.isArray(rawGui.galleries) ? rawGui.galleries : [],
+    visualMeta: rawGui.visualMeta && typeof rawGui.visualMeta === "object" && !Array.isArray(rawGui.visualMeta)
+      ? rawGui.visualMeta
+      : {},
   };
 }
 
@@ -8423,6 +8426,19 @@ function formatFallbackConfirmScreenCode() {
   ].join("\n");
 }
 
+function formatGuiConfigScopeCode(entries, scope) {
+  const lines = [];
+  (Array.isArray(entries) ? entries : []).forEach((entry) => {
+    if (!entry || !`${entry.name || ""}`.trim()) return;
+    if (entry.description) {
+      lines.push(`# ${entry.description}`);
+    }
+    lines.push(formatGuiConfigEntryCode(entry, scope));
+    lines.push("");
+  });
+  return lines.join("\n").trim();
+}
+
 function formatGuiGeneratedCode(gui = state.gui) {
   const hasConfirmScreen = hasGuiScreenNamed(gui, "confirm");
   const hasYesNoPromptScreen = hasGuiScreenNamed(gui, "yesno_prompt");
@@ -8434,19 +8450,54 @@ function formatGuiGeneratedCode(gui = state.gui) {
 
   screenSections.push((Array.isArray(gui.screens) ? gui.screens : []).map(formatGuiScreenCode).filter(Boolean).join("\n\n"));
 
-  const sections = [
-    (Array.isArray(gui.styles) ? gui.styles : []).map(formatGuiStyleCode).filter(Boolean).join("\n\n"),
-    screenSections.filter(Boolean).join("\n\n"),
-    formatAllGuiConfigCode(gui),
+  // Phase 1 (init offset = -2): gui.init + gui.* variables & gui.preference(...) BEFORE screens.rpy styles
+  const guiVarsBlock = [
+    formatGuiConfigScopeCode(gui.guiVariables, "guiVariables"),
+    formatGuiConfigScopeCode(gui.guiPreferences, "guiPreferences"),
+  ].filter(Boolean).join("\n\n");
+
+  const metaSize = gui.visualMeta?.screenSize;
+  const initW = Number(metaSize?.width) || 0;
+  const initH = Number(metaSize?.height) || 0;
+  const guiInitBlock = (initW >= 320 && initH >= 240)
+    ? [
+      "init python:",
+      `    if (getattr(config, "screen_width", None), getattr(config, "screen_height", None)) != (${initW}, ${initH}):`,
+      `        gui.init(${initW}, ${initH})`,
+    ].join("\n")
+    : "";
+
+  const phaseMinus2 = [guiInitBlock, guiVarsBlock].filter(Boolean).join("\n\n");
+
+  // Phase 2 (init offset = -1): Styles & Screens (evaluates AFTER gui.* variables!)
+  const stylesCode = (Array.isArray(gui.styles) ? gui.styles : []).map(formatGuiStyleCode).filter(Boolean).join("\n\n");
+  const screensCode = screenSections.filter(Boolean).join("\n\n");
+  const phaseMinus1 = [stylesCode, screensCode].filter(Boolean).join("\n\n");
+
+  // Phase 3 (init offset = 0): config.*, preferences.*, store defaults, Python UI, Cursors, Shaders & Extras
+  const phaseZero = [
+    formatGuiConfigScopeCode(gui.config, "config"),
+    formatGuiConfigScopeCode(gui.preferences, "preferences"),
+    formatGuiConfigScopeCode(gui.store, "store"),
     formatAllGuiPythonUiCode(gui),
     formatAllGuiCursorCode(gui),
     formatAllGuiShaderCode(gui),
     formatGuiReplayMenuCode(gui),
     (Array.isArray(gui.musicRooms) ? gui.musicRooms : []).map(formatGuiMusicRoomCode).filter(Boolean).join("\n\n"),
     (Array.isArray(gui.galleries) ? gui.galleries : []).map(formatGuiGalleryCode).filter(Boolean).join("\n\n"),
-  ].filter(Boolean);
+  ].filter(Boolean).join("\n\n");
 
-  return sections.join("\n\n");
+  const output = [];
+  if (phaseMinus2) {
+    output.push(`init offset = -2\n\n${phaseMinus2}`);
+  }
+  if (phaseMinus1) {
+    output.push(`init offset = -1\n\n${phaseMinus1}`);
+  }
+  if (phaseZero) {
+    output.push(`init offset = 0\n\n${phaseZero}`);
+  }
+  return output.join("\n\n");
 }
 
 function buildGeneratedSection(title, code) {
