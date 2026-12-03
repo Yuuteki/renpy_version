@@ -101,6 +101,12 @@ def should_skip_file(path: Path) -> bool:
     return path.name in EXCLUDE_FILE_NAMES
 
 
+EXCLUDE_RELATIVE_PREFIXES = {
+    ("tutorial", "visual_editor"),
+    ("the_question", "visual_editor"),
+}
+
+
 def iter_runtime_files(root: Path) -> Iterable[Path]:
     for path in sorted(root.rglob("*")):
         if path.is_dir():
@@ -109,7 +115,11 @@ def iter_runtime_files(root: Path) -> Iterable[Path]:
         if should_skip_file(path):
             continue
 
-        if any(part in EXCLUDE_DIR_NAMES for part in path.relative_to(root).parts):
+        rel_parts = path.relative_to(root).parts
+        if any(part in EXCLUDE_DIR_NAMES for part in rel_parts):
+            continue
+
+        if len(rel_parts) >= 2 and (rel_parts[0], rel_parts[1]) in EXCLUDE_RELATIVE_PREFIXES:
             continue
 
         yield path
