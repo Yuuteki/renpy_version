@@ -427,16 +427,23 @@
   display: flex !important;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.has-ve-asset-thumb > div {
+  min-width: 0;
+  flex: 1;
 }
 
 .ve-asset-thumb {
   width: 44px;
   height: 44px;
   border-radius: 6px;
-  background-color: #0b0e14;
+  background-color: var(--surface-subtle);
   background-size: cover;
   background-position: center top;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--panel-border);
   flex-shrink: 0;
 }
 
@@ -453,8 +460,8 @@
   width: 26px;
   height: 26px;
   border-radius: 6px;
-  border: 1px solid var(--control-border, rgba(255, 255, 255, 0.14));
-  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
   color: var(--text);
   display: inline-flex;
   align-items: center;

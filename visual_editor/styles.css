@@ -1141,12 +1141,15 @@ button.danger-button {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  width: 100%;
 }
 
 .label-view,
 .characters-section,
 #imagesSection {
   min-height: 0;
+  min-width: 0;
 }
 
 .label-preview-header,
@@ -1163,9 +1166,12 @@ button.danger-button {
 .label-graph-list,
 .character-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   margin-top: 10px;
   align-content: start;
+  min-width: 0;
+  width: 100%;
 }
 
 .visual-project-stats {
@@ -1177,12 +1183,14 @@ button.danger-button {
 
 .visual-stat-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   padding: 10px 11px;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--control-bg);
   border: 1px solid var(--panel-border);
   color: var(--text);
+  min-width: 0;
 }
 
 .visual-stat-card strong {
@@ -1204,12 +1212,15 @@ button.danger-button {
 .label-graph-item,
 .character-card {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 3px;
   padding: 10px 12px;
   text-align: left;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--control-bg);
   border: 1px solid var(--panel-border);
   color: var(--text);
 }
@@ -1236,7 +1247,7 @@ button.danger-button {
 @media (hover: hover) and (pointer: fine) {
   .label-graph-item:hover,
   .character-card:hover {
-    background: rgba(255, 255, 255, 0.055);
+    background: var(--control-bg-hover);
     border-color: var(--panel-border-strong);
   }
 }
@@ -1263,6 +1274,10 @@ button.danger-button {
   font-size: 13px;
   font-weight: 600;
   color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .label-graph-item span,
@@ -1270,23 +1285,31 @@ button.danger-button {
   font-size: 12px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  line-height: 1.4;
 }
 
 .image-category-list,
 .image-category-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+  min-width: 0;
+  width: 100%;
 }
 
 .image-category-toggle {
   width: 100%;
+  min-width: 0;
   padding: 9px 11px;
   border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  background: rgba(255, 255, 255, 0.035);
+  background: var(--control-bg);
   color: var(--text);
   border: 1px solid var(--panel-border);
   text-align: left;
@@ -1294,7 +1317,7 @@ button.danger-button {
 
 @media (hover: hover) and (pointer: fine) {
   .image-category-toggle:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: var(--control-bg-hover);
     border-color: var(--panel-border-strong);
   }
 }
@@ -1335,8 +1358,11 @@ button.danger-button {
 
 .image-category-items {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 7px;
   padding-left: 8px;
+  min-width: 0;
+  width: 100%;
 }
 
 .image-category-group.is-collapsed .image-category-items {
@@ -1367,7 +1393,7 @@ button.danger-button {
   color: var(--accent-ink);
   font-weight: 600;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+  box-shadow: var(--shadow-primary-hover);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1397,7 +1423,9 @@ button.danger-button {
 .characters-view#definitionsListView > .character-list {
   flex: 1;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 0 2px 62px 0;
 }
 
