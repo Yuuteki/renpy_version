@@ -16,7 +16,7 @@ import subprocess
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
-LOCALES = ("en", "zh-CN", "zh-TW")
+LOCALES = ("en", "zh-CN", "zh-TW", "ja")
 ALLOWED_EMPTY_KEYS = {
     "gui.extras-replay-tag-suffix",
     "gui.extras-use-unlock-image-suffix",
@@ -154,7 +154,7 @@ def check_parity(all_dicts: dict[str, dict[str, dict[str, str]]]) -> tuple[list[
         # Placeholder consistency check
         for key in sorted(en_keys):
             en_placeholders = set(PLACEHOLDER_RE.findall(locale_map["en"].get(key, "")))
-            for loc in ("zh-CN", "zh-TW"):
+            for loc in ("zh-CN", "zh-TW", "ja"):
                 if key not in locale_map[loc]:
                     continue
                 loc_placeholders = set(PLACEHOLDER_RE.findall(locale_map[loc][key]))
@@ -180,9 +180,9 @@ def main() -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
-    print(f"[check_i18n] PASS — pure UTF-8 & 100% 3-locale parity across {len(counts)} files ({total_keys} keys):")
+    print(f"[check_i18n] PASS — pure UTF-8 & 100% 4-locale parity across {len(counts)} files ({total_keys} keys):")
     for src, cnt in counts.items():
-        print(f"  - {src}: {cnt} keys x 3 locales")
+        print(f"  - {src}: {cnt} keys x {len(LOCALES)} locales")
     return 0
 
 

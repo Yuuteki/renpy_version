@@ -27,11 +27,11 @@ import { StageViewport } from "./stage_renderer.js";
 import { st } from "./stage_i18n.js";
 
 const COLOR_MOOD_PRESETS = [
-  { id: "neutral", label: "Reset", labelZh: "还原", mc: { brightness: 0, saturation: 1, contrast: 1, sepia: 0, tint: "#ffffff" } },
-  { id: "dim", label: "Dim", labelZh: "非说话变暗", mc: { brightness: -0.28, saturation: 0.78, contrast: 1, sepia: 0, tint: "#ffffff" } },
-  { id: "sepia", label: "Flashback", labelZh: "回忆泛黄", mc: { brightness: -0.05, saturation: 0.8, contrast: 1.05, sepia: 0.72, tint: "#ffeed4" } },
-  { id: "sunset", label: "Sunset", labelZh: "黄昏暖调", mc: { brightness: 0.04, saturation: 1.15, contrast: 1.04, sepia: 0.15, tint: "#ffc999" } },
-  { id: "night", label: "Night", labelZh: "夜晚冷调", mc: { brightness: -0.18, saturation: 0.85, contrast: 1.08, sepia: 0, tint: "#9cb8e8" } },
+  { id: "neutral", label: "Reset", labelZh: "还原", labelJa: "リセット", mc: { brightness: 0, saturation: 1, contrast: 1, sepia: 0, tint: "#ffffff" } },
+  { id: "dim", label: "Dim", labelZh: "非说话变暗", labelJa: "非発話ディム", mc: { brightness: -0.28, saturation: 0.78, contrast: 1, sepia: 0, tint: "#ffffff" } },
+  { id: "sepia", label: "Flashback", labelZh: "回忆泛黄", labelJa: "回想セピア", mc: { brightness: -0.05, saturation: 0.8, contrast: 1.05, sepia: 0.72, tint: "#ffeed4" } },
+  { id: "sunset", label: "Sunset", labelZh: "黄昏暖调", labelJa: "夕焼け暖色", mc: { brightness: 0.04, saturation: 1.15, contrast: 1.04, sepia: 0.15, tint: "#ffc999" } },
+  { id: "night", label: "Night", labelZh: "夜晚冷调", labelJa: "夜・寒色", mc: { brightness: -0.18, saturation: 0.85, contrast: 1.08, sepia: 0, tint: "#9cb8e8" } },
 ];
 
 const ANCHOR_GRID = [
@@ -100,6 +100,17 @@ export class StageDirectorModal {
   _isZh() {
     const loc = window.visualEditorI18n?.getLocale?.() || "en";
     return loc.startsWith("zh");
+  }
+
+  _isJa() {
+    const loc = window.visualEditorI18n?.getLocale?.() || "en";
+    return loc === "ja";
+  }
+
+  _pickLabel(item) {
+    if (this._isZh() && item.labelZh) return item.labelZh;
+    if (this._isJa() && item.labelJa) return item.labelJa;
+    return item.label;
   }
 
   _buildDom() {
@@ -418,7 +429,7 @@ export class StageDirectorModal {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.dataset.colorPreset = item.id;
-      btn.textContent = this._isZh() ? item.labelZh : item.label;
+      btn.textContent = this._pickLabel(item);
       btn.addEventListener("click", () => {
         this._patchActivePose({ matrixcolor: { ...item.mc }, enabled: true });
       });
@@ -661,11 +672,10 @@ export class StageDirectorModal {
         el.textContent = st(key);
       }
     });
-    const isZh = this._isZh();
     this.backdropEl.querySelectorAll("[data-color-preset]").forEach((btn) => {
       const item = COLOR_MOOD_PRESETS.find((c) => c.id === btn.dataset.colorPreset);
       if (item) {
-        btn.textContent = isZh ? item.labelZh : item.label;
+        btn.textContent = this._pickLabel(item);
       }
     });
   }
@@ -994,7 +1004,7 @@ export class StageDirectorModal {
 
     const chipsHtml = scopePresets.map((p) => `
       <button type="button" class="ve-dir-motion-chip ${this.draftMotion.presetId === p.id ? "is-active" : ""}" data-preset-id="${p.id}">
-        <span>${isZh ? p.labelZh : p.label}</span>
+        <span>${this._pickLabel(p)}</span>
       </button>
     `).join("");
 

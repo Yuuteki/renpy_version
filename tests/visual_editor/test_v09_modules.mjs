@@ -140,6 +140,7 @@ import { CORE_GUI_ARTWORK_SLOTS } from "../../visual_editor/src/gui/gui_state_he
   const enKeys = Object.keys(V09_I18N.en).sort();
   assert.deepEqual(Object.keys(V09_I18N["zh-CN"]).sort(), enKeys);
   assert.deepEqual(Object.keys(V09_I18N["zh-TW"]).sort(), enKeys);
+  assert.deepEqual(Object.keys(V09_I18N.ja).sort(), enKeys);
   assert.ok(enKeys.length >= 25);
 }
 

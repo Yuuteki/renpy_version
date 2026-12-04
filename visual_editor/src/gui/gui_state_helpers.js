@@ -5,6 +5,7 @@ export const QUICK_THEME_PRESETS = [
     id: "dark_theater",
     nameEn: "Dark Theater",
     nameZh: "暗黑剧场",
+    nameJa: "ダークシアター",
     swatches: ["#14171f", "#f26d5b", "#f4f6fb"],
     vars: {
       accent_color: '"#f26d5b"',
@@ -29,6 +30,7 @@ export const QUICK_THEME_PRESETS = [
     id: "warm_paper",
     nameEn: "Warm Paper LN",
     nameZh: "暖纸轻小说",
+    nameJa: "温もりノベル",
     swatches: ["#f5efe6", "#c45d38", "#3a2e28"],
     vars: {
       accent_color: '"#c45d38"',
@@ -53,6 +55,7 @@ export const QUICK_THEME_PRESETS = [
     id: "cyber_neon",
     nameEn: "Cyber Neon",
     nameZh: "霓虹赛博",
+    nameJa: "サイバーネオン",
     swatches: ["#0d111d", "#22d3ee", "#e879f9"],
     vars: {
       accent_color: '"#22d3ee"',
@@ -77,6 +80,7 @@ export const QUICK_THEME_PRESETS = [
     id: "daylight_campus",
     nameEn: "Daylight Campus",
     nameZh: "日系校园",
+    nameJa: "学園デイライト",
     swatches: ["#eef5fc", "#3b82f6", "#f59e0b"],
     vars: {
       accent_color: '"#3b82f6"',
@@ -104,43 +108,43 @@ export const QUICK_THEME_PRESETS = [
  */
 export const CORE_GUI_ARTWORK_SLOTS = [
   // Category: bg (Backgrounds & Overlays)
-  { id: "main_menu", cat: "bg", path: "gui/main_menu.png", labelEn: "Main Menu BG", labelZh: "主菜单背景 (main_menu.png)", bordersVar: "", tileVar: "" },
-  { id: "game_menu", cat: "bg", path: "gui/game_menu.png", labelEn: "Game Menu BG", labelZh: "游戏菜单背景 (game_menu.png)", bordersVar: "", tileVar: "" },
-  { id: "overlay_main", cat: "bg", path: "gui/overlay/main_menu.png", labelEn: "Main Menu Overlay", labelZh: "主菜单暗角遮罩 (overlay/main_menu.png)", bordersVar: "", tileVar: "" },
-  { id: "overlay_game", cat: "bg", path: "gui/overlay/game_menu.png", labelEn: "Game Menu Overlay", labelZh: "游戏菜单遮罩 (overlay/game_menu.png)", bordersVar: "", tileVar: "" },
-  { id: "overlay_confirm", cat: "bg", path: "gui/overlay/confirm.png", labelEn: "Confirm Overlay", labelZh: "确认框背景遮罩 (overlay/confirm.png)", bordersVar: "", tileVar: "" },
-  { id: "window_icon", cat: "bg", path: "gui/window_icon.png", labelEn: "Window Icon", labelZh: "窗口任务栏图标 (window_icon.png)", bordersVar: "", tileVar: "" },
-  { id: "presplash", cat: "bg", path: "presplash.png", labelEn: "Startup Presplash", labelZh: "启动预载图 (presplash.png)", bordersVar: "", tileVar: "" },
+  { id: "main_menu", cat: "bg", path: "gui/main_menu.png", labelEn: "Main Menu BG", labelZh: "主菜单背景 (main_menu.png)", labelJa: "メインメニュー背景 (main_menu.png)", bordersVar: "", tileVar: "" },
+  { id: "game_menu", cat: "bg", path: "gui/game_menu.png", labelEn: "Game Menu BG", labelZh: "游戏菜单背景 (game_menu.png)", labelJa: "ゲームメニュー背景 (game_menu.png)", bordersVar: "", tileVar: "" },
+  { id: "overlay_main", cat: "bg", path: "gui/overlay/main_menu.png", labelEn: "Main Menu Overlay", labelZh: "主菜单暗角遮罩 (overlay/main_menu.png)", labelJa: "メインメニューオーバーレイ (overlay/main_menu.png)", bordersVar: "", tileVar: "" },
+  { id: "overlay_game", cat: "bg", path: "gui/overlay/game_menu.png", labelEn: "Game Menu Overlay", labelZh: "游戏菜单遮罩 (overlay/game_menu.png)", labelJa: "ゲームメニューオーバーレイ (overlay/game_menu.png)", bordersVar: "", tileVar: "" },
+  { id: "overlay_confirm", cat: "bg", path: "gui/overlay/confirm.png", labelEn: "Confirm Overlay", labelZh: "确认框背景遮罩 (overlay/confirm.png)", labelJa: "確認ダイアログオーバーレイ (overlay/confirm.png)", bordersVar: "", tileVar: "" },
+  { id: "window_icon", cat: "bg", path: "gui/window_icon.png", labelEn: "Window Icon", labelZh: "窗口任务栏图标 (window_icon.png)", labelJa: "ウィンドウアイコン (window_icon.png)", bordersVar: "", tileVar: "" },
+  { id: "presplash", cat: "bg", path: "presplash.png", labelEn: "Startup Presplash", labelZh: "启动预载图 (presplash.png)", labelJa: "起動プレスプラッシュ (presplash.png)", bordersVar: "", tileVar: "" },
 
   // Category: dialogue (Dialogue, Frames & Special)
-  { id: "textbox", cat: "dialogue", path: "gui/textbox.png", labelEn: "Dialogue Box", labelZh: "对话框底图 (textbox.png)", bordersVar: "", tileVar: "" },
-  { id: "namebox", cat: "dialogue", path: "gui/namebox.png", labelEn: "Name Box", labelZh: "角色名框 (namebox.png)", bordersVar: "namebox_borders", tileVar: "namebox_tile" },
-  { id: "frame", cat: "dialogue", path: "gui/frame.png", labelEn: "Dialog / Confirm Frame", labelZh: "通用/确认弹窗框 (frame.png)", bordersVar: "frame_borders", tileVar: "frame_tile" },
-  { id: "skip", cat: "dialogue", path: "gui/skip.png", labelEn: "Skip Indicator", labelZh: "快进指示框 (skip.png)", bordersVar: "skip_frame_borders", tileVar: "" },
-  { id: "notify", cat: "dialogue", path: "gui/notify.png", labelEn: "Notify Banner", labelZh: "系统通知条 (notify.png)", bordersVar: "notify_frame_borders", tileVar: "" },
-  { id: "nvl", cat: "dialogue", path: "gui/nvl.png", labelEn: "NVL Backdrop", labelZh: "NVL 全屏底图 (nvl.png)", bordersVar: "nvl_borders", tileVar: "" },
+  { id: "textbox", cat: "dialogue", path: "gui/textbox.png", labelEn: "Dialogue Box", labelZh: "对话框底图 (textbox.png)", labelJa: "テキストボックス背景 (textbox.png)", bordersVar: "", tileVar: "" },
+  { id: "namebox", cat: "dialogue", path: "gui/namebox.png", labelEn: "Name Box", labelZh: "角色名框 (namebox.png)", labelJa: "ネームボックス (namebox.png)", bordersVar: "namebox_borders", tileVar: "namebox_tile" },
+  { id: "frame", cat: "dialogue", path: "gui/frame.png", labelEn: "Dialog / Confirm Frame", labelZh: "通用/确认弹窗框 (frame.png)", labelJa: "汎用 / 確認フレーム (frame.png)", bordersVar: "frame_borders", tileVar: "frame_tile" },
+  { id: "skip", cat: "dialogue", path: "gui/skip.png", labelEn: "Skip Indicator", labelZh: "快进指示框 (skip.png)", labelJa: "スキップ表示枠 (skip.png)", bordersVar: "skip_frame_borders", tileVar: "" },
+  { id: "notify", cat: "dialogue", path: "gui/notify.png", labelEn: "Notify Banner", labelZh: "系统通知条 (notify.png)", labelJa: "通知バナー (notify.png)", bordersVar: "notify_frame_borders", tileVar: "" },
+  { id: "nvl", cat: "dialogue", path: "gui/nvl.png", labelEn: "NVL Backdrop", labelZh: "NVL 全屏底图 (nvl.png)", labelJa: "NVL 全画面背景 (nvl.png)", bordersVar: "nvl_borders", tileVar: "" },
 
   // Category: buttons (Buttons, Choices, Slots & Toggles)
-  { id: "choice_idle", cat: "buttons", path: "gui/button/choice_idle_background.png", labelEn: "Choice Idle", labelZh: "选项默认底图 (choice_idle)", bordersVar: "choice_button_borders", tileVar: "choice_button_tile" },
-  { id: "choice_hover", cat: "buttons", path: "gui/button/choice_hover_background.png", labelEn: "Choice Hover", labelZh: "选项悬停底图 (choice_hover)", bordersVar: "choice_button_borders", tileVar: "choice_button_tile" },
-  { id: "slot_idle", cat: "buttons", path: "gui/button/slot_idle_background.png", labelEn: "Save Slot Idle", labelZh: "存档槽默认底图 (slot_idle)", bordersVar: "slot_button_borders", tileVar: "" },
-  { id: "slot_hover", cat: "buttons", path: "gui/button/slot_hover_background.png", labelEn: "Save Slot Hover", labelZh: "存档槽悬停底图 (slot_hover)", bordersVar: "slot_button_borders", tileVar: "" },
-  { id: "btn_idle", cat: "buttons", path: "gui/button/idle_background.png", labelEn: "Button Idle", labelZh: "通用按钮默认底图", bordersVar: "button_borders", tileVar: "button_tile" },
-  { id: "btn_hover", cat: "buttons", path: "gui/button/hover_background.png", labelEn: "Button Hover", labelZh: "通用按钮悬停底图", bordersVar: "button_borders", tileVar: "button_tile" },
-  { id: "check_fg", cat: "buttons", path: "gui/button/check_foreground.png", labelEn: "Check Unselected", labelZh: "复选框未选图标", bordersVar: "check_button_borders", tileVar: "" },
-  { id: "check_sel", cat: "buttons", path: "gui/button/check_selected_foreground.png", labelEn: "Check Selected", labelZh: "复选框选中图标", bordersVar: "check_button_borders", tileVar: "" },
-  { id: "radio_fg", cat: "buttons", path: "gui/button/radio_foreground.png", labelEn: "Radio Unselected", labelZh: "单选框未选图标", bordersVar: "radio_button_borders", tileVar: "" },
-  { id: "radio_sel", cat: "buttons", path: "gui/button/radio_selected_foreground.png", labelEn: "Radio Selected", labelZh: "单选框选中图标", bordersVar: "radio_button_borders", tileVar: "" },
+  { id: "choice_idle", cat: "buttons", path: "gui/button/choice_idle_background.png", labelEn: "Choice Idle", labelZh: "选项默认底图 (choice_idle)", labelJa: "選択肢・通常 (choice_idle)", bordersVar: "choice_button_borders", tileVar: "choice_button_tile" },
+  { id: "choice_hover", cat: "buttons", path: "gui/button/choice_hover_background.png", labelEn: "Choice Hover", labelZh: "选项悬停底图 (choice_hover)", labelJa: "選択肢・ホバー (choice_hover)", bordersVar: "choice_button_borders", tileVar: "choice_button_tile" },
+  { id: "slot_idle", cat: "buttons", path: "gui/button/slot_idle_background.png", labelEn: "Save Slot Idle", labelZh: "存档槽默认底图 (slot_idle)", labelJa: "セーブスロット・通常 (slot_idle)", bordersVar: "slot_button_borders", tileVar: "" },
+  { id: "slot_hover", cat: "buttons", path: "gui/button/slot_hover_background.png", labelEn: "Save Slot Hover", labelZh: "存档槽悬停底图 (slot_hover)", labelJa: "セーブスロット・ホバー (slot_hover)", bordersVar: "slot_button_borders", tileVar: "" },
+  { id: "btn_idle", cat: "buttons", path: "gui/button/idle_background.png", labelEn: "Button Idle", labelZh: "通用按钮默认底图", labelJa: "汎用ボタン・通常", bordersVar: "button_borders", tileVar: "button_tile" },
+  { id: "btn_hover", cat: "buttons", path: "gui/button/hover_background.png", labelEn: "Button Hover", labelZh: "通用按钮悬停底图", labelJa: "汎用ボタン・ホバー", bordersVar: "button_borders", tileVar: "button_tile" },
+  { id: "check_fg", cat: "buttons", path: "gui/button/check_foreground.png", labelEn: "Check Unselected", labelZh: "复选框未选图标", labelJa: "チェックボックス・未選択", bordersVar: "check_button_borders", tileVar: "" },
+  { id: "check_sel", cat: "buttons", path: "gui/button/check_selected_foreground.png", labelEn: "Check Selected", labelZh: "复选框选中图标", labelJa: "チェックボックス・選択中", bordersVar: "check_button_borders", tileVar: "" },
+  { id: "radio_fg", cat: "buttons", path: "gui/button/radio_foreground.png", labelEn: "Radio Unselected", labelZh: "单选框未选图标", labelJa: "ラジオボタン・未選択", bordersVar: "radio_button_borders", tileVar: "" },
+  { id: "radio_sel", cat: "buttons", path: "gui/button/radio_selected_foreground.png", labelEn: "Radio Selected", labelZh: "单选框选中图标", labelJa: "ラジオボタン・選択中", bordersVar: "radio_button_borders", tileVar: "" },
 
   // Category: bars (Sliders, Scrollbars & Bars)
-  { id: "slider_idle_bar", cat: "bars", path: "gui/slider/horizontal_idle_bar.png", labelEn: "Slider Idle Bar", labelZh: "滑块默认槽 (slider_idle_bar)", bordersVar: "slider_borders", tileVar: "slider_tile" },
-  { id: "slider_hover_bar", cat: "bars", path: "gui/slider/horizontal_hover_bar.png", labelEn: "Slider Hover Bar", labelZh: "滑块悬停槽 (slider_hover_bar)", bordersVar: "slider_borders", tileVar: "slider_tile" },
-  { id: "slider_idle_thumb", cat: "bars", path: "gui/slider/horizontal_idle_thumb.png", labelEn: "Slider Idle Thumb", labelZh: "滑块默认手柄", bordersVar: "", tileVar: "" },
-  { id: "slider_hover_thumb", cat: "bars", path: "gui/slider/horizontal_hover_thumb.png", labelEn: "Slider Hover Thumb", labelZh: "滑块悬停手柄", bordersVar: "", tileVar: "" },
-  { id: "scroll_v_idle", cat: "bars", path: "gui/scrollbar/vertical_idle_bar.png", labelEn: "Scrollbar Track", labelZh: "垂直滚动条轨道", bordersVar: "vscrollbar_borders", tileVar: "scrollbar_tile" },
-  { id: "scroll_v_thumb", cat: "bars", path: "gui/scrollbar/vertical_idle_thumb.png", labelEn: "Scrollbar Thumb", labelZh: "垂直滚动条滑块", bordersVar: "vscrollbar_borders", tileVar: "scrollbar_tile" },
-  { id: "bar_left", cat: "bars", path: "gui/bar/left.png", labelEn: "Bar Filled (left)", labelZh: "进度条已填充 (bar/left)", bordersVar: "bar_borders", tileVar: "bar_tile" },
-  { id: "bar_right", cat: "bars", path: "gui/bar/right.png", labelEn: "Bar Empty (right)", labelZh: "进度条未填充 (bar/right)", bordersVar: "bar_borders", tileVar: "bar_tile" },
+  { id: "slider_idle_bar", cat: "bars", path: "gui/slider/horizontal_idle_bar.png", labelEn: "Slider Idle Bar", labelZh: "滑块默认槽 (slider_idle_bar)", labelJa: "スライダーバー・通常", bordersVar: "slider_borders", tileVar: "slider_tile" },
+  { id: "slider_hover_bar", cat: "bars", path: "gui/slider/horizontal_hover_bar.png", labelEn: "Slider Hover Bar", labelZh: "滑块悬停槽 (slider_hover_bar)", labelJa: "スライダーバー・ホバー", bordersVar: "slider_borders", tileVar: "slider_tile" },
+  { id: "slider_idle_thumb", cat: "bars", path: "gui/slider/horizontal_idle_thumb.png", labelEn: "Slider Idle Thumb", labelZh: "滑块默认手柄", labelJa: "スライダーつまみ・通常", bordersVar: "", tileVar: "" },
+  { id: "slider_hover_thumb", cat: "bars", path: "gui/slider/horizontal_hover_thumb.png", labelEn: "Slider Hover Thumb", labelZh: "滑块悬停手柄", labelJa: "スライダーつまみ・ホバー", bordersVar: "", tileVar: "" },
+  { id: "scroll_v_idle", cat: "bars", path: "gui/scrollbar/vertical_idle_bar.png", labelEn: "Scrollbar Track", labelZh: "垂直滚动条轨道", labelJa: "縦スクロールバー・トラック", bordersVar: "vscrollbar_borders", tileVar: "scrollbar_tile" },
+  { id: "scroll_v_thumb", cat: "bars", path: "gui/scrollbar/vertical_idle_thumb.png", labelEn: "Scrollbar Thumb", labelZh: "垂直滚动条滑块", labelJa: "縦スクロールバー・つまみ", bordersVar: "vscrollbar_borders", tileVar: "scrollbar_tile" },
+  { id: "bar_left", cat: "bars", path: "gui/bar/left.png", labelEn: "Bar Filled (left)", labelZh: "进度条已填充 (bar/left)", labelJa: "ゲージ・充填側 (bar/left)", bordersVar: "bar_borders", tileVar: "bar_tile" },
+  { id: "bar_right", cat: "bars", path: "gui/bar/right.png", labelEn: "Bar Empty (right)", labelZh: "进度条未填充 (bar/right)", labelJa: "ゲージ・空側 (bar/right)", bordersVar: "bar_borders", tileVar: "bar_tile" },
 ];
 
 export const DEFAULT_NAVIGATION_ITEMS = [

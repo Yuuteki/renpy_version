@@ -82,15 +82,21 @@ export function buildGuiPreviewScript(screenIdOrName) {
 }
 
 export async function exportGuiDirectly(guiStudio) {
-  const isZh = (window.visualEditorI18n?.getLocale?.() || "en").startsWith("zh");
+  const loc = window.visualEditorI18n?.getLocale?.() || "en";
+  const isZh = loc.startsWith("zh");
+  const isJa = loc === "ja";
   if (!guiStudio?.getBridgeConfig?.()?.hasBridge) {
-    guiStudio?.setStatus?.(isZh ? "请从 Ren'Py 启动器打开以直接导出 02_ve_gui.rpy。" : "Connect via Ren'Py Launcher to export 02_ve_gui.rpy.");
+    guiStudio?.setStatus?.(
+      isZh
+        ? "请从 Ren'Py 启动器打开以直接导出 02_ve_gui.rpy。"
+        : (isJa ? "02_ve_gui.rpy を直接出力するには Ren'Py ランチャーから開いてください。" : "Connect via Ren'Py Launcher to export 02_ve_gui.rpy."),
+    );
     return { ok: false };
   }
   const state = guiStudio.getState();
   const guiCode = guiStudio.formatFullGuiRpyCode?.() || "";
   if (!guiCode.trim()) {
-    guiStudio.setStatus(isZh ? "当前没有可导出的 GUI 配置。" : "Nothing to export.");
+    guiStudio.setStatus(isZh ? "当前没有可导出的 GUI 配置。" : (isJa ? "エクスポートする GUI 設定がありません。" : "Nothing to export."));
     return { ok: false };
   }
   const res = await guiStudio.callBridge("export_gui", {
@@ -101,13 +107,17 @@ export async function exportGuiDirectly(guiStudio) {
   guiStudio.setStatus(
     isZh
       ? `已导出 ${res.guiExportPath || "game/ve_generated/02_ve_gui.rpy"}${legacy.length ? `（已按 init offset 覆盖 ${legacy.join(", ")}）` : ""}。`
-      : `Exported ${res.guiExportPath || "game/ve_generated/02_ve_gui.rpy"}${legacy.length ? ` (overrides ${legacy.join(", ")})` : ""}.`,
+      : isJa
+        ? `${res.guiExportPath || "game/ve_generated/02_ve_gui.rpy"} をエクスポートしました${legacy.length ? `（init offset で ${legacy.join(", ")} を上書き）` : ""}。`
+        : `Exported ${res.guiExportPath || "game/ve_generated/02_ve_gui.rpy"}${legacy.length ? ` (overrides ${legacy.join(", ")})` : ""}.`,
   );
   return res;
 }
 
 export async function previewGuiScreenInRenpy(guiStudio, screenIdOrName) {
-  const isZh = (window.visualEditorI18n?.getLocale?.() || "en").startsWith("zh");
+  const loc = window.visualEditorI18n?.getLocale?.() || "en";
+  const isZh = loc.startsWith("zh");
+  const isJa = loc === "ja";
   const exported = await exportGuiDirectly(guiStudio);
   if (!exported?.ok) return exported;
 
@@ -115,7 +125,9 @@ export async function previewGuiScreenInRenpy(guiStudio, screenIdOrName) {
   const state = guiStudio.getState();
   if (plan.useNormalLaunch) {
     const res = await guiStudio.callBridge("launch", { state });
-    guiStudio.setStatus(isZh ? "已启动 Ren'Py 真机预览主菜单。" : "Launched Ren'Py to preview Main Menu.");
+    guiStudio.setStatus(
+      isZh ? "已启动 Ren'Py 真机预览主菜单。" : (isJa ? "メインメニューのプレビューのため Ren'Py を起動しました。" : "Launched Ren'Py to preview Main Menu."),
+    );
     return res;
   }
 
@@ -127,7 +139,9 @@ export async function previewGuiScreenInRenpy(guiStudio, screenIdOrName) {
   guiStudio.setStatus(
     isZh
       ? `已启动 Ren'Py 真机预览界面：${screenIdOrName}。`
-      : `Launched Ren'Py real-engine preview for: ${screenIdOrName}.`,
+      : isJa
+        ? `画面「${screenIdOrName}」のプレビューのため Ren'Py を起動しました。`
+        : `Launched Ren'Py real-engine preview for: ${screenIdOrName}.`,
   );
   return res;
 }

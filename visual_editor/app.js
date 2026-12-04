@@ -1531,6 +1531,7 @@ function renderLocaleOptions(selectEl) {
     { value: "en", label: t("ui.language.english") },
     { value: "zh-CN", label: t("ui.language.zhCN") },
     { value: "zh-TW", label: t("ui.language.zhTW") },
+    { value: "ja", label: t("ui.language.ja") },
   ];
 
   selectEl.innerHTML = locales.map((locale) => (

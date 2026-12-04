@@ -23,7 +23,7 @@
 <p>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v0.9.0--rc1-f26d5b?style=flat-square&labelColor=161b26" alt="Version v0.9.0-rc1" /></a>
   <img src="https://img.shields.io/badge/Ren'Py_Base-8.5.2-60a5fa?style=flat-square&labelColor=161b26" alt="Ren'Py 8.5.2" />
-  <img src="https://img.shields.io/badge/i18n-EN_%7C_%E7%AE%80%E4%B8%AD_%7C_%E7%B9%81%E4%B8%AD-94a3b8?style=flat-square&labelColor=161b26" alt="Languages EN zh-CN zh-TW" />
+  <img src="https://img.shields.io/badge/i18n-EN_%7C_%E7%AE%80%E4%B8%AD_%7C_%E7%B9%81%E4%B8%AD_%7C_%E6%97%A5%E6%9C%AC%E8%AA%9E-94a3b8?style=flat-square&labelColor=161b26" alt="Languages EN zh-CN zh-TW ja" />
   <img src="https://img.shields.io/badge/verified-Unit_%2B_E2E_%2B_Ren'Py_Lint-34d399?style=flat-square&labelColor=161b26" alt="Verified with Unit, E2E and real Ren'Py lint" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT_(Fork)-cbd5e1?style=flat-square&labelColor=161b26" alt="MIT License" /></a>
 </p>
@@ -93,7 +93,7 @@ Ren'Py is one of the strongest visual novel engines ever built, yet staging spri
 | **Ren'Py Narrative Depth** | Full **NVL** stack with `nvl clear` before/after · **Speech Bubbles** (`kind=bubble`, `retain=True`, live draggable `bubble.tag_properties`) · **Dual Simultaneous Dialogue** (`multiple=2`) · 1-click **`label splashscreen`** starter · Cross-playthrough **`persistent.*`** variables · 5 zero-config **`AudioFilter`** presets (`Reverb`, `Phone`, `Muffled`, `Underwater`, `Highpass`) · `_("...")` translation-ready exports. |
 | **16:9 Stage & ATL Motion** | Floating PiP preview + Fullscreen Director modal · Real project asset streaming with ETag/Range support · LayeredImage & Live2D metadata · Reusable `transform` library · `camera` + `pause` + `window hide/show/auto` fidelity. |
 | **Unified GUI Studio** | Strict `init offset = -2 / -1 / 0` export (`02_ve_gui.rpy`) · 10 official screens + 15 WYSIWYG screen widgets + 6 templates · Visual `navigation` & `quick_menu` builders · Outlines editor · Real Ren'Py live screen preview & export. |
-| **Real Engine Loop & Safety** | Built-in local bridge with real **`renpy.exe lint`** mapped directly to node IDs (`# @ve:node=...`), 1-click **Play** and **Play from Node (`--warp`)**, legacy `options/gui/screens` importer with automatic backup, atomic writes + timestamped snapshots, **Porcelain Light (default) / Obsidian Dark theme with circular radial transition**, and 100% 3-locale UTF-8 UI (`en` / `zh-CN` / `zh-TW`). |
+| **Real Engine Loop & Safety** | Built-in local bridge with real **`renpy.exe lint`** mapped directly to node IDs (`# @ve:node=...`), 1-click **Play** and **Play from Node (`--warp`)**, legacy `options/gui/screens` importer with automatic backup, atomic writes + timestamped snapshots, **Porcelain Light (default) / Obsidian Dark theme with circular radial transition**, and 100% 4-locale UTF-8 UI (`en` / `zh-CN` / `zh-TW` / `ja`). |
 
 ---
 
@@ -133,7 +133,7 @@ python scripts/sync_visual_editor_runtime.py --check
 ### 3. Run the Full Verification Suite
 
 ```powershell
-# 1. Pure UTF-8 & 3-locale i18n parity check (1,792 keys x 3 locales)
+# 1. Pure UTF-8 & 4-locale i18n parity check (1,800 keys x 4 locales)
 python scripts/check_i18n.py
 
 # 2. ESM unit tests (Stage, GUI Studio, Workbench, v0.9 features)
@@ -198,7 +198,7 @@ flowchart LR
 
 - [x] **v0.7** — Floating 16:9 PiP Stage, Fullscreen Stage Director, ATL Keyframes & `matrixcolor`, Reusable Transforms, Camera & Pause, Multi-File Export, Atomic Snapshots
 - [x] **v0.8 / v0.8.2** — Unified Single-Canvas 3-Column GUI Studio (10 Official Screens, 6 Custom Templates, PNG Recolor, 4/8-Arg 9-Slice), Real Ren'Py `lint` Jump-to-Node & 1-Click Play, Multi-Select / Groups / Batch Script Import
-- [x] **v0.9 RC** — Speech Bubbles (Stage-Draggable), NVL + `nvl clear`, Dual `(multiple=2)` Dialogue, Splashscreen & Presplash, `persistent.*`, 5 AudioFilter Presets, Pure UTF-8 3-Locale i18n Parity, Built-in Showcase Project & 1-Click Patch Rollback
+- [x] **v0.9 RC** — Speech Bubbles (Stage-Draggable), NVL + `nvl clear`, Dual `(multiple=2)` Dialogue, Splashscreen & Presplash, `persistent.*`, 5 AudioFilter Presets, Pure UTF-8 4-Locale i18n Parity (`en` / `zh-CN` / `zh-TW` / `ja`), Built-in Showcase Project & 1-Click Patch Rollback
 - [ ] **v1.0.0 GA** — Community RC feedback polish, finalized user guide, and official `v1.0.0` Full & Patch releases
 
 ---

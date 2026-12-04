@@ -125,6 +125,22 @@ export class UnifiedGuiStudio {
     return (window.visualEditorI18n?.getLocale?.() || "en").startsWith("zh");
   }
 
+  isJa() {
+    return (window.visualEditorI18n?.getLocale?.() || "en") === "ja";
+  }
+
+  _tr(zh, ja, en) {
+    if (this.isZh()) return zh;
+    if (this.isJa()) return ja;
+    return en;
+  }
+
+  _pickLabel(item) {
+    if (this.isZh() && item.labelZh) return item.labelZh;
+    if (this.isJa() && item.labelJa) return item.labelJa;
+    return item.label;
+  }
+
   getActivePreviewTarget() {
     if (this.mode === "custom") {
       return this._getActiveCustomScreen()?.name || "say";
@@ -259,6 +275,7 @@ export class UnifiedGuiStudio {
       guiStudio: this.guiStudio,
       assetLoader: this.assetLoader,
       isZh: () => this.isZh(),
+      isJa: () => this.isJa(),
       getArtCat: () => this.activeArtCat,
       setArtCat: (cat) => { this.activeArtCat = cat; },
       getCacheBust: () => this._cacheBust,
@@ -381,7 +398,9 @@ export class UnifiedGuiStudio {
   }
 
   openTemplateModal() {
-    const isZh = this.isZh();
+    const loc = window.visualEditorI18n?.getLocale?.() || "en";
+    const isZh = loc.startsWith("zh");
+    const isJa = loc === "ja";
     this.tplBackdropEl.querySelector("#gsTplTitle").textContent = gt("gui.studio.tpl_title");
     this.tplBackdropEl.querySelector("#gsTplSub").textContent = gt("gui.studio.tpl_subtitle");
     this.tplBackdropEl.querySelector("#gsTplCloseBtn").textContent = gt("gui.ns.cancel");
@@ -392,8 +411,8 @@ export class UnifiedGuiStudio {
         <div class="ve-gs-tpl-preview ve-gs-tpl-thumb-${tpl.id}">
           ${this._buildTemplateThumbSvg(tpl.id)}
         </div>
-        <strong>${isZh ? tpl.nameZh : tpl.nameEn}</strong>
-        <p>${isZh ? tpl.descZh : tpl.descEn}</p>
+        <strong>${isZh ? tpl.nameZh : (isJa && tpl.nameJa ? tpl.nameJa : tpl.nameEn)}</strong>
+        <p>${isZh ? tpl.descZh : (isJa && tpl.descJa ? tpl.descJa : tpl.descEn)}</p>
       </button>
     `).join("");
 
@@ -859,7 +878,7 @@ export class UnifiedGuiStudio {
       const elements = getScreenElements(this.activeOfficialScreen, m);
       this.layersListEl.innerHTML = elements.map((el) => `
         <button type="button" class="ve-vc-layer-btn ${el.id === this.selectedOfficialElId ? "is-active" : ""}" data-gs-off-el="${el.id}">
-          <span>${isZh ? el.labelZh : el.label}</span>
+          <span>${this._pickLabel(el)}</span>
           <code>${Math.round(el.rect.w)}×${Math.round(el.rect.h)}</code>
         </button>
       `).join("");
@@ -966,13 +985,13 @@ export class UnifiedGuiStudio {
       <div class="ve-gs-tb-custom-top">
         <div class="ve-gs-widget-bar">
           ${PRIMARY_WIDGET_TOOLS.map((w) => `
-            <button type="button" class="ve-gs-wbtn" data-gs-add="${w.type}" title="${w.type}">+ ${isZh ? w.labelZh : w.label}</button>
+            <button type="button" class="ve-gs-wbtn" data-gs-add="${w.type}" title="${w.type}">+ ${this._pickLabel(w)}</button>
           `).join("")}
           <div class="ve-gs-more-wrap">
             <button type="button" id="gsMoreWidgetsBtn" class="ve-gs-wbtn">${gt("gui.studio.more_widgets")}</button>
             <div id="gsMoreMenu" class="ve-gs-more-menu hidden">
               ${MORE_WIDGET_TOOLS.map((w) => `
-                <button type="button" data-gs-add="${w.type}">${isZh ? w.labelZh : w.label} <code>${w.type}</code></button>
+                <button type="button" data-gs-add="${w.type}">${this._pickLabel(w)} <code>${w.type}</code></button>
               `).join("")}
             </div>
           </div>
@@ -1342,9 +1361,11 @@ export class UnifiedGuiStudio {
         // Protect flow children from accidental absolute xpos/ypos corruption!
         if (!resizeDir && flowChild) {
           this.guiStudio.setStatus(
-            this.isZh()
-              ? "该控件在流式容器中自动排列：可用 ↑/↓ 调整顺序，或在右侧点击「转为自由定位」。"
-              : "Widget is inside a flow container — use ↑/↓ to reorder or click 'Switch to Free Position'.",
+            this._tr(
+              "该控件在流式容器中自动排列：可用 ↑/↓ 调整顺序，或在右侧点击「转为自由定位」。",
+              "このウィジェットはフローコンテナ内で自動整列されます。↑/↓ で順序変更するか、右パネルの「自由配置に切替」をクリックしてください。",
+              "Widget is inside a flow container — use ↑/↓ to reorder or click 'Switch to Free Position'.",
+            ),
           );
           return;
         }
@@ -1606,21 +1627,21 @@ export class UnifiedGuiStudio {
 
         ${hasFlowParent ? `
           <div class="ve-gs-flow-banner">
-            <span>${flowChild ? gt("gui.studio.flow_badge", { parent: found.parent.type }) : (isZh ? "已转为自由定位" : "Free-positioned child")}</span>
+            <span>${flowChild ? gt("gui.studio.flow_badge", { parent: found.parent.type }) : this._tr("已转为自由定位", "自由配置の子要素", "Free-positioned child")}</span>
             <button type="button" id="gsTogglePosModeBtn" class="secondary ve-qt-mini-btn">${gt(flowChild ? "gui.studio.switch_free" : "gui.studio.switch_flow")}</button>
           </div>
         ` : ""}
 
         <div class="ve-qt-grid-2">
-          <label class="ve-qt-field"><span>${isZh ? "图层名称" : "Layer Name"}</span><input id="gsPropTitle" type="text" value="${esc(n.title || "")}" /></label>
+          <label class="ve-qt-field"><span>${this._tr("图层名称", "レイヤー名", "Layer Name")}</span><input id="gsPropTitle" type="text" value="${esc(n.title || "")}" /></label>
           <label class="ve-qt-field"><span>Style</span><input id="gsPropStyle" type="text" value="${esc(n.style || "")}" placeholder="auto" /></label>
         </div>
 
         ${showText ? `
           <div class="ve-gs-group">
             <label class="ve-qt-field">
-              <span>${isZh ? "显示文字（直接输入）" : "Text Content"}</span>
-              <input id="gsPropTextPlain" type="text" value="${esc(plainText)}" placeholder="${isZh ? "例如：开始游戏" : "e.g. Start Game"}" />
+              <span>${this._tr("显示文字（直接输入）", "表示テキスト（直接入力）", "Text Content")}</span>
+              <input id="gsPropTextPlain" type="text" value="${esc(plainText)}" placeholder="${this._tr("例如：开始游戏", "例：ゲーム開始", "e.g. Start Game")}" />
             </label>
             <label class="ve-qt-check-field ve-qt-subcheck">
               <input id="gsPropTextRawCheck" type="checkbox" ${!isLitText ? "checked" : ""} />
@@ -1632,19 +1653,19 @@ export class UnifiedGuiStudio {
         ${showDisp ? `
           <div class="ve-gs-group">
             <label class="ve-qt-field">
-              <span>${isZh ? "选择项目图片" : "Project Image"}</span>
+              <span>${this._tr("选择项目图片", "プロジェクト画像", "Project Image")}</span>
               <select id="gsPropDispPick">
-                <option value="">— ${isZh ? "从 game/ 选择图片" : "choose from game/"} —</option>
+                <option value="">— ${this._tr("从 game/ 选择图片", "game/ から画像を選択", "choose from game/")} —</option>
                 ${images.slice(0, 80).map((img) => `<option value="${esc(img.path)}" ${stripRenpyQuotes(n.displayable) === img.path ? "selected" : ""}>${esc(img.path)}</option>`).join("")}
               </select>
             </label>
             <label class="ve-qt-field">
-              <span>${isZh ? "图片路径" : "Displayable Path"}</span>
+              <span>${this._tr("图片路径", "画像パス", "Displayable Path")}</span>
               <input id="gsPropDisp" type="text" value="${esc(n.displayable || "")}" placeholder='"gui/frame.png"' />
             </label>
             ${n.type === "imagebutton" ? `
               <label class="ve-qt-field">
-                <span>${isZh ? "悬停图片" : "Hover Image"}</span>
+                <span>${this._tr("悬停图片", "ホバー画像", "Hover Image")}</span>
                 <input id="gsPropHoverDisp" type="text" value="${esc(n.hoverDisplayable || "")}" placeholder='"gui/button/hover_background.png"' />
               </label>
             ` : ""}
@@ -1653,38 +1674,38 @@ export class UnifiedGuiStudio {
 
         ${showGrid ? `
           <div class="ve-qt-grid-2">
-            <label class="ve-qt-field"><span>${isZh ? "列数" : "Columns"}</span><input id="gsPropCols" type="number" min="1" max="12" value="${esc(n.gridColumns || "2")}" /></label>
-            <label class="ve-qt-field"><span>${isZh ? "行数" : "Rows"}</span><input id="gsPropRows" type="number" min="1" max="12" value="${esc(n.gridRows || "2")}" /></label>
+            <label class="ve-qt-field"><span>${this._tr("列数", "列数", "Columns")}</span><input id="gsPropCols" type="number" min="1" max="12" value="${esc(n.gridColumns || "2")}" /></label>
+            <label class="ve-qt-field"><span>${this._tr("行数", "行数", "Rows")}</span><input id="gsPropRows" type="number" min="1" max="12" value="${esc(n.gridRows || "2")}" /></label>
           </div>
         ` : ""}
 
         <div class="ve-gs-group">
-          <div class="ve-qt-card-title">${isZh ? "位置、尺寸与间距" : "Layout & Size"}</div>
+          <div class="ve-qt-card-title">${this._tr("位置、尺寸与间距", "配置・サイズ・余白", "Layout & Size")}</div>
           <div class="ve-qt-grid-2">
             <label class="ve-qt-field"><span>X (xpos)</span><input data-gs-pkey="xpos" type="text" value="${esc(props.xpos || "")}" ${flowChild ? "disabled placeholder='auto'" : "placeholder='auto'"} /></label>
             <label class="ve-qt-field"><span>Y (ypos)</span><input data-gs-pkey="ypos" type="text" value="${esc(props.ypos || "")}" ${flowChild ? "disabled placeholder='auto'" : "placeholder='auto'"} /></label>
-            <label class="ve-qt-field"><span>${isZh ? "宽度" : "Width"}</span><input data-gs-pkey="xsize" type="text" value="${esc(props.xsize || "")}" placeholder="auto" /></label>
-            <label class="ve-qt-field"><span>${isZh ? "高度" : "Height"}</span><input data-gs-pkey="ysize" type="text" value="${esc(props.ysize || "")}" placeholder="auto" /></label>
-            <label class="ve-qt-field"><span>${isZh ? "左右内边距" : "Pad X"}</span><input id="gsPadX" type="number" min="0" max="200" value="${pad.x}" /></label>
-            <label class="ve-qt-field"><span>${isZh ? "上下内边距" : "Pad Y"}</span><input id="gsPadY" type="number" min="0" max="200" value="${pad.y}" /></label>
+            <label class="ve-qt-field"><span>${this._tr("宽度", "幅", "Width")}</span><input data-gs-pkey="xsize" type="text" value="${esc(props.xsize || "")}" placeholder="auto" /></label>
+            <label class="ve-qt-field"><span>${this._tr("高度", "高さ", "Height")}</span><input data-gs-pkey="ysize" type="text" value="${esc(props.ysize || "")}" placeholder="auto" /></label>
+            <label class="ve-qt-field"><span>${this._tr("左右内边距", "左右パディング", "Pad X")}</span><input id="gsPadX" type="number" min="0" max="200" value="${pad.x}" /></label>
+            <label class="ve-qt-field"><span>${this._tr("上下内边距", "上下パディング", "Pad Y")}</span><input id="gsPadY" type="number" min="0" max="200" value="${pad.y}" /></label>
             ${["vbox", "hbox", "grid"].includes(n.type) ? `
-              <label class="ve-qt-field"><span>${isZh ? "子项间距" : "Spacing"}</span><input data-gs-pkey="spacing" type="number" min="0" max="120" value="${esc(props.spacing || "12")}" /></label>
+              <label class="ve-qt-field"><span>${this._tr("子项间距", "要素間隔", "Spacing")}</span><input data-gs-pkey="spacing" type="number" min="0" max="120" value="${esc(props.spacing || "12")}" /></label>
             ` : ""}
           </div>
         </div>
 
         <div class="ve-gs-group">
-          <div class="ve-qt-card-title">${isZh ? "外观配色" : "Appearance"}</div>
+          <div class="ve-qt-card-title">${this._tr("外观配色", "外観・カラー", "Appearance")}</div>
           <div class="ve-qt-grid-2">
             <label class="ve-qt-color-item">
-              <span>${isZh ? "背景颜色" : "BG Color"}</span>
+              <span>${this._tr("背景颜色", "背景色", "BG Color")}</span>
               <div class="ve-qt-color-row">
                 <input id="gsBgColor" type="color" value="${bgParsed.hex}" />
                 <input id="gsBgAlpha" type="range" min="0" max="100" value="${bgParsed.alpha}" title="Opacity" />
               </div>
             </label>
             <label class="ve-qt-color-item">
-              <span>${isZh ? "文字颜色 / 字号" : "Text Color / Size"}</span>
+              <span>${this._tr("文字颜色 / 字号", "文字色 / サイズ", "Text Color / Size")}</span>
               <div class="ve-qt-color-row">
                 <input id="gsTextColor" type="color" value="${colorHex}" />
                 <input data-gs-pkey="size" type="number" min="10" max="120" value="${esc(props.size || "")}" placeholder="24" />
@@ -1692,9 +1713,9 @@ export class UnifiedGuiStudio {
             </label>
           </div>
           <label class="ve-qt-field">
-            <span>${isZh ? "背景图片（可选，留空用纯色）" : "Background Image (optional)"}</span>
+            <span>${this._tr("背景图片（可选，留空用纯色）", "背景画像（任意・空欄で単色）", "Background Image (optional)")}</span>
             <select id="gsBgImagePick">
-              <option value="">— ${isZh ? "使用背景纯色 / 透明" : "Solid color / none"} —</option>
+              <option value="">— ${this._tr("使用背景纯色 / 透明", "背景単色 / 透過を使用", "Solid color / none")} —</option>
               ${images.slice(0, 80).map((img) => `<option value="${esc(img.path)}" ${bgRaw === img.path ? "selected" : ""}>${esc(img.path)}</option>`).join("")}
             </select>
           </label>
@@ -1702,22 +1723,22 @@ export class UnifiedGuiStudio {
 
         ${showAction ? `
           <div class="ve-gs-group">
-            <div class="ve-qt-card-title">${isZh ? "点击行为 (Action)" : "Click Action"}</div>
+            <div class="ve-qt-card-title">${this._tr("点击行为 (Action)", "クリックアクション (Action)", "Click Action")}</div>
             <label class="ve-qt-field">
-              <span>${isZh ? "动作类型" : "Action"}</span>
+              <span>${this._tr("动作类型", "アクション種別", "Action")}</span>
               <select id="gsActionKind">
-                ${ACTION_PRESETS.map((a) => `<option value="${a.value}" ${(n.actionKind || "none") === a.value ? "selected" : ""}>${isZh ? a.labelZh : a.label}</option>`).join("")}
+                ${ACTION_PRESETS.map((a) => `<option value="${a.value}" ${(n.actionKind || "none") === a.value ? "selected" : ""}>${this._pickLabel(a)}</option>`).join("")}
               </select>
             </label>
             ${n.actionKind && n.actionKind !== "none" && n.actionKind !== "raw" && !["Return", "Start", "Quit"].includes(n.actionKind) ? `
               <label class="ve-qt-field">
-                <span>${isZh ? "参数" : "Arguments"}</span>
+                <span>${this._tr("参数", "引数", "Arguments")}</span>
                 <input id="gsActionArgs" type="text" value="${esc(n.actionArgs || "")}" placeholder='"preferences"' spellcheck="false" />
               </label>
             ` : ""}
             ${n.actionKind === "raw" ? `
               <label class="ve-qt-field">
-                <span>${isZh ? "自定义 Action 表达式" : "Raw Action"}</span>
+                <span>${this._tr("自定义 Action 表达式", "カスタム Action 式", "Raw Action")}</span>
                 <input id="gsActionRaw" type="text" value="${esc(n.actionRaw || "")}" placeholder='[SetVariable("x", 1), Return()]' spellcheck="false" />
               </label>
             ` : ""}
@@ -1727,7 +1748,7 @@ export class UnifiedGuiStudio {
         ${showBar ? `
           <div class="ve-gs-group">
             <label class="ve-qt-field">
-              <span>${isZh ? "数值绑定 (Value)" : "Bar Value"}</span>
+              <span>${this._tr("数值绑定 (Value)", "値バインディング (Value)", "Bar Value")}</span>
               <input id="gsValueRaw" type="text" value="${esc(n.valueRaw || "StaticValue(72, 100)")}" placeholder="StaticValue(72, 100)" spellcheck="false" />
             </label>
           </div>

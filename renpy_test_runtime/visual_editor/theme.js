@@ -37,6 +37,8 @@
 
     document.querySelectorAll("[data-theme-toggle]").forEach((btn) => {
       btn.setAttribute("aria-pressed", String(isDark));
+      btn.dataset.i18nTitle = key;
+      btn.dataset.i18nAriaLabel = key;
       btn.setAttribute("title", finalLabel);
       btn.setAttribute("aria-label", finalLabel);
       btn.dataset.themeState = activeTheme;

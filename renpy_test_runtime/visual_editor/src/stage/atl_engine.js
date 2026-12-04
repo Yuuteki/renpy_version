@@ -96,6 +96,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Slide In (Left)",
     labelZh: "左侧滑入",
+    labelJa: "左からスライドイン",
     defaultDuration: 0.48,
     defaultWarper: "easeout_quad",
     build(base, { duration, intensity, warper }) {
@@ -116,6 +117,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Slide In (Right)",
     labelZh: "右侧滑入",
+    labelJa: "右からスライドイン",
     defaultDuration: 0.48,
     defaultWarper: "easeout_quad",
     build(base, { duration, intensity, warper }) {
@@ -136,6 +138,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Rise From Bottom",
     labelZh: "底部升起",
+    labelJa: "下から浮上",
     defaultDuration: 0.45,
     defaultWarper: "easeout_cubic",
     build(base, { duration, intensity, warper }) {
@@ -156,6 +159,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Fade & Zoom In",
     labelZh: "淡入放大",
+    labelJa: "フェード＆ズームイン",
     defaultDuration: 0.42,
     defaultWarper: "easeout_quad",
     build(base, { duration, intensity, warper }) {
@@ -178,6 +182,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Slide Out (Left)",
     labelZh: "向左滑出",
+    labelJa: "左へスライドアウト",
     defaultDuration: 0.42,
     defaultWarper: "easein_quad",
     build(base, { duration, intensity, warper }) {
@@ -197,6 +202,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Slide Out (Right)",
     labelZh: "向右滑出",
+    labelJa: "右へスライドアウト",
     defaultDuration: 0.42,
     defaultWarper: "easein_quad",
     build(base, { duration, intensity, warper }) {
@@ -216,6 +222,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Fade Out",
     labelZh: "渐隐退场",
+    labelJa: "フェードアウト",
     defaultDuration: 0.35,
     defaultWarper: "easeout",
     build(_base, { duration, warper }) {
@@ -236,6 +243,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Nod",
     labelZh: "点头确认",
+    labelJa: "うなずく",
     defaultDuration: 0.36,
     defaultWarper: "ease",
     build(base, { duration, intensity, warper }) {
@@ -257,6 +265,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Surprise Hop",
     labelZh: "惊讶小跳",
+    labelJa: "驚きジャンプ",
     defaultDuration: 0.34,
     defaultWarper: "easeout_quad",
     build(base, { duration, intensity }) {
@@ -279,6 +288,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Impact Shake",
     labelZh: "受击抖动",
+    labelJa: "衝撃シェイク",
     defaultDuration: 0.32,
     defaultWarper: "linear",
     build(base, { duration, intensity }) {
@@ -303,6 +313,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Step Closer",
     labelZh: "凑近镜头",
+    labelJa: "一歩近づく",
     defaultDuration: 0.45,
     defaultWarper: "easeout_cubic",
     build(base, { duration, intensity, warper }) {
@@ -323,6 +334,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Breathing Loop",
     labelZh: "轻微呼吸循环",
+    labelJa: "呼吸ループ",
     defaultDuration: 2.4,
     defaultWarper: "ease",
     build(base, { duration, intensity }) {
@@ -344,6 +356,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Dim (Not Speaking)",
     labelZh: "非说话变暗",
+    labelJa: "非発話ディム",
     defaultDuration: 0.25,
     defaultWarper: "ease",
     build(_base, { duration, intensity, warper }) {
@@ -372,6 +385,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "sprite",
     label: "Highlight Speaker",
     labelZh: "聚焦提亮复位",
+    labelJa: "話者ハイライト復帰",
     defaultDuration: 0.22,
     defaultWarper: "easeout_quad",
     build(base, { duration, intensity, warper }) {
@@ -400,6 +414,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "both",
     label: "Flashback Sepia",
     labelZh: "回忆泛黄滤镜",
+    labelJa: "回想セピア調",
     defaultDuration: 0.6,
     defaultWarper: "ease",
     build(_base, { duration, intensity, warper }) {
@@ -429,6 +444,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "camera",
     label: "Camera Push In",
     labelZh: "镜头推进特写",
+    labelJa: "カメラズームイン",
     defaultDuration: 0.8,
     defaultWarper: "easeout_cubic",
     build(base, { duration, intensity, warper }) {
@@ -448,6 +464,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "camera",
     label: "Camera Pull Back",
     labelZh: "镜头拉远复位",
+    labelJa: "カメラズームアウト",
     defaultDuration: 0.8,
     defaultWarper: "easeout_cubic",
     build(_base, { duration, warper }) {
@@ -466,6 +483,7 @@ export const MOTION_PRESETS = Object.freeze([
     scope: "camera",
     label: "Camera Shake",
     labelZh: "镜头震动",
+    labelJa: "カメラシェイク",
     defaultDuration: 0.35,
     defaultWarper: "linear",
     build(base, { duration, intensity }) {

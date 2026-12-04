@@ -241,6 +241,7 @@ export function renderOfficialElementInspector(hostEl, ctx, m, el) {
   }
   const state = ctx.guiStudio.getState();
   const isZh = ctx.isZh();
+  const isJa = Boolean(ctx.isJa?.());
   const sliders = [];
   const toggles = [];
   const selects = [];
@@ -400,7 +401,7 @@ export function renderOfficialElementInspector(hostEl, ctx, m, el) {
     <div class="ve-gs-panel-stack">
       <div class="ve-vc-insp-head">
         <div>
-          <div class="ve-vc-insp-title">${isZh ? el.labelZh : el.label}</div>
+          <div class="ve-vc-insp-title">${isZh ? el.labelZh : (isJa && el.labelJa ? el.labelJa : el.label)}</div>
           <div class="ve-vc-insp-meta">X:${Math.round(el.rect.x)} Y:${Math.round(el.rect.y)} · ${Math.round(el.rect.w)}×${Math.round(el.rect.h)}px</div>
         </div>
         ${el.imageSlot ? `<button type="button" id="vcReplaceSlotBtn" class="secondary ve-qt-mini-btn">${gt("gui.qt.upload_img")}</button>` : ""}

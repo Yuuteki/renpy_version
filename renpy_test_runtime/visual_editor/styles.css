@@ -43,7 +43,7 @@
   color-scheme: light;
 
   /* Typography */
-  --font-sans: "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "IBM Plex Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, monospace;
 
   /* Porcelain Studio Light Surfaces */

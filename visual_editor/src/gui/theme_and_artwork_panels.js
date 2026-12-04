@@ -77,6 +77,8 @@ export function renderGlobalThemePanel(hostEl, ctx, m) {
   const state = ctx.guiStudio.getState();
   if (!state) return;
   const isZh = ctx.isZh();
+  const isJa = Boolean(ctx.isJa?.());
+  const pickName = (item) => (isZh ? item.nameZh : (isJa && item.nameJa ? item.nameJa : item.nameEn));
   const resKey = `${m.W}x${m.H}`;
   const resSelectVal = RESOLUTION_PRESETS.some((p) => p.value === resKey) ? resKey : "custom";
   const rawWin = stripRenpyQuotes(getConfigVarRaw(state, "window") || "auto").toLowerCase();
@@ -104,7 +106,7 @@ export function renderGlobalThemePanel(hostEl, ctx, m) {
           ${QUICK_THEME_PRESETS.map((p) => `
             <button type="button" class="ve-qt-preset-btn" data-preset-id="${p.id}">
               <span class="ve-qt-swatches">${p.swatches.map((c) => `<i style="background:${c}"></i>`).join("")}</span>
-              <span>${isZh ? p.nameZh : p.nameEn}</span>
+              <span>${pickName(p)}</span>
             </button>
           `).join("")}
         </div>
@@ -241,7 +243,7 @@ export function renderGlobalThemePanel(hostEl, ctx, m) {
     btn.addEventListener("click", () => {
       const applied = applyQuickThemePreset(ctx.guiStudio.getState(), btn.dataset.presetId);
       if (applied) {
-        ctx.guiStudio.saveProjectState(`Applied preset "${isZh ? applied.nameZh : applied.nameEn}".`);
+        ctx.guiStudio.saveProjectState(`Applied preset "${pickName(applied)}".`);
         ctx.renderAll();
       }
     });
@@ -261,7 +263,9 @@ export function renderGlobalThemePanel(hostEl, ctx, m) {
       ctx.guiStudio.setStatus(
         isZh
           ? `已按当前配色重绘 ${written} 张 GUI PNG${skipped ? `（保留 ${skipped} 张手动上传贴图）` : ""}。`
-          : `Regenerated ${written} themed GUI PNGs${skipped ? ` (kept ${skipped} custom)` : ""}.`,
+          : isJa
+            ? `現在の配色で GUI PNG を ${written} 枚再生成しました${skipped ? `（手動アップロード ${skipped} 枚を保持）` : ""}。`
+            : `Regenerated ${written} themed GUI PNGs${skipped ? ` (kept ${skipped} custom)` : ""}.`,
       );
     } catch (err) {
       console.error(err);
@@ -394,6 +398,7 @@ export function renderArtworkLibraryPanel(hostEl, ctx) {
   const state = ctx.guiStudio.getState();
   if (!state) return;
   const isZh = ctx.isZh();
+  const isJa = Boolean(ctx.isJa?.());
   const activeCat = ctx.getArtCat();
   const customPaths = new Set(Array.isArray(state?.gui?.visualMeta?.customUploadedPaths) ? state.gui.visualMeta.customUploadedPaths : []);
   const slots = CORE_GUI_ARTWORK_SLOTS.filter((s) => s.cat === activeCat);
@@ -417,7 +422,7 @@ export function renderArtworkLibraryPanel(hostEl, ctx) {
                 ${url ? "" : "<span>—</span>"}
               </div>
               <div class="ve-qt-art-info">
-                <strong>${isZh ? slot.labelZh : slot.labelEn}${isCustom ? ' <em class="ve-qt-custom-tag">Custom</em>' : ""}</strong>
+                <strong>${isZh ? slot.labelZh : (isJa && slot.labelJa ? slot.labelJa : slot.labelEn)}${isCustom ? ' <em class="ve-qt-custom-tag">Custom</em>' : ""}</strong>
                 <code class="ve-qt-art-path">${slot.path}</code>
                 <div class="ve-qt-art-actions">
                   <button type="button" class="secondary ve-qt-mini-btn" data-art-replace="${slot.path}">${gt("gui.qt.upload_img")}</button>

@@ -323,6 +323,42 @@ try {
     assert.equal(rightClickDelete.achievement.menuLabel, "删除成就");
     assert.equal(rightClickDelete.definition.menuLabel, "删除定义");
 
+    // 8. Japanese (ja) locale switch updates topbar, HUD, theme tooltip & context menu cleanly
+    const jaCheck = await cdp.evalJson(`
+      const sel = document.getElementById("studioLocaleSelect");
+      sel.value = "ja";
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 200));
+
+      const api = window.__renpyStudio;
+      api.setSidebarSection("variablesSection");
+      await new Promise((r) => setTimeout(r, 80));
+      const varCard = document.querySelector("#variableList .character-card");
+      let varMenuLabel = "";
+      if (varCard) {
+        varCard.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 160, clientY: 220 }));
+        await new Promise((r) => setTimeout(r, 60));
+        varMenuLabel = document.getElementById("contextDeleteResourceLabel")?.textContent?.trim() || "";
+        document.body.click();
+      }
+      return {
+        locale: window.visualEditorI18n?.getLocale?.(),
+        docLang: document.documentElement.lang,
+        splashBtnText: document.getElementById("newSplashscreenButton")?.textContent?.trim(),
+        themeTitle: document.getElementById("studioThemeToggleButton")?.getAttribute("title"),
+        lintBtnText: document.getElementById("studioLintButton")?.textContent?.trim(),
+        runBtnText: document.getElementById("studioRunGameButton")?.textContent?.trim(),
+        varMenuLabel,
+      };
+    `);
+    assert.equal(jaCheck.locale, "ja");
+    assert.equal(jaCheck.docLang, "ja");
+    assert.equal(jaCheck.splashBtnText, "+ スプラッシュ");
+    assert.equal(jaCheck.themeTitle, "ダークモードに切り替え");
+    assert.equal(jaCheck.lintBtnText, "構文チェック");
+    assert.equal(jaCheck.runBtnText, "テスト実行");
+    assert.equal(jaCheck.varMenuLabel, "変数を削除");
+
     assert.equal(pageErrors.length, 0, `Unexpected browser JS exceptions: ${pageErrors.join(" | ")}`);
     cdp.close();
     console.log("ALL_V09_E2E_PASSED");

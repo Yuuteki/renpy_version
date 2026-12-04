@@ -118,6 +118,45 @@ export const WORKBENCH_I18N = {
     "wb.asset.play": "試聽音訊",
     "wb.asset.stop": "停止試聽",
   },
+  ja: {
+    "wb.hud.lint": "構文チェック",
+    "wb.hud.lint_title": "Ren'Py 実機 lint を実行してエラー箇所のノードへ移動",
+    "wb.hud.run": "テスト実行",
+    "wb.hud.run_title": "保存・エクスポートして Ren'Py 実機でゲームを起動",
+    "wb.context.play_here": "このノードからテスト再生",
+    "wb.lint.title": "Ren'Py Lint 診断レポート",
+    "wb.lint.running": "Ren'Py lint を実行中...",
+    "wb.lint.passed": "Ren'Py lint でエラーは見つかりませんでした。",
+    "wb.lint.summary": "エラー {errors} 件、警告 {warnings} 件",
+    "wb.lint.rerun": "再チェック",
+    "wb.lint.jump": "ノードへ移動",
+    "wb.lint.close": "閉じる",
+
+    "wb.canvas.marquee": "範囲選択 (V または Shift+ドラッグ)",
+    "wb.canvas.add_group": "コメントグループ枠を追加",
+    "wb.canvas.script_import": "シナリオ一括インポート (テキスト / Markdown)",
+
+    "wb.batch.selected": "{count} 件を選択中",
+    "wb.batch.align_left": "左揃え",
+    "wb.batch.align_top": "上揃え",
+    "wb.batch.distribute": "水平に整列",
+    "wb.batch.group": "グループ化",
+    "wb.batch.copy": "コピー",
+    "wb.batch.delete": "削除",
+
+    "wb.import.title": "シナリオテキストを一括インポート",
+    "wb.import.subtitle": "プレーンテキストや Markdown（話者：セリフ）を貼り付けると既存キャラを自動照合してノード列を生成します。",
+    "wb.import.placeholder": "アイリーン：おはよう！出発の準備はできた？\nナレーター：朝の光が机に差し込んでいた。\nアイリーン：中庭に行ってみよう。",
+    "wb.import.auto_create": "未定義キャラクターを自動作成",
+    "wb.import.connect_selected": "現在選択中のノードの後ろに接続",
+    "wb.import.detected": "{count} 件のセリフブロックを検出",
+    "wb.import.generate": "ブロックを一括生成",
+    "wb.import.cancel": "キャンセル",
+
+    "wb.asset.drop_hint": "キャンバスへドロップしてブロック作成",
+    "wb.asset.play": "試聴",
+    "wb.asset.stop": "停止",
+  },
 };
 
 export function registerWorkbenchI18n() {

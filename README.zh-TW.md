@@ -23,7 +23,7 @@
 <p>
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/版本-v0.9.0--rc1-f26d5b?style=flat-square&labelColor=161b26" alt="版本 v0.9.0-rc1" /></a>
   <img src="https://img.shields.io/badge/Ren'Py_基底-8.5.2-60a5fa?style=flat-square&labelColor=161b26" alt="Ren'Py 8.5.2" />
-  <img src="https://img.shields.io/badge/多語言-EN_%7C_%E7%AE%80%E4%B8%AD_%7C_%E7%B9%81%E4%B8%AD-94a3b8?style=flat-square&labelColor=161b26" alt="三語介面" />
+  <img src="https://img.shields.io/badge/多語言-EN_%7C_%E7%AE%80%E4%B8%AD_%7C_%E7%B9%81%E4%B8%AD_%7C_%E6%97%A5%E6%9C%AC%E8%AA%9E-94a3b8?style=flat-square&labelColor=161b26" alt="四語介面" />
   <img src="https://img.shields.io/badge/自動化驗證-單元_%2B_E2E_%2B_真機_Lint-34d399?style=flat-square&labelColor=161b26" alt="全量自動化驗證" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/授權條款-MIT_(Fork)-cbd5e1?style=flat-square&labelColor=161b26" alt="MIT 授權" /></a>
 </p>
@@ -93,7 +93,7 @@ Ren'Py 是極其成熟強大的視覺小說引擎，但調整立繪站位、手�
 | **Ren'Py 高頻敘事特性** | 完整 **NVL** 堆疊與句前/句後 `nvl clear` · **對話氣泡**（`kind=bubble`、`retain=True`、舞台拖曳 `bubble.tag_properties`） · **雙人同屏對話**（`multiple=2`） · 一鍵建立 **`label splashscreen`** · 跨周目 **`persistent.*`** 持久變數 · 5 套零設定 **`AudioFilter`** 音訊濾鏡（回憶混響、電話通訊、門外悶音、水下夢境、廣播高通） · 自動包裹 `_("...")` 相容官方多語言翻譯。 |
 | **16:9 舞台與 ATL 演出** | 懸浮畫中畫預覽 + 全螢幕舞台導演模式 · 本地專案資源串流載入（支援 ETag/Range） · LayeredImage 與 Live2D 屬性設定 · 可重用 `transform` 庫 · 真實還原 `camera`、`pause` 與 `window hide/show/auto`。 |
 | **一體化 GUI 設計器** | 嚴格 `init offset = -2 / -1 / 0` 匯出（`02_ve_gui.rpy`） · 10 大官方介面 + 15 種自由拼裝元件 + 6 套範本 · 視覺化 `navigation` 導覽與 `quick_menu` 快捷列編輯器 · 台詞描邊/陰影設定 · 頂欄一鍵真機介面預覽與獨立匯出。 |
-| **真引擎聯調與工程安全** | 內建本地驗證橋接服務，真實 **`renpy.exe lint`** 錯誤精準定位至節點（`# @ve:node=...`）、一鍵**試玩**與**從此節點試玩（`--warp`）**、舊專案 `options/gui/screens` 匯入與自動備份、原子寫入與歷史快照還原、**預設素瓷淺色 / 深色主題徑向擴散動效切換**，以及 100% 純 UTF-8 三語介面（繁中 / 簡中 / 英文）。 |
+| **真引擎聯調與工程安全** | 內建本地驗證橋接服務，真實 **`renpy.exe lint`** 錯誤精準定位至節點（`# @ve:node=...`）、一鍵**試玩**與**從此節點試玩（`--warp`）**、舊專案 `options/gui/screens` 匯入與自動備份、原子寫入與歷史快照還原、**預設素瓷淺色 / 深色主題徑向擴散動效切換**，以及 100% 純 UTF-8 四語介面（繁中 / 簡中 / 英文 / 日語）。 |
 
 ---
 
@@ -133,7 +133,7 @@ python scripts/sync_visual_editor_runtime.py --check
 ### 3. 執行全量自動化測試
 
 ```powershell
-# 1. 純 UTF-8 與三語詞典 100% 一致性檢查（1,792 個 key × 3 語種）
+# 1. 純 UTF-8 與四語詞典 100% 一致性檢查（1,800 個 key × 4 語種）
 python scripts/check_i18n.py
 
 # 2. 前端模組單元測試（舞台、GUI 設計器、工作台、v0.9 特性）
@@ -185,7 +185,7 @@ flowchart LR
 | [`launcher/game/visual_editor_bridge.py`](launcher/game/visual_editor_bridge.py) | 本地驗證 HTTP 橋接服務、媒體串流服務、原子快照、舊專案 `.rpy` 匯入器與真實 Ren'Py `lint` / `--warp` 調度器。 |
 | [`launcher/game/front_page.rpy`](launcher/game/front_page.rpy) & [`project.rpy`](launcher/game/project.rpy) | Ren'Py Launcher 入口按鈕與專案級工作階段整合。 |
 | [`examples/visual_editor_showcase/`](examples/visual_editor_showcase/README.md) | 開箱即玩的內建官方範例專案，完整涵蓋 v0.7–v0.9 能力。 |
-| [`scripts/`](scripts) | 執行環境同步腳本（`sync_visual_editor_runtime.py`）、三語驗證腳本（`check_i18n.py`）與 Windows 完整包/補丁包建置腳本。 |
+| [`scripts/`](scripts) | 執行環境同步腳本（`sync_visual_editor_runtime.py`）、四語驗證腳本（`check_i18n.py`）與 Windows 完整包/補丁包建置腳本。 |
 | [`packaging/windows/`](packaging/windows) | Inno Setup 安裝器腳本（含一鍵還原產生）與打包文件（[完整版](packaging/windows/FULL_INSTALLER.md) · [補丁版](packaging/windows/PATCH_INSTALLER.md)）。 |
 | [`tests/visual_editor/`](tests/visual_editor) | 單元測試、橋接測試、舊專案匯入回歸、真實 `renpy.exe lint` 黃金用例與無頭 Chrome E2E 測試套件。 |
 | [`visual_editor/README.md`](visual_editor/README.md) & [`CHANGELOG.md`](CHANGELOG.md) | 編輯器詳細技術說明與完整版本更新紀錄。 |
@@ -198,7 +198,7 @@ flowchart LR
 
 - [x] **v0.7** — 16:9 懸浮畫中畫舞台、全螢幕舞台導演、ATL 關鍵幀與 `matrixcolor` 調色、可重用 Transform 庫、鏡頭與停頓、多檔匯出與原子快照
 - [x] **v0.8 / v0.8.2** — 一體化單畫布三欄 GUI 設計器（10 大官方介面、6 套自訂範本、PNG 主題重繪、4/8 參數九宮格）、真引擎 `lint` 點擊跳節點與一鍵試玩、多選/分組/劇本批次匯入
-- [x] **v0.9 RC** — 可拖曳對話氣泡、NVL 與 `nvl clear`、雙人 `(multiple=2)` 對話、開場畫面與啟動預載圖、`persistent.*`、5 套音訊濾鏡、純 UTF-8 三語 100% 驗證、內建範例專案與補丁一鍵還原
+- [x] **v0.9 RC** — 可拖曳對話氣泡、NVL 與 `nvl clear`、雙人 `(multiple=2)` 對話、開場畫面與啟動預載圖、`persistent.*`、5 套音訊濾鏡、純 UTF-8 四語 100% 驗證（EN / 簡中 / 繁中 / 日本語）、內建範例專案與補丁一鍵還原
 - [ ] **v1.0.0 GA** — RC 體驗打磨、完整中英文使用者指南，以及正式發佈 `v1.0.0` 完整版與補丁版 Release
 
 ---
