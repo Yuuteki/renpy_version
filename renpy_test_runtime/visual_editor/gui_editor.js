@@ -65,9 +65,7 @@ const shadersNavCountEl = document.getElementById("shadersNavCount");
 const diagnosticsNavCountEl = document.getElementById("diagnosticsNavCount");
 
 const guiSectionLabelById = {
-  quickThemeSection: "gui.nav.quick_theme",
-  visualCanvasSection: "gui.nav.visual_canvas",
-  screenBuilderSection: "gui.nav.screen_builder",
+  guiStudioSection: "gui.nav.studio",
   stylesSection: "gui.nav.styles",
   screensSection: "gui.nav.screens",
   extrasSection: "gui.nav.extras",
@@ -1140,7 +1138,7 @@ function createScreenTemplate(templateId) {
 }
 
 let projectState = ensureProjectState(loadProjectState());
-let activeSectionId = "quickThemeSection";
+let activeSectionId = "guiStudioSection";
 let guiHealthState = {
   loading: false,
   data: null,
@@ -1219,6 +1217,9 @@ async function callBridge(path, payload = null) {
 
 function getStoredGuiSectionId() {
   const raw = window.localStorage.getItem(guiSectionStorageKey) || "";
+  if (["quickThemeSection", "visualCanvasSection", "screenBuilderSection"].includes(raw)) {
+    return "guiStudioSection";
+  }
   return guiSectionLabelById[raw] ? raw : "";
 }
 
@@ -6252,7 +6253,7 @@ function createEntityCardSelectionHandler(event, attributeName, setter) {
 
 const initialGuiSectionId = guiSectionLabelById[launchGuiSectionId]
   ? launchGuiSectionId
-  : (getStoredGuiSectionId() || "quickThemeSection");
+  : (getStoredGuiSectionId() || "guiStudioSection");
 activeSectionId = initialGuiSectionId;
 storeGuiSectionId(initialGuiSectionId);
 

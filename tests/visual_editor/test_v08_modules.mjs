@@ -22,10 +22,19 @@ import {
 } from "../../visual_editor/src/gui/gui_state_helpers.js";
 import { clampNineSliceBorders } from "../../visual_editor/src/gui/nine_slice.js";
 import {
+  CUSTOM_SCREEN_TEMPLATES,
+  buildScreenFromTemplate,
   createWidgetNode,
+  findNodeWithParent,
+  formatHexWithAlpha,
+  formatPaddingTuple,
+  isFlowChild,
+  parseHexWithAlpha,
   parseNodeProperties,
+  parsePaddingTuple,
   setNodePropertyLine,
-} from "../../visual_editor/src/gui/screen_builder.js";
+  toRenpyDisplayText,
+} from "../../visual_editor/src/gui/screen_templates.js";
 import { buildGuiPreviewScript } from "../../visual_editor/src/gui/gui_preview_launcher.js";
 import {
   insertScriptEntriesIntoGraph,
@@ -81,24 +90,48 @@ assert.equal(getStoreVarRaw(state, "quick_menu"), "True");
 assert.equal(getGuiStyleProp(state, "quick_menu", "yalign"), "0.02");
 assert.ok(state.gui.screens.some((s) => s.name === "quick_menu"));
 
-// Screen Builder pure helpers
+// 2. Unified GUI Studio Custom Screen Templates & Safe Tree/Property Helpers
+assert.equal(CUSTOM_SCREEN_TEMPLATES.length, 6, "Must ship 6 built-in custom Screen templates");
+const createdScreens = [];
+for (const tpl of CUSTOM_SCREEN_TEMPLATES) {
+  const scr = buildScreenFromTemplate(tpl.id, createdScreens);
+  assert.ok(scr.name.length > 0);
+  if (tpl.id !== "blank") {
+    assert.ok(scr.nodes.length > 0, `Template ${tpl.id} must create starter nodes`);
+  }
+  createdScreens.push(scr);
+}
+// Uniqueness when instantiating same template twice
+const hud2 = buildScreenFromTemplate("status_hud", createdScreens);
+assert.equal(hud2.name, "status_hud_2");
+
+// Flow-child detection protects vbox/hbox/grid children from xpos corruption
+const hud = createdScreens[0];
+const hudNameNode = findNodeWithParent(hud.nodes, hud.nodes[0].children[0].children[1].children[0].id);
+assert.equal(isFlowChild(hudNameNode), true, "Text inside vbox must be recognized as flow child");
+const rootFrame = findNodeWithParent(hud.nodes, hud.nodes[0].id);
+assert.equal(isFlowChild(rootFrame), false, "Root frame must be free-positioned");
+
+// Natural-language property helpers
 const frameNode = createWidgetNode("frame");
-assert.ok(frameNode.propertiesExpression.includes("xpos 80"));
 const updatedProps = setNodePropertyLine(frameNode.propertiesExpression, "xpos", "140");
 assert.equal(parseNodeProperties(updatedProps).xpos, "140");
-const barNode = createWidgetNode("bar");
-assert.equal(barNode.valueKind, "raw");
-assert.equal(barNode.valueRaw, "StaticValue(70, 100)");
+assert.equal(formatHexWithAlpha("#141926", 50), '"#14192680"');
+assert.deepEqual(parseHexWithAlpha('"#14192680"'), { hex: "#141926", alpha: 50 });
+assert.deepEqual(parsePaddingTuple("(24, 14)"), { x: 24, y: 14 });
+assert.equal(formatPaddingTuple(24, 14), "(24, 14)");
+assert.equal(toRenpyDisplayText("开始游戏", false), '_("开始游戏")');
+assert.equal(toRenpyDisplayText("player_name", true), "player_name");
 
 // GUI Preview script builder
 assert.equal(buildGuiPreviewScript("main_menu").useNormalLaunch, true);
 assert.ok(buildGuiPreviewScript("preferences").previewCode.includes("call screen preferences"));
 assert.ok(buildGuiPreviewScript("status_hud").previewCode.includes("call screen status_hud"));
 
-// 2. 9-slice clamping
+// 3. 9-slice clamping
 assert.deepEqual(clampNineSliceBorders([150, -4, 40, 80], 200, 100), [99, 0, 40, 49]);
 
-// 3. Script Batch Importer: parse mixed CN/EN/Markdown + benchmark 50 lines (< 100ms)
+// 4. Script Batch Importer: parse mixed CN/EN/Markdown + benchmark 50 lines (< 100ms)
 const rawLines = [];
 for (let i = 1; i <= 50; i++) {
   if (i % 3 === 1) rawLines.push(`艾琳：这是第 ${i} 句测试台词。`);
@@ -110,7 +143,7 @@ const parsed = parseScriptLinesToDialogueEntries(`# Chapter 1\n\n${rawLines.join
 assert.equal(parsed.length, 50);
 assert.equal(parsed[0].speaker, "艾琳");
 assert.equal(parsed[1].speaker, "Lucas");
-assert.equal(parsed[2].speaker, ""); // Narrator mapped cleanly
+assert.equal(parsed[2].speaker, "");
 
 const g1 = {
   id: "g1",
@@ -126,13 +159,13 @@ const { createdNodeIds, createdCharacters } = insertScriptEntriesIntoGraph(state
 const elapsedMs = performance.now() - t0;
 assert.equal(createdNodeIds.length, 50);
 assert.equal(g1.edges.length, 50);
-assert.equal(createdCharacters.length, 2); // 艾琳 + Lucas
+assert.equal(createdCharacters.length, 2);
 assert.ok(elapsedMs < 1000, `50-line import took ${elapsedMs}ms (>1000ms)`);
 
-// 4. Cross-Label Copy/Paste preserves internal wires & remaps IDs without touching `start`
+// 5. Cross-Label Copy/Paste preserves internal wires & remaps IDs without touching `start`
 const clip = buildSubgraphClipboard(g1, ["start", createdNodeIds[0], createdNodeIds[1]]);
-assert.equal(clip.nodes.length, 2, "`start` must be excluded from clipboard");
-assert.equal(clip.edges.length, 1, "Internal edge between the two copied nodes must be preserved");
+assert.equal(clip.nodes.length, 2);
+assert.equal(clip.edges.length, 1);
 
 const g2 = {
   id: "g2",

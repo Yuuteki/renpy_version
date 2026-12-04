@@ -1,22 +1,18 @@
-/* Ren'Py Visual Editor — Full GUI Studio ES Module Bootstrap */
+/* Ren'Py Visual Editor — Unified Single-Canvas GUI Studio ES Module Bootstrap */
 
 import { StageAssetLoader } from "../stage/asset_loader.js";
 import { registerGuiWorkbenchI18n } from "./gui_i18n.js";
 import { exportGuiDirectly, previewGuiScreenInRenpy } from "./gui_preview_launcher.js";
 import { NineSliceModal } from "./nine_slice.js";
-import { QuickThemeWorkbench } from "./quick_theme.js";
-import { ScreenBuilderWorkbench } from "./screen_builder.js";
-import { VisualCanvasWorkbench } from "./visual_canvas.js";
+import { UnifiedGuiStudio } from "./gui_studio.js";
 
 registerGuiWorkbenchI18n();
 
 function bootGuiWorkbench() {
   const guiStudio = window.__guiStudio;
-  const quickHost = document.getElementById("quickThemeMount");
-  const canvasHost = document.getElementById("visualCanvasMount");
-  const builderHost = document.getElementById("screenBuilderMount");
+  const studioHost = document.getElementById("guiStudioMount");
   const modalHost = document.getElementById("guiNineSliceHost");
-  if (!guiStudio || !quickHost || !canvasHost || !modalHost) {
+  if (!guiStudio || !studioHost || !modalHost) {
     return;
   }
 
@@ -28,57 +24,36 @@ function bootGuiWorkbench() {
 
   const nineSliceModal = new NineSliceModal(modalHost);
 
-  let quickTheme = null;
-  let visualCanvas = null;
-  let screenBuilder = null;
+  const studio = new UnifiedGuiStudio(studioHost, {
+    guiStudio,
+    assetLoader,
+    nineSliceModal,
+    modalHost,
+  });
+
+  // Collapsible Advanced & Code navigation drawer
+  const advToggle = document.getElementById("guiAdvancedToggle");
+  const advGroup = document.getElementById("guiAdvancedGroup");
+  const setAdvExpanded = (expanded) => {
+    if (!advToggle || !advGroup) return;
+    advToggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+    advToggle.classList.toggle("is-expanded", expanded);
+    advGroup.classList.toggle("is-collapsed", !expanded);
+  };
+  advToggle?.addEventListener("click", () => {
+    const isExpanded = advToggle.getAttribute("aria-expanded") === "true";
+    setAdvExpanded(!isExpanded);
+  });
 
   const syncAll = () => {
     const active = guiStudio.getActiveSectionId?.();
-    if (active === "quickThemeSection") {
-      quickTheme?.render();
-    } else if (active === "visualCanvasSection") {
-      visualCanvas?.render();
-    } else if (active === "screenBuilderSection") {
-      screenBuilder?.render();
+    if (active && active !== "guiStudioSection") {
+      setAdvExpanded(true);
+    }
+    if (active === "guiStudioSection") {
+      studio.render();
     }
   };
-
-  quickTheme = new QuickThemeWorkbench(quickHost, {
-    guiStudio,
-    assetLoader,
-    nineSliceModal,
-    onOpenVisualScreen: (screenId) => {
-      visualCanvas?.setActiveScreen?.(screenId);
-    },
-    onChanged: () => {
-      const active = guiStudio.getActiveSectionId?.();
-      if (active === "visualCanvasSection") visualCanvas?.render();
-      if (active === "screenBuilderSection") screenBuilder?.render();
-    },
-  });
-
-  visualCanvas = new VisualCanvasWorkbench(canvasHost, {
-    guiStudio,
-    assetLoader,
-    nineSliceModal,
-    onChanged: () => {
-      const active = guiStudio.getActiveSectionId?.();
-      if (active === "quickThemeSection") quickTheme?.render();
-      if (active === "screenBuilderSection") screenBuilder?.render();
-    },
-  });
-
-  if (builderHost) {
-    screenBuilder = new ScreenBuilderWorkbench(builderHost, {
-      guiStudio,
-      assetLoader,
-      onChanged: () => {
-        const active = guiStudio.getActiveSectionId?.();
-        if (active === "quickThemeSection") quickTheme?.render();
-        if (active === "visualCanvasSection") visualCanvas?.render();
-      },
-    });
-  }
 
   // Topbar direct Export GUI .rpy & Preview Screen in Ren'Py buttons
   const exportBtn = document.getElementById("guiExportButton");
@@ -99,15 +74,7 @@ function bootGuiWorkbench() {
   previewBtn?.addEventListener("click", async () => {
     previewBtn.disabled = true;
     try {
-      const active = guiStudio.getActiveSectionId?.();
-      let target = "say";
-      if (active === "visualCanvasSection") {
-        target = visualCanvas?.getActiveScreen?.() || "say";
-      } else if (active === "quickThemeSection") {
-        target = quickTheme?.previewScreen || "say";
-      } else if (active === "screenBuilderSection") {
-        target = screenBuilder?.getActiveScreenName?.() || "say";
-      }
+      const target = studio.getActivePreviewTarget();
       await previewGuiScreenInRenpy(guiStudio, target);
     } catch (err) {
       console.error(err);
@@ -127,9 +94,7 @@ function bootGuiWorkbench() {
   };
 
   window.addEventListener("visual-editor-stage-font-loaded", () => {
-    quickTheme?.renderPreview();
-    visualCanvas?.renderCanvas();
-    screenBuilder?.renderCanvas();
+    studio.renderCanvas();
   });
 
   window.addEventListener("visual-editor-locale-changed", () => {
@@ -138,8 +103,11 @@ function bootGuiWorkbench() {
 
   window.__guiWorkbench = {
     getAssetLoader: () => assetLoader,
+    getStudio: () => studio,
     openNineSlice: (opts) => nineSliceModal.open(opts),
-    setVisualScreen: (screenId) => visualCanvas?.setActiveScreen?.(screenId),
+    setOfficialScreen: (screenId) => studio.selectOfficialScreen(screenId),
+    setRightTab: (tab) => studio.setRightTab(tab),
+    createFromTemplate: (tplId) => studio.createScreenFromTemplate(tplId),
     exportGuiDirectly: () => exportGuiDirectly(guiStudio),
     refresh: () => syncAll(),
   };

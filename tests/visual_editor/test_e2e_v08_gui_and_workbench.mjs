@@ -254,20 +254,29 @@ while True:
     });
 
     // =========================================================================
-    // PART A: Full GUI Studio — Theme/Resolution/Outlines/PNG Recolor/28 Slots,
-    //         All 10 Official Screens + Menu Editor + 8-Arg 9-Slice + Screen Builder + Direct Export!
+    // PART A: Unified Single-Canvas GUI Studio —
+    //         Right Tabs [Properties | Global Theme | Artwork (28)], PNG Recolor,
+    //         All 10 Official Screens + Menu Editor + 8-Arg 9-Slice,
+    //         6 Custom Screen Templates + Delete (Key & Button) + Undo + Direct Export + Real Lint!
     // =========================================================================
     const guiUrl = `${bridgeInfo.url}editor/gui_editor.html?project=${encodeURIComponent(tmpDir)}&bridge=${encodeURIComponent(bridgeInfo.url)}&token=${encodeURIComponent(bridgeInfo.token)}`;
     await cdp.send("Page.navigate", { url: guiUrl });
 
     const guiReady = await waitFor(() => cdp.eval(`(() => {
       if (!window.__guiWorkbench) return false;
-      return Boolean(document.querySelector('#quickThemeSection.is-active') && document.querySelector('[data-preset-id="cyber_neon"]'));
+      return Boolean(
+        document.querySelector('#guiStudioSection.is-active')
+        && document.querySelectorAll('[data-gs-official]').length === 10
+      );
     })()`), 10000);
-    assert.equal(guiReady, true, "GUI Editor must open directly on Theme & Assets");
+    assert.equal(guiReady, true, "GUI Editor must open directly on the single unified GUI Studio");
 
     const guiResult = await cdp.eval(`(async () => {
-      // 1. Apply Cyber Neon preset, switch resolution to 1920x1080, enable outlines, verify 4 artwork tabs
+      // Confirm Advanced sidebar starts collapsed & only 1 Visual nav button exists
+      const advCollapsedInitially = document.getElementById('guiAdvancedGroup').classList.contains('is-collapsed');
+
+      // 1. Switch Right Tab -> Global Theme (same single 16:9 canvas!)
+      document.querySelector('[data-gs-rtab="theme"]').click();
       document.querySelector('[data-preset-id="cyber_neon"]').click();
       const resSel = document.getElementById('qtResolutionSelect');
       resSel.value = '1920x1080';
@@ -276,33 +285,32 @@ while True:
       outCheck.checked = true;
       outCheck.dispatchEvent(new Event('change', { bubbles: true }));
 
+      // Regenerate Theme PNGs into project game/gui/
+      document.getElementById('qtRecolorPngsBtn').click();
+      await new Promise((r) => setTimeout(r, 900));
+
+      // 2. Switch Right Tab -> Artwork (28) & count all 4 categories
+      document.querySelector('[data-gs-rtab="artwork"]').click();
       let totalSlots = 0;
       for (const tab of document.querySelectorAll('[data-art-cat]')) {
         tab.click();
         totalSlots += document.querySelectorAll('#qtArtworkGrid .ve-qt-art-slot').length;
       }
 
-      // 2. Regenerate Theme PNGs into project game/gui/
-      document.getElementById('qtRecolorPngsBtn').click();
-      await new Promise((r) => setTimeout(r, 900));
-
-      // 3. Open Visual Screens & cycle through all 10 official screens
-      document.getElementById('qtOpenCanvasBtn').click();
-      await new Promise((r) => setTimeout(r, 80));
-      const canvasActive = document.getElementById('visualCanvasSection').classList.contains('is-active');
-      const screenTabs = Array.from(document.querySelectorAll('[data-vc-screen]')).map((b) => b.dataset.vcScreen);
-      for (const sid of screenTabs) {
-        document.querySelector('[data-vc-screen="' + sid + '"]').click();
+      // 3. Cycle all 10 Official Screens on the SAME canvas
+      const screenIds = Array.from(document.querySelectorAll('[data-gs-official]')).map((b) => b.dataset.gsOfficial);
+      for (const sid of screenIds) {
+        document.querySelector('[data-gs-official="' + sid + '"]').click();
       }
 
       // 4. Add a custom button in Main Menu (screen navigation)
-      document.querySelector('[data-vc-screen="main_menu"]').click();
+      document.querySelector('[data-gs-official="main_menu"]').click();
       const beforeNavCount = document.querySelectorAll('[data-nav-idx]').length;
       document.getElementById('vcAddNavBtn').click();
       const afterNavCount = document.querySelectorAll('[data-nav-idx]').length;
 
       // 5. Switch to Choice screen, test 8-arg 9-slice + tile=True
-      document.querySelector('[data-vc-screen="choice"]').click();
+      document.querySelector('[data-gs-official="choice"]').click();
       document.querySelector('[data-vc-state="hover"]').click();
       document.querySelector('[data-vc-9slice="0"]').click();
       await new Promise((r) => setTimeout(r, 80));
@@ -318,12 +326,55 @@ while True:
       tileChk.dispatchEvent(new Event('change', { bubbles: true }));
       document.getElementById('nsApplyBtn').click();
 
-      // 6. Switch to Screen Builder, create custom screen, add a textbutton widget
-      document.querySelector('[data-gui-section="screenBuilderSection"]').click();
+      // 6. Open Template Picker Modal -> verify 6 templates -> create Character Status HUD!
+      document.getElementById('gsNewTemplateBtn').click();
+      await new Promise((r) => setTimeout(r, 60));
+      const templateCount = document.querySelectorAll('[data-gs-tpl]').length;
+      document.querySelector('[data-gs-tpl="status_hud"]').click();
       await new Promise((r) => setTimeout(r, 80));
-      document.getElementById('sbNewScreenBtn').click();
-      document.querySelector('[data-sb-add="textbutton"]').click();
-      const sbCode = document.getElementById('sbCodePreview').textContent || '';
+
+      // Add a textbutton widget, edit its plain text (tests stale-closure fix across saves!),
+      // then test Delete Widget button, Undo (Ctrl+Z), and Delete key!
+      const beforeLayerCount = document.querySelectorAll('[data-gs-node-id]').length;
+      document.querySelector('[data-gs-add="textbutton"]').click();
+      const afterAddLayerCount = document.querySelectorAll('[data-gs-node-id]').length;
+
+      const textIn = document.getElementById('gsPropTextPlain');
+      textIn.value = 'Open Bag';
+      textIn.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 240)); // let debounced saveProjectState() clone state!
+      // Edit a SECOND time after saveProjectState() cloned projectState.gui (proves ZERO stale-closure bug!)
+      textIn.value = 'Open Inventory';
+      textIn.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 240));
+
+      // Delete selected widget via Inspector Delete button
+      document.getElementById('gsDeleteWidgetBtn').click();
+      const afterBtnDelCount = document.querySelectorAll('[data-gs-node-id]').length;
+
+      // Undo via Undo button -> widget comes back!
+      document.getElementById('gsUndoBtn').click();
+      const afterUndoCount = document.querySelectorAll('[data-gs-node-id]').length;
+
+      // Delete again via keyboard Delete key!
+      document.activeElement?.blur?.();
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+      const afterKeyDelCount = document.querySelectorAll('[data-gs-node-id]').length;
+
+      // Also create a second template (character_card) and delete it cleanly via Screen Delete
+      document.getElementById('gsNewTemplateBtn').click();
+      document.querySelector('[data-gs-tpl="character_card"]').click();
+      const beforeScrDel = document.querySelectorAll('[data-gs-custom]').length;
+      window.__guiWorkbench.getStudio().deleteCustomScreen(
+        window.__guiWorkbench.getStudio().activeCustomScreenId,
+        true
+      );
+      const afterScrDel = document.querySelectorAll('[data-gs-custom]').length;
+
+      // Instantiate remaining templates too so REAL renpy.exe lint validates ALL 6 templates!
+      for (const tid of ['character_card', 'inventory_grid', 'chapter_banner', 'quick_bar', 'blank']) {
+        window.__guiWorkbench.createFromTemplate(tid);
+      }
 
       // 7. Click Topbar Export GUI .rpy directly!
       document.getElementById('guiExportButton').click();
@@ -332,32 +383,46 @@ while True:
       const st = window.__guiStudio.getState();
       const vars = st.gui.guiVariables;
       return {
+        advCollapsedInitially,
         totalSlots,
-        canvasActive,
-        screenTabCount: screenTabs.length,
+        screenTabCount: screenIds.length,
         beforeNavCount,
         afterNavCount,
         nsOpen,
+        templateCount,
+        beforeLayerCount,
+        afterAddLayerCount,
+        afterBtnDelCount,
+        afterUndoCount,
+        afterKeyDelCount,
+        beforeScrDel,
+        afterScrDel,
         accent: vars.find((v) => v.name === 'accent_color')?.value,
         outlines: vars.find((v) => v.name === 'dialogue_text_outlines')?.value,
         choiceBorders: vars.find((v) => v.name === 'choice_button_borders')?.value,
         choiceTile: vars.find((v) => v.name === 'choice_button_tile')?.value,
         hasNavigationScreen: st.gui.screens.some((s) => s.name === 'navigation'),
-        sbCodeHasScreen: sbCode.includes('screen custom_screen_'),
+        hasStatusHud: st.gui.screens.some((s) => s.name === 'status_hud'),
       };
     })()`);
-    console.log("[e2e v0.8] Full GUI Studio OK:", JSON.stringify(guiResult));
+    console.log("[e2e v0.8] Unified GUI Studio OK:", JSON.stringify(guiResult));
+    assert.equal(guiResult.advCollapsedInitially, true, "Advanced sidebar group must start collapsed");
     assert.ok(guiResult.totalSlots >= 28, `Expected >=28 artwork slots across 4 tabs, got ${guiResult.totalSlots}`);
-    assert.equal(guiResult.canvasActive, true);
-    assert.equal(guiResult.screenTabCount, 10, "Visual Screens must offer all 10 official Ren'Py screens");
+    assert.equal(guiResult.screenTabCount, 10, "Unified Studio must offer all 10 official Ren'Py screens");
     assert.equal(guiResult.afterNavCount, guiResult.beforeNavCount + 1);
     assert.equal(guiResult.nsOpen, true);
+    assert.equal(guiResult.templateCount, 6, "Template modal must offer all 6 custom screen templates");
+    assert.equal(guiResult.afterAddLayerCount, guiResult.beforeLayerCount + 1);
+    assert.equal(guiResult.afterBtnDelCount, guiResult.beforeLayerCount, "Inspector Delete button must remove widget");
+    assert.equal(guiResult.afterUndoCount, guiResult.beforeLayerCount + 1, "Undo must restore deleted widget");
+    assert.equal(guiResult.afterKeyDelCount, guiResult.beforeLayerCount, "Keyboard Delete key must remove widget");
+    assert.equal(guiResult.afterScrDel, guiResult.beforeScrDel - 1, "Deleting custom screen must remove it cleanly");
     assert.equal(guiResult.accent, '"#22d3ee"');
     assert.ok(guiResult.outlines?.includes("#000000"), `Unexpected outlines: ${guiResult.outlines}`);
     assert.ok(guiResult.choiceBorders?.startsWith("Borders(24,"), `Unexpected borders: ${guiResult.choiceBorders}`);
     assert.equal(guiResult.choiceTile, "True");
     assert.equal(guiResult.hasNavigationScreen, true);
-    assert.equal(guiResult.sbCodeHasScreen, true);
+    assert.equal(guiResult.hasStatusHud, true);
 
     // Verify Regenerate Theme PNGs actually wrote PNGs onto disk!
     assert.ok(fs.existsSync(path.join(guiDir, "skip.png")), "Regenerated gui/skip.png must exist on disk");
@@ -371,7 +436,7 @@ while True:
     assert.ok(exportedGuiCode.indexOf("init offset = -1") > exportedGuiCode.indexOf("init offset = -2"));
     assert.ok(exportedGuiCode.includes("gui.init(1920, 1080)"));
     assert.ok(/screen navigation(\(\))?:/.test(exportedGuiCode), "Exported GUI must include screen navigation");
-    assert.ok(exportedGuiCode.includes("screen custom_screen_"), "Exported GUI must include custom built screen");
+    assert.ok(/screen status_hud(\(\))?:/.test(exportedGuiCode), "Exported GUI must include status_hud template");
 
     // Verify REAL renpy.exe lint accepts the exact browser-exported 02_ve_gui.rpy!
     const renpyExe = path.join(ROOT, "renpy_test_runtime", "renpy.exe");

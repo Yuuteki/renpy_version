@@ -54,27 +54,18 @@
         <aside class="gui-nav-panel">
           <div id="guiNavStack" class="gui-nav-stack">
             <div id="guiNavIndicator" class="gui-nav-indicator" aria-hidden="true"></div>
-            <div class="gui-nav-group-label" data-i18n="gui.nav.group_visual">Visual Studio</div>
-            <button class="gui-nav-button is-active" type="button" data-gui-section="quickThemeSection">
-              <span class="gui-nav-label">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 4a8 8 0 0 1 0 16"></path></svg>
-                <span data-i18n="gui.nav.quick_theme">Quick Theme</span>
-              </span>
-            </button>
-            <button class="gui-nav-button" type="button" data-gui-section="visualCanvasSection">
+            <button class="gui-nav-button is-active" type="button" data-gui-section="guiStudioSection">
               <span class="gui-nav-label">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"></rect><path d="M8 20h8M12 18v2"></path></svg>
-                <span data-i18n="gui.nav.visual_canvas">Visual Screens</span>
-              </span>
-            </button>
-            <button class="gui-nav-button" type="button" data-gui-section="screenBuilderSection">
-              <span class="gui-nav-label">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="8" rx="1.5"></rect><rect x="3" y="13" width="18" height="8" rx="1.5"></rect></svg>
-                <span data-i18n="gui.nav.screen_builder">Screen Builder</span>
+                <span data-i18n="gui.nav.studio">GUI Studio</span>
               </span>
             </button>
             <div class="gui-nav-divider" aria-hidden="true"></div>
-            <div class="gui-nav-group-label" data-i18n="gui.nav.group_advanced">Advanced</div>
+            <button id="guiAdvancedToggle" class="gui-nav-group-toggle" type="button" aria-expanded="false">
+              <span data-i18n="gui.nav.group_advanced">Advanced &amp; Code</span>
+              <span class="gui-nav-caret" aria-hidden="true">▸</span>
+            </button>
+            <div id="guiAdvancedGroup" class="gui-nav-advanced-group is-collapsed">
             <button class="gui-nav-button" type="button" data-gui-section="stylesSection">
               <span class="gui-nav-label">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a2 2 0 0 1 0-4h4a5 5 0 0 0 0-10h-4Z"></path><circle cx="7.5" cy="10.5" r="1"></circle><circle cx="10.5" cy="7.5" r="1"></circle></svg>
@@ -131,20 +122,13 @@
               </span>
               <strong id="diagnosticsNavCount">0</strong>
             </button>
+            </div>
           </div>
         </aside>
 
         <main class="gui-content">
-          <section id="quickThemeSection" class="gui-section is-active">
-            <div id="quickThemeMount"></div>
-          </section>
-
-          <section id="visualCanvasSection" class="gui-section hidden">
-            <div id="visualCanvasMount"></div>
-          </section>
-
-          <section id="screenBuilderSection" class="gui-section hidden">
-            <div id="screenBuilderMount"></div>
+          <section id="guiStudioSection" class="gui-section is-active">
+            <div id="guiStudioMount"></div>
           </section>
 
           <section id="stylesSection" class="gui-section hidden">
