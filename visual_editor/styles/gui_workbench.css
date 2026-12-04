@@ -1156,8 +1156,8 @@
   gap: 4px;
   padding: 6px;
   border-radius: 6px;
-  background: rgba(8, 10, 16, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface-subtle);
+  border: 1px solid var(--panel-border);
 }
 
 .ve-vc-btn-row-top {
@@ -1194,8 +1194,8 @@
   height: 24px;
   padding: 0 6px;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(6, 8, 12, 0.65);
+  border: 1px solid var(--field-border);
+  background: var(--field-bg);
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: 10.5px;
@@ -1509,11 +1509,11 @@
   margin: 6px 0 0;
   padding: 8px;
   border-radius: 6px;
-  background: rgba(8, 10, 15, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--code-bg);
+  border: 1px solid var(--panel-border);
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #dbe4f5;
+  color: var(--code-text);
   max-height: 190px;
   overflow: auto;
   white-space: pre;
@@ -1541,7 +1541,7 @@
 }
 
 .gui-nav-group-toggle:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--control-bg-hover);
   color: var(--text);
 }
 
@@ -1626,8 +1626,8 @@
   padding: 0 7px;
   border-radius: 6px;
   border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.025);
-  color: var(--text-secondary, #cbd5e1);
+  background: var(--control-bg);
+  color: var(--text-secondary);
   font-size: 11.5px;
   cursor: pointer;
   text-align: left;
@@ -1637,7 +1637,7 @@
 }
 
 .ve-gs-scr-pill:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--control-bg-hover);
   color: var(--text);
 }
 
@@ -1669,15 +1669,15 @@
   padding: 5px 7px;
   border-radius: 6px;
   border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.02);
-  color: var(--text-secondary, #cbd5e1);
+  background: var(--control-bg);
+  color: var(--text-secondary);
   font-size: 11.5px;
   cursor: pointer;
 }
 
 .ve-gs-custom-row:hover,
 .ve-gs-layer-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--control-bg-hover);
 }
 
 .ve-gs-custom-row.is-active,
@@ -1770,8 +1770,8 @@
   height: 26px;
   padding: 0 8px;
   border-radius: 5px;
-  border: 1px solid var(--control-border, rgba(255, 255, 255, 0.13));
-  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
   color: var(--text);
   font-size: 11.5px;
   cursor: pointer;
@@ -1820,7 +1820,7 @@
 }
 
 .ve-gs-more-menu button:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--control-bg-hover);
 }
 
 .ve-gs-more-menu code {
@@ -1832,7 +1832,7 @@
 .ve-gs-tb-screen-row {
   justify-content: flex-start;
   padding-top: 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  border-top: 1px solid var(--panel-border);
 }
 
 .ve-gs-tb-screen-row label {
@@ -1961,8 +1961,8 @@
 .ve-gs-right-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-bottom: 1px solid var(--panel-border, rgba(255, 255, 255, 0.1));
-  background: rgba(8, 10, 16, 0.38);
+  border-bottom: 1px solid var(--panel-border);
+  background: var(--surface-subtle);
 }
 
 .ve-gs-rtab {

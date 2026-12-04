@@ -93,7 +93,7 @@ Ren'Py 是极其成熟强大的视觉小说引擎，但调立绘站位、手写 
 | **Ren'Py 高频叙事特性** | 完整 **NVL** 堆叠与句前/句后 `nvl clear` · **对话气泡**（`kind=bubble`、`retain=True`、舞台拖拽 `bubble.tag_properties`） · **双人同屏对话**（`multiple=2`） · 一键创建 **`label splashscreen`** · 跨周目 **`persistent.*`** 持久变量 · 5 套零配置 **`AudioFilter`** 音频滤镜（回忆混响、电话通讯、门外闷音、水下梦境、广播高通） · 自动包裹 `_("...")` 兼容官方多语言翻译。 |
 | **16:9 舞台与 ATL 演出** | 悬浮画中画预览 + 全屏舞台导演模式 · 本地项目资源流式加载（支持 ETag/Range） · LayeredImage 与 Live2D 属性配置 · 可复用 `transform` 库 · 真实还原 `camera`、`pause` 与 `window hide/show/auto`。 |
 | **一体化 GUI 设计器** | 严格 `init offset = -2 / -1 / 0` 导出（`02_ve_gui.rpy`） · 10 大官方界面 + 15 种自由拼装控件 + 6 套模板 · 可视化 `navigation` 导航与 `quick_menu` 快捷栏编辑器 · 台词描边/阴影配置 · 顶栏一键真机界面预览与独立导出。 |
-| **真引擎联调与工程安全** | 内置本地认证桥接服务，真实 **`renpy.exe lint`** 错误精确定位到节点（`# @ve:node=...`）、一键**试玩**与**从此节点试玩（`--warp`）**、旧工程 `options/gui/screens` 导入与自动备份、原子写入与历史快照回滚、100% 纯 UTF-8 三语界面（简中 / 繁中 / 英文）。 |
+| **真引擎联调与工程安全** | 内置本地认证桥接服务，真实 **`renpy.exe lint`** 错误精确定位到节点（`# @ve:node=...`）、一键**试玩**与**从此节点试玩（`--warp`）**、旧工程 `options/gui/screens` 导入与自动备份、原子写入与历史快照回滚、**默认素瓷浅色 / 深色主题径向扩散动效切换**，以及 100% 纯 UTF-8 三语界面（简中 / 繁中 / 英文）。 |
 
 ---
 

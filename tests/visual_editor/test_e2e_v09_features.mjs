@@ -259,6 +259,23 @@ try {
     `);
     assert.equal(splashClick, "splashscreen");
 
+    // 6. Default Light Mode + animated theme toggle to Dark and back
+    const themeToggle = await cdp.evalJson(`
+      const initial = document.documentElement.dataset.theme;
+      document.getElementById("studioThemeToggleButton").click();
+      await new Promise((r) => setTimeout(r, 520));
+      const afterDark = document.documentElement.dataset.theme;
+      const savedDark = window.localStorage.getItem("renpy-visual-editor:theme");
+      document.getElementById("studioThemeToggleButton").click();
+      await new Promise((r) => setTimeout(r, 520));
+      const backLight = document.documentElement.dataset.theme;
+      return { initial, afterDark, savedDark, backLight };
+    `);
+    assert.equal(themeToggle.initial, "light");
+    assert.equal(themeToggle.afterDark, "dark");
+    assert.equal(themeToggle.savedDark, "dark");
+    assert.equal(themeToggle.backLight, "light");
+
     assert.equal(pageErrors.length, 0, `Unexpected browser JS exceptions: ${pageErrors.join(" | ")}`);
     cdp.close();
     console.log("ALL_V09_E2E_PASSED");

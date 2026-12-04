@@ -635,7 +635,7 @@
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(6, 8, 12, 0.86);
+  background: var(--scrim);
   backdrop-filter: blur(12px);
   display: flex;
   align-items: stretch;
@@ -793,7 +793,7 @@
   width: 420px;
   max-height: 260px;
   border-radius: 10px;
-  background: rgba(15, 18, 25, 0.96);
+  background: var(--panel-elevated);
   border: 1px solid var(--panel-border-strong);
   box-shadow: var(--shadow);
   display: flex;

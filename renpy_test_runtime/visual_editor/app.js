@@ -6699,12 +6699,14 @@ function drawConnection(context, startX, startY, endX, endY, options = {}) {
   context.lineCap = "round";
   context.lineJoin = "round";
 
+  const isDarkTheme = document.documentElement.dataset.theme === "dark";
+
   if (!options.dashed) {
     context.beginPath();
     context.moveTo(startX, startY);
     context.bezierCurveTo(path.cp1X, path.cp1Y, path.cp2X, path.cp2Y, endX, endY);
     context.lineWidth = lineWidth + 3;
-    context.strokeStyle = "rgba(8, 10, 14, 0.65)";
+    context.strokeStyle = isDarkTheme ? "rgba(8, 10, 14, 0.65)" : "rgba(243, 245, 248, 0.88)";
     context.stroke();
   }
 
@@ -6714,8 +6716,8 @@ function drawConnection(context, startX, startY, endX, endY, options = {}) {
     context.bezierCurveTo(path.cp1X, path.cp1Y, path.cp2X, path.cp2Y, endX, endY);
     context.lineWidth = lineWidth + 5;
     context.strokeStyle = isHovered
-      ? "rgba(242, 109, 91, 0.24)"
-      : "rgba(255, 255, 255, 0.09)";
+      ? (isDarkTheme ? "rgba(242, 109, 91, 0.24)" : "rgba(229, 84, 66, 0.22)")
+      : (isDarkTheme ? "rgba(255, 255, 255, 0.09)" : "rgba(15, 23, 42, 0.08)");
     context.stroke();
   }
 
@@ -6997,9 +6999,14 @@ function renderConnections() {
     const fromAccent = getNodeTypeAccent(fromNode?.type);
     const toAccent = getNodeTypeAccent(toNode?.type);
 
+    const isDarkTheme = document.documentElement.dataset.theme === "dark";
     drawConnection(context, start.x, start.y, end.x, end.y, {
-      startColor: isConnectedToSelection ? fromAccent : "rgba(182, 194, 214, 0.62)",
-      endColor: isConnectedToSelection ? toAccent : "rgba(218, 226, 240, 0.78)",
+      startColor: isConnectedToSelection
+        ? fromAccent
+        : (isDarkTheme ? "rgba(182, 194, 214, 0.62)" : "rgba(71, 85, 105, 0.50)"),
+      endColor: isConnectedToSelection
+        ? toAccent
+        : (isDarkTheme ? "rgba(218, 226, 240, 0.78)" : "rgba(51, 65, 85, 0.72)"),
       highlighted: isConnectedToSelection,
       hovered: isHovered,
     });
@@ -16896,3 +16903,7 @@ window.__renpyStudio = {
   getCanvasEl: () => canvasEl,
   getGraphNodesEl: () => graphNodesEl,
 };
+
+window.addEventListener("visual-editor-theme-changed", () => {
+  renderConnections();
+});

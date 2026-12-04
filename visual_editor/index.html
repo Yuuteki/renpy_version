@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Ren'Py Visual Editor</title>
+    <script src="./theme.js"></script>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f26d5b'/%3E%3Cpath d='M9 9h8a5 5 0 0 1 0 10H9zm0 10v6m8-6 6 6' fill='none' stroke='%23160907' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./styles/stage.css" />
@@ -2025,6 +2026,16 @@
             <option value="zh-CN">简中</option>
             <option value="zh-TW">繁中</option>
           </select>
+
+          <button id="studioThemeToggleButton" class="studio-theme-toggle" type="button" data-theme-toggle aria-label="Switch to Dark Mode" title="Switch to Dark Mode">
+            <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+            <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
+            </svg>
+          </button>
 
           <button id="studioShortcutsButton" class="studio-icon-btn" type="button" title="Keyboard Shortcuts (?)" data-i18n-aria-label="studio.hud.shortcuts" data-i18n-title="studio.hud.shortcuts">
             <svg viewBox="0 0 24 24" aria-hidden="true">

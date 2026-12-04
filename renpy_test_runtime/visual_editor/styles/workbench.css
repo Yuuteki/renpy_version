@@ -265,7 +265,7 @@
   cursor: move;
   pointer-events: auto;
   border-radius: 11px 11px 0 0;
-  background: rgba(15, 19, 28, 0.42);
+  background: var(--surface-subtle);
 }
 
 .ve-group-title {
@@ -298,7 +298,7 @@
 }
 
 .ve-group-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--control-bg-hover);
   color: var(--text);
 }
 
@@ -310,8 +310,8 @@
   height: 16px;
   cursor: nwse-resize;
   pointer-events: auto;
-  border-right: 2px solid rgba(255, 255, 255, 0.32);
-  border-bottom: 2px solid rgba(255, 255, 255, 0.32);
+  border-right: 2px solid var(--panel-border-strong);
+  border-bottom: 2px solid var(--panel-border-strong);
   border-radius: 0 0 8px 0;
 }
 
@@ -322,7 +322,7 @@
   position: fixed;
   inset: 0;
   z-index: 125;
-  background: rgba(6, 8, 12, 0.72);
+  background: var(--scrim);
   backdrop-filter: blur(8px);
   display: flex;
   align-items: center;

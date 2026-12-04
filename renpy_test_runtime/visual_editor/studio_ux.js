@@ -778,7 +778,9 @@
     minimapTransform = { scale, offsetX, offsetY };
 
     // Edges
-    ctx.strokeStyle = "rgba(182, 194, 214, 0.35)";
+    ctx.strokeStyle = document.documentElement.dataset.theme === "dark"
+      ? "rgba(182, 194, 214, 0.35)"
+      : "rgba(51, 65, 85, 0.34)";
     ctx.lineWidth = 1.5;
     graph.edges.forEach((edge) => {
       const a = graph.nodes.find((n) => n.id === edge.fromNodeId);
@@ -1056,6 +1058,7 @@
       { title: t("studio.canvas.layout"), kbd: "L", run: tidyGraphLayout },
       { title: t("studio.canvas.snap"), kbd: "G", run: () => toggleGridSnap() },
       { title: t("studio.canvas.minimap"), kbd: "M", run: () => toggleMinimap() },
+      { title: t("studio.theme.toggle"), kbd: "", run: () => window.visualEditorTheme?.toggleTheme?.() },
       { title: t("index.button.save_draft"), kbd: "Ctrl S", run: () => studio.saveDraftToBridge() },
       { title: t("index.button.export"), kbd: "", run: () => studio.exportGraph() },
       { title: t("index.gui_editor.open"), kbd: "", run: () => studio.openGuiEditor() },
@@ -1455,6 +1458,10 @@
       renderMinimap();
     },
   };
+
+  window.addEventListener("visual-editor-theme-changed", () => {
+    renderMinimap();
+  });
 
   // Seed initial history snapshot & frame default viewport into safe canvas corridor
   recordSnapshot(true);
