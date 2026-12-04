@@ -972,7 +972,7 @@ export class StageDirectorModal {
     if (this.draftMotion.mode === "none") {
       this.motionBodyEl.innerHTML = `
         <div class="ve-dir-empty-dock">
-          Drag the sprite directly on the 16:9 stage or switch to <strong>Presets</strong> / <strong>Keyframes</strong> to animate movement, acting, or color moods.
+          <span>Drag the sprite directly on the 16:9 stage or switch to <strong>Presets</strong> / <strong>Keyframes</strong> to animate movement, acting, or color moods.</span>
         </div>
       `;
       return;

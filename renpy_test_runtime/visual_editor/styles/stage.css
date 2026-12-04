@@ -1464,3 +1464,13 @@
 .ve-renpy-multiple-what {
   line-height: 1.45;
 }
+
+.dialogue-subfields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dialogue-subfields.hidden {
+  display: none;
+}

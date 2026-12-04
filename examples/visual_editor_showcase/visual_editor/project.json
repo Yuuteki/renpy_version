@@ -176,7 +176,7 @@
           "type": "start",
           "title": "Start",
           "content": "Entry point for start.",
-          "x": 48,
+          "x": 60,
           "y": 120
         },
         {
@@ -185,7 +185,7 @@
           "title": "Rooftop BG",
           "imageMode": "scene",
           "imageName": "bg_rooftop",
-          "x": 300,
+          "x": 310,
           "y": 120
         },
         {
@@ -201,10 +201,40 @@
             "yanchor": 1.0,
             "zoom": 1.0,
             "alpha": 1.0,
-            "rotate": 0
+            "rotate": 0,
+            "enabled": true,
+            "coordMode": "relative"
           },
           "x": 560,
-          "y": 120
+          "y": 120,
+          "stageMotion": {
+            "mode": "keyframes",
+            "repeat": false,
+            "keyframes": [
+              {
+                "id": "kf_1",
+                "duration": 0.45,
+                "warper": "easeout_cubic",
+                "pauseBefore": 0,
+                "props": {
+                  "xpos": 0.34,
+                  "ypos": 1.0,
+                  "alpha": 1.0
+                }
+              },
+              {
+                "id": "kf_2",
+                "duration": 0.35,
+                "warper": "ease",
+                "pauseBefore": 0.1,
+                "props": {
+                  "xpos": 0.37,
+                  "ypos": 1.0,
+                  "zoom": 1.04
+                }
+              }
+            ]
+          }
         },
         {
           "id": "n_intro",
@@ -213,7 +243,7 @@
           "dialogueCharacterId": "e",
           "dialogueSpeaker": "Eileen",
           "content": "Welcome to the Ren'Py Visual Editor v0.9 RC showcase!",
-          "x": 820,
+          "x": 810,
           "y": 120
         },
         {
@@ -224,7 +254,7 @@
           "audioChannel": "music",
           "audioFilter": "reverb",
           "audioFilterReplace": true,
-          "x": 1080,
+          "x": 1060,
           "y": 120
         },
         {
@@ -242,8 +272,8 @@
             "h": 180
           },
           "dialogueBubbleTail": "bottom_left",
-          "x": 1340,
-          "y": 120
+          "x": 310,
+          "y": 340
         },
         {
           "id": "n_lucy_show",
@@ -258,10 +288,12 @@
             "yanchor": 1.0,
             "zoom": 1.0,
             "alpha": 1.0,
-            "rotate": 0
+            "rotate": 0,
+            "enabled": true,
+            "coordMode": "relative"
           },
-          "x": 1600,
-          "y": 120
+          "x": 560,
+          "y": 340
         },
         {
           "id": "n_multiple",
@@ -273,8 +305,8 @@
           "dialogueMultipleEnabled": true,
           "dialogueMultipleSpeakerId": "l",
           "dialogueMultipleText": "Both dialogue lines render side by side in the editor preview too!",
-          "x": 1860,
-          "y": 120
+          "x": 810,
+          "y": 340
         },
         {
           "id": "n_nvl_1",
@@ -284,8 +316,8 @@
           "dialogueSpeaker": "Narrator",
           "dialogueNvlClear": "before",
           "content": "NVL mode stacks prose across the screen while supporting clean nvl clear breaks.",
-          "x": 2120,
-          "y": 120
+          "x": 1060,
+          "y": 340
         },
         {
           "id": "n_nvl_2",
@@ -295,16 +327,16 @@
           "dialogueSpeaker": "Narrator",
           "dialogueNvlClear": "after",
           "content": "Persistent variables remember your progress even across fresh playthroughs.",
-          "x": 2380,
-          "y": 120
+          "x": 560,
+          "y": 560
         },
         {
           "id": "n_return",
           "type": "flow",
           "title": "End",
           "flowMode": "return",
-          "x": 2640,
-          "y": 120
+          "x": 810,
+          "y": 560
         }
       ],
       "edges": [

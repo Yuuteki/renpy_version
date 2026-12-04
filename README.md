@@ -1,137 +1,211 @@
-# Ren'Py Visual Editor Fork
+<div align="center">
 
-这是一个基于 Ren'Py 的实验性分支。  
-把一个能用的可视化编辑器，接进 Ren'Py Launcher 里。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg" />
+  <img alt="Ren'Py Visual Editor" src="docs/assets/banner-dark.svg" width="100%" />
+</picture>
 
-它现在还不是官方 SDK，也不是稳定的正式版本。
+<br />
 
-如果你一直觉得 Ren'Py 很强，但写剧情、搭 GUI、接资源、反复导出脚本这套流程还不够顺手，那这个分支就是朝这个方向在努力。
+<p>
+  <strong>English</strong> &nbsp;·&nbsp;
+  <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
+  <a href="README.zh-TW.md">繁體中文</a>
+</p>
 
-## 现在到什么阶段了？
+<p>
+  <strong>A modern visual authoring studio integrated directly into the Ren'Py Launcher.</strong><br />
+  Design branching stories on a node graph, direct characters &amp; ATL motion on a live 16:9 stage,<br />
+  customize official and custom screens in a unified GUI Studio, and export clean, human-readable <code>.rpy</code> scripts.
+</p>
 
-当前预发布版本：`v0.6`
+<p>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v0.9.0--rc1-f26d5b?style=flat-square&labelColor=161b26" alt="Version v0.9.0-rc1" /></a>
+  <img src="https://img.shields.io/badge/Ren'Py_Base-8.5.2-60a5fa?style=flat-square&labelColor=161b26" alt="Ren'Py 8.5.2" />
+  <img src="https://img.shields.io/badge/i18n-EN_%7C_%E7%AE%80%E4%B8%AD_%7C_%E7%B9%81%E4%B8%AD-94a3b8?style=flat-square&labelColor=161b26" alt="Languages EN zh-CN zh-TW" />
+  <img src="https://img.shields.io/badge/verified-Unit_%2B_E2E_%2B_Ren'Py_Lint-34d399?style=flat-square&labelColor=161b26" alt="Verified with Unit, E2E and real Ren'Py lint" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT_(Fork)-cbd5e1?style=flat-square&labelColor=161b26" alt="MIT License" /></a>
+</p>
 
-- 可以直接从 Launcher 打开 `Visual Editor`
-- 可以把编辑状态同步到 `<project>/visual_editor/project.json`
-- 可以手动导出到 `<project>/game/generated_visual_editor.rpy`
-- 主编辑器与 `GUI Editor` 采用统一暗色工作台界面与动效体系，精简了冗余状态灯与阶段提示
-- 支持画布自由平移（左键空白区、中键或按住 `Space` 拖拽）、滚轮缩放、当前视角居中新建节点、一键自动整理布局、网格吸附与小地图导航
-- 支持 60 步撤销/重做（`Ctrl+Z` / `Ctrl+Shift+Z`）、命令面板（`Ctrl+K`）、快捷键面板（`?`）与代码预览一键复制
-- 有独立的 `GUI Editor`（样式、界面、扩展、配置、Python UI、鼠标、着色器、诊断与实时预览）
-- 能导入旧项目里的 `options.rpy`、`gui.rpy`、`screens.rpy`
-- 能在接管旧 GUI / 脚本文件前自动备份
-- 有资源导入与项目相对路径处理
-- 编辑器支持简体中文、繁体中文与英文三语界面切换
-- 目前只支持 Windows 系统
+<p>
+  <a href="#showcase">Showcase</a> &nbsp;·&nbsp;
+  <a href="#key-capabilities">Capabilities</a> &nbsp;·&nbsp;
+  <a href="#installation--downloads">Downloads</a> &nbsp;·&nbsp;
+  <a href="#quick-start-for-developers">Quick Start</a> &nbsp;·&nbsp;
+  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
+  <a href="#roadmap">Roadmap</a>
+</p>
 
+</div>
 
-## 我应该下载哪个版本？
+---
 
-发布文件会放在 GitHub Releases 里，目前分成两类：
+<div align="center">
+  <img src="docs/assets/hero-workbench.png" alt="Ren'Py Visual Editor — Node Graph Workbench and Live 16:9 PiP Stage" width="100%" />
+  <p><sub><b>Main Workbench</b> — Curved node-graph scripting with floating 16:9 live stage preview, real-time dual simultaneous dialogue, and context-aware inspector.</sub></p>
+</div>
 
-### Alpha
+## Why This Fork?
 
-完整独立版，适合大多数人。
+Ren'Py is one of the strongest visual novel engines ever built, yet staging sprites, authoring ATL keyframes, wiring GUI screens, and keeping scripts error-free still require constant context-switching between raw code and engine reloads.
 
-如果你只是想：
+**Ren'Py Visual Editor** bridges that gap without locking you into a proprietary runtime:
 
-- 尽快装上试试
-- 不想动你现有的 Ren'Py 安装目录
-- 想把测试环境和正式环境分开
+- **Visual-First, Code-Native** — Every node, transform, speech bubble, and GUI screen compiles down to clean, standard Ren'Py 8.5.2 `.rpy` scripts under `game/ve_generated/`. Your game still runs on vanilla Ren'Py.
+- **Engine-True Previews** — The 16:9 stage mirrors real Ren'Py rules (exact `gui.init` pixel ratios, `window auto`, NVL history stack, draggable speech bubbles, `multiple=2` dual dialogue, and ATL easing).
+- **Tight Real-Engine Loop** — Run real `renpy.exe lint` with click-to-jump node diagnostics, launch full playtests, or `--warp` directly into the exact node you are editing.
 
-那就优先下载 `Alpha`。
+---
 
-### Beta
+## Showcase
 
-覆盖补丁版，适合已经安装了 Ren'Py 的用户。
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/stage-director.png" alt="16:9 Fullscreen Stage Director with ATL Keyframes" width="100%" />
+      <p align="center"><sub><b>16:9 Stage Director &amp; ATL Keyframe Timeline</b></sub></p>
+      <ul>
+        <li>Drag, scale, and rotate sprites directly on a 1:1 16:9 canvas with safe-zone &amp; rule-of-thirds guides.</li>
+        <li>Author multi-keyframe ATL timelines with Ren'Py warpers, pauses, loops, camera zoom/pan, and <code>matrixcolor</code> mood grading.</li>
+        <li>Drag and resize <b>Speech Bubbles</b> (<code>kind=bubble</code>) right on stage across all 5 tail presets.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/gui-studio.png" alt="Unified Single-Canvas 3-Column GUI Studio" width="100%" />
+      <p align="center"><sub><b>Unified Single-Canvas 3-Column GUI Studio</b></sub></p>
+      <ul>
+        <li>Edit all <b>10 official Ren'Py screens</b> (Dialogue, Main Menu, Choices, Quick Menu, Save/Load, Preferences, History, Confirm, Skip/Notify, NVL) in one workspace.</li>
+        <li>Start custom HUDs, character sheets, or galleries from <b>6 built-in templates</b> with full Undo/Redo, snap guides, and 4 delete paths.</li>
+        <li>Includes <b>31 artwork slots</b> (including <code>presplash.png</code>), 1-click PNG theme recoloring, and 4/8-arg <code>Borders(...)</code> 9-slice visual editor.</li>
+      </ul>
+    </td>
+  </tr>
+</table>
 
-如果你：
+---
 
-- 已经有现成的 Ren'Py
-- 想把 Visual Editor 功能补进现有安装
-- 能接受“先备份、再覆盖、再测试”的流程
+## Key Capabilities
 
-那就可以使用 `Beta`。
+| Area | Highlights |
+| :--- | :--- |
+| **Node Graph & Narrative** | Multi-label graphs (`start`, `splashscreen`, sub-labels), branching `menu` & `if/elif/else`, `call/jump/return`, multi-select & alignment toolbar, cross-label `Ctrl+C / Ctrl+V`, group comment boxes, 60-step Undo/Redo, Command Palette (`Ctrl+K`), and millisecond batch text/Markdown script import. |
+| **Ren'Py Narrative Depth** | Full **NVL** stack with `nvl clear` before/after · **Speech Bubbles** (`kind=bubble`, `retain=True`, live draggable `bubble.tag_properties`) · **Dual Simultaneous Dialogue** (`multiple=2`) · 1-click **`label splashscreen`** starter · Cross-playthrough **`persistent.*`** variables · 5 zero-config **`AudioFilter`** presets (`Reverb`, `Phone`, `Muffled`, `Underwater`, `Highpass`) · `_("...")` translation-ready exports. |
+| **16:9 Stage & ATL Motion** | Floating PiP preview + Fullscreen Director modal · Real project asset streaming with ETag/Range support · LayeredImage & Live2D metadata · Reusable `transform` library · `camera` + `pause` + `window hide/show/auto` fidelity. |
+| **Unified GUI Studio** | Strict `init offset = -2 / -1 / 0` export (`02_ve_gui.rpy`) · 10 official screens + 15 WYSIWYG screen widgets + 6 templates · Visual `navigation` & `quick_menu` builders · Outlines editor · Real Ren'Py live screen preview & export. |
+| **Real Engine Loop & Safety** | Built-in local bridge with real **`renpy.exe lint`** mapped directly to node IDs (`# @ve:node=...`), 1-click **Play** and **Play from Node (`--warp`)**, legacy `options/gui/screens` importer with automatic backup, atomic writes + timestamped snapshots, and 100% 3-locale UTF-8 UI (`en` / `zh-CN` / `zh-TW`). |
 
-如果你不确定选哪个，默认选 `Alpha` 就对了。
+---
 
-## 这个仓库里最重要的内容
+## Installation & Downloads
 
-如果你只是想快速看懂这个仓库，先看这些：
+Prebuilt packages are distributed via [GitHub Releases](https://github.com/Yuuteki/renpy_version/releases) *(note: `v0.9.0-rc1` is currently on `main`; the next formal release will be `v1.0.0 GA`)*.
 
-- [visual_editor](visual_editor)  
-  Visual Editor 前端源码
+| Distribution | Recommended For | How It Works |
+| :--- | :--- | :--- |
+| **Standalone Full Build** (`Alpha` / Full) | **Most users** — quickest, safest way to evaluate or create projects | Self-contained Ren'Py + Visual Editor bundle with built-in showcase project. Installs into its own directory without touching existing Ren'Py installs. |
+| **Overlay Patch** (`Beta` / Patch) | Existing Ren'Py 8.5.x users who want to add Visual Editor to their current SDK | Validates your Ren'Py folder, backs up modified files under `_visual_editor_backup/<version>-<timestamp>/`, and generates a **1-click `restore_backup.bat`** rollback script. |
 
-- [visual_editor/README.md](visual_editor/README.md)  
-  编辑器本体、导入、导出、GUI 编辑等更细的说明
+> **Platform Status:** Windows is the primary supported platform with full installer automation. The Python launcher bridge (`launcher/game/visual_editor_bridge.py`) also supports macOS (`.app` / `renpy.sh`) and Linux (`renpy.sh`) execution paths.
 
-- [launcher/game/project.rpy](launcher/game/project.rpy)  
-  Launcher bridge、项目读写、资源导入和接管逻辑
+---
 
-- [launcher/game/front_page.rpy](launcher/game/front_page.rpy)  
-  Launcher 项目页入口
+## Quick Start for Developers
 
-- [scripts/sync_visual_editor_runtime.py](scripts/sync_visual_editor_runtime.py)  
-  把源码同步到 Windows 测试运行时
+### 1. Try the Built-in Showcase Project
 
-- [scripts/build_visual_editor_full.py](scripts/build_visual_editor_full.py)  
-  构建 `Alpha` 完整安装包
+This repository ships with a complete, lint-clean playable project at [`examples/visual_editor_showcase`](examples/visual_editor_showcase/README.md) demonstrating `splashscreen`, `presplash.png`, 16:9 ATL keyframes, Speech Bubbles, Dual `(multiple=2)` dialogue, NVL, `persistent.*`, `AudioFilter`, and a custom `status_hud` screen.
 
-- [scripts/build_visual_editor_patch.py](scripts/build_visual_editor_patch.py)  
-  构建 `Beta` 覆盖安装包
+Open the Ren'Py Launcher (`renpy_test_runtime/renpy.exe` on Windows), point Projects Directory to `examples/`, select **`visual_editor_showcase`**, and click **Visual Editor** or **Launch Project**.
 
-- [packaging/windows](packaging/windows)  
-  Windows 安装器脚本和打包说明
+### 2. Sync Source to Local Runtime
 
-- [CHANGELOG.md](CHANGELOG.md)  
-  更新日志
-
-## 如果你想直接开始测试
-最好使用 Windows系统。
-
-默认维护方式是：
-
-- 根目录里的 [visual_editor](visual_editor) 和 [launcher/game](launcher/game) 是源码
-- [renpy_test_runtime](renpy_test_runtime) 是可运行的 Windows 测试副本
-
-如果你改了编辑器或 Launcher 集成代码，先同步运行时再测：
+Root [`visual_editor/`](visual_editor) and [`launcher/game/`](launcher/game) are the source of truth; `renpy_test_runtime/` is the runnable Windows copy.
 
 ```powershell
+# Sync editor & launcher changes into renpy_test_runtime
 python scripts/sync_visual_editor_runtime.py
-```
 
-如果你只想检查源码和运行时是不是已经分叉：
-
-```powershell
+# Verify source and runtime are identical (CI check)
 python scripts/sync_visual_editor_runtime.py --check
 ```
 
+### 3. Run the Full Verification Suite
 
-## 文档入口
+```powershell
+# 1. Pure UTF-8 & 3-locale i18n parity check (1,792 keys x 3 locales)
+python scripts/check_i18n.py
 
-- 功能更新： [CHANGELOG.md](CHANGELOG.md)
-- 编辑器说明： [visual_editor/README.md](visual_editor/README.md)
-- Windows 完整安装包： [packaging/windows/FULL_INSTALLER.md](packaging/windows/FULL_INSTALLER.md)
-- Windows 覆盖安装包： [packaging/windows/PATCH_INSTALLER.md](packaging/windows/PATCH_INSTALLER.md)
+# 2. ESM unit tests (Stage, GUI Studio, Workbench, v0.9 features)
+node tests/visual_editor/test_stage_modules.mjs
+node tests/visual_editor/test_v08_modules.mjs
+node tests/visual_editor/test_v09_modules.mjs
 
-## Contributing
+# 3. Python bridge, legacy import regression & real Ren'Py lint golden tests
+python -m unittest discover -s tests/visual_editor -v
 
-如果你也想参与这个分支，欢迎提 issue、提建议，或者直接提交 PR。
+# 4. Headless Chrome real-browser E2E suites
+node tests/visual_editor/test_e2e_stage.mjs
+node tests/visual_editor/test_e2e_v08_gui_and_workbench.mjs
+node tests/visual_editor/test_e2e_v09_features.mjs
+```
 
-目前最欢迎的贡献方向包括：
+### 4. Build Windows Packages
 
-- bug 修复
-- 导出链路和导入链路改进
-- GUI Editor / Visual Editor 体验优化
-- Windows 工作流改进
-- 汉化与文档完善
+```powershell
+# Stage overlay patch payload (+ optional Inno Setup installer)
+python scripts/build_visual_editor_patch.py --version 0.9.0-rc1 --base-version 8.5.2
 
-更具体的贡献说明见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+# Stage standalone full bundle (+ built-in showcase project)
+python scripts/build_visual_editor_full.py --version 0.9.0-rc1 --base-version 8.5.2
+```
 
-## 许可证
+---
 
-- 本分支中由 `Yuteki` 新增的 fork 专属内容，按 [MIT License](LICENSE) 发布
-- 上游 Ren'Py 代码、运行时文件和仓库内第三方组件保留各自原始许可证
-- 更详细的说明见 [NOTICE.md](NOTICE.md)
+## Architecture
 
-如果你分发本仓库、完整运行时或补丁安装包，请同时保留上游许可证和第三方许可证说明。
+```mermaid
+flowchart LR
+  L["Ren'Py Launcher\n(front_page.rpy / project.rpy)"] -->|Starts & Authenticates| B["Local HTTP Bridge\n(visual_editor_bridge.py)"]
+  B -->|Serves ES Modules & Media| UI["Visual Editor & GUI Studio\n(visual_editor/)"]
+  UI -->|Atomic Save + Snapshots| S[("visual_editor/project.json\nSchema v2")]
+  UI -->|Multi-File Export| G["game/ve_generated/\n00_settings · 01_defs · 02_gui · 10_story"]
+  B -->|POST /lint · /launch · /preview| E["Real Ren'Py 8.5.2 Engine\n(lint · play · --warp)"]
+  E -->|Node-Mapped Diagnostics| UI
+```
+
+<details>
+<summary><b>Repository Map &amp; Key Documentation</b></summary>
+
+<br />
+
+| Path | Description |
+| :--- | :--- |
+| [`visual_editor/`](visual_editor) | Frontend source for the Node Graph Workbench, 16:9 Stage Director (`src/stage/`), Unified GUI Studio (`src/gui/`), Workbench Tools (`src/workbench/`), and v0.9 helpers (`src/core/`). |
+| [`launcher/game/visual_editor_bridge.py`](launcher/game/visual_editor_bridge.py) | Local authenticated HTTP bridge, media streaming, atomic snapshots, legacy `.rpy` importer, and real Ren'Py `lint` / `--warp` runner. |
+| [`launcher/game/front_page.rpy`](launcher/game/front_page.rpy) & [`project.rpy`](launcher/game/project.rpy) | Ren'Py Launcher entry points and project session hooks. |
+| [`examples/visual_editor_showcase/`](examples/visual_editor_showcase/README.md) | Ready-to-play showcase project covering all Visual Editor v0.7–v0.9 capabilities. |
+| [`scripts/`](scripts) | Runtime sync (`sync_visual_editor_runtime.py`), i18n validator (`check_i18n.py`), and Windows full/patch builders. |
+| [`packaging/windows/`](packaging/windows) | Inno Setup installer scripts (including 1-click backup rollback) and packaging guides ([Full](packaging/windows/FULL_INSTALLER.md) · [Patch](packaging/windows/PATCH_INSTALLER.md)). |
+| [`tests/visual_editor/`](tests/visual_editor) | Unit, bridge, import regression, real `renpy.exe lint` golden tests, and headless Chrome E2E suites. |
+| [`visual_editor/README.md`](visual_editor/README.md) & [`CHANGELOG.md`](CHANGELOG.md) | Detailed editor guide and chronological release history. |
+
+</details>
+
+---
+
+## Roadmap
+
+- [x] **v0.7** — Floating 16:9 PiP Stage, Fullscreen Stage Director, ATL Keyframes & `matrixcolor`, Reusable Transforms, Camera & Pause, Multi-File Export, Atomic Snapshots
+- [x] **v0.8 / v0.8.2** — Unified Single-Canvas 3-Column GUI Studio (10 Official Screens, 6 Custom Templates, PNG Recolor, 4/8-Arg 9-Slice), Real Ren'Py `lint` Jump-to-Node & 1-Click Play, Multi-Select / Groups / Batch Script Import
+- [x] **v0.9 RC** — Speech Bubbles (Stage-Draggable), NVL + `nvl clear`, Dual `(multiple=2)` Dialogue, Splashscreen & Presplash, `persistent.*`, 5 AudioFilter Presets, Pure UTF-8 3-Locale i18n Parity, Built-in Showcase Project & 1-Click Patch Rollback
+- [ ] **v1.0.0 GA** — Community RC feedback polish, finalized user guide, and official `v1.0.0` Full & Patch releases
+
+---
+
+## Contributing & License
+
+Contributions — bug fixes, import/export improvements, GUI Studio UX polish, macOS/Linux verification, and translations — are warmly welcome. Please see [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+
+- Fork-specific code authored by `Yuteki` is released under the **[MIT License](LICENSE)**.
+- Upstream Ren'Py engine code, runtime files, and bundled third-party components retain their original licenses. See [NOTICE.md](NOTICE.md) for complete attribution when redistributing source, full bundles, or patches.

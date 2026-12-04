@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="270" viewBox="0 0 1200 270" fill="none" role="img" aria-label="Ren'Py Visual Editor Banner">
+  <defs>
+    <linearGradient id="bg-light" x1="0" y1="0" x2="1200" y2="270" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <radialGradient id="glow-coral-l" cx="85%" cy="30%" r="48%">
+      <stop offset="0%" stop-color="#f26d5b" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#f26d5b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow-blue-l" cx="20%" cy="85%" r="44%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dot-grid-light" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#0f172a" fill-opacity="0.065"/>
+    </pattern>
+    <linearGradient id="edge-grad-l" x1="760" y1="90" x2="1130" y2="185" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#e55442" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="mark-grad-l" x1="0" y1="0" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f7836e"/>
+      <stop offset="100%" stop-color="#e55442"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="268" rx="18" fill="url(#bg-light)" stroke="#0f172a" stroke-opacity="0.10" stroke-width="1.5"/>
+  <rect x="2" y="2" width="1196" height="266" rx="17" fill="url(#dot-grid-light)"/>
+  <rect x="2" y="2" width="1196" height="266" rx="17" fill="url(#glow-coral-l)"/>
+  <rect x="2" y="2" width="1196" height="266" rx="17" fill="url(#glow-blue-l)"/>
+
+  <!-- Subtle Right-Side Node Graph & 16:9 Stage Motif -->
+  <g opacity="0.95">
+    <rect x="752" y="54" width="146" height="62" rx="10" fill="#ffffff" stroke="#3b82f6" stroke-opacity="0.45" stroke-width="1.2"/>
+    <rect x="752" y="54" width="146" height="20" rx="10" fill="#3b82f6" fill-opacity="0.10"/>
+    <rect x="765" y="62" width="44" height="5" rx="2.5" fill="#2563eb" fill-opacity="0.75"/>
+    <rect x="765" y="84" width="96" height="6" rx="3" fill="#1e293b" fill-opacity="0.72"/>
+    <rect x="765" y="96" width="68" height="5" rx="2.5" fill="#64748b" fill-opacity="0.55"/>
+
+    <path d="M 898 85 C 942 85, 926 176, 972 176" stroke="url(#edge-grad-l)" stroke-width="2.2" fill="none"/>
+    <circle cx="898" cy="85" r="4.5" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+    <circle cx="972" cy="176" r="4.5" fill="#ffffff" stroke="#e55442" stroke-width="2"/>
+
+    <rect x="972" y="124" width="174" height="104" rx="10" fill="#ffffff" stroke="#e55442" stroke-opacity="0.50" stroke-width="1.3"/>
+    <rect x="982" y="134" width="154" height="84" rx="6" fill="#141c33"/>
+    <rect x="982" y="134" width="154" height="54" rx="4" fill="#273668"/>
+    <circle cx="1059" cy="158" r="9" fill="#f7d7c4" fill-opacity="0.95"/>
+    <path d="M 1044 188 C 1044 173, 1074 173, 1074 188 Z" fill="#60a5fa" fill-opacity="0.88"/>
+    <rect x="989" y="191" width="140" height="21" rx="4" fill="#0f172a" fill-opacity="0.92"/>
+    <rect x="997" y="197" width="32" height="3.5" rx="1.75" fill="#f26d5b"/>
+    <rect x="997" y="204" width="94" height="3.5" rx="1.75" fill="#cbd5e1" fill-opacity="0.78"/>
+    <rect x="1038" y="145" width="42" height="44" fill="none" stroke="#f26d5b" stroke-width="1" stroke-dasharray="3 2"/>
+    <rect x="1036" y="143" width="4" height="4" fill="#ffffff" stroke="#f26d5b" stroke-width="1"/>
+    <rect x="1078" y="143" width="4" height="4" fill="#ffffff" stroke="#f26d5b" stroke-width="1"/>
+  </g>
+
+  <!-- Left Brand Lockup -->
+  <g transform="translate(56, 56)">
+    <rect x="0" y="0" width="54" height="54" rx="13" fill="url(#mark-grad-l)"/>
+    <text x="27" y="37" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="29" font-weight="800" fill="#ffffff">R</text>
+
+    <rect x="70" y="11" width="212" height="30" rx="15" fill="#0f172a" fill-opacity="0.05" stroke="#0f172a" stroke-opacity="0.12"/>
+    <text x="176" y="30.5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#334155" letter-spacing="0.3">v0.9 RC · Built on Ren'Py 8.5.2</text>
+
+    <text x="0" y="106" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="44" font-weight="800" fill="#0f172a" letter-spacing="-0.8">Ren'Py Visual Editor</text>
+
+    <text x="0" y="144" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="18.5" font-weight="500" fill="#475569" letter-spacing="0.1">Node-Graph Scripting  ·  16:9 Live Stage Director  ·  Unified GUI Studio</text>
+  </g>
+</svg>
