@@ -81,6 +81,12 @@ export class StageDirectorModal {
       onTransformChange: (nextTransform) => this._handleStageDrag(nextTransform, false),
       onTransformCommit: (nextTransform) => this._handleStageDrag(nextTransform, true),
       onSelectSprite: (sprite) => this._handleSwitchToLayerNode(sprite?.nodeId),
+      onBubbleAreaChange: (nodeId, area, isCommit) => {
+        this.studio.updateNodeById?.(nodeId, {
+          dialogueBubbleEnabled: true,
+          dialogueBubbleArea: area,
+        }, { render: isCommit, save: isCommit });
+      },
       onNaturalDimensionsUpdated: () => this._syncMotionPathOverlay(),
       onPlaybackTick: (cur, total) => this._updatePlaybackReadout(cur, total),
       onPlaybackEnd: () => {

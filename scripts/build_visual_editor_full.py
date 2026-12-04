@@ -83,7 +83,10 @@ def extract_changelog_section(version: str) -> str:
     return match.group(0).strip() if match else ""
 
 
-def detect_base_renpy_version() -> str:
+def detect_base_renpy_version(override: str | None = None) -> str:
+    if override and override.strip():
+        return override.strip()
+
     for candidate in VC_VERSION_CANDIDATES:
         if candidate.is_file():
             match = re.search(r"^version = '([^']+)'", read_text(candidate), flags=re.MULTILINE)
@@ -198,6 +201,26 @@ def write_manifest(bundle_root: Path, version: str, base_version: str, files: li
     return manifest_path
 
 
+def copy_showcase_example(stage_runtime_root: Path) -> list[dict[str, object]]:
+    showcase_src = ROOT / "examples" / "visual_editor_showcase"
+    if not showcase_src.is_dir():
+        return []
+
+    copied: list[dict[str, object]] = []
+    dest_root = stage_runtime_root / "visual_editor_showcase"
+    for source in iter_runtime_files(showcase_src):
+        relative = Path("visual_editor_showcase") / source.relative_to(showcase_src)
+        target = stage_runtime_root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        copied.append({
+            "path": relative.as_posix(),
+            "size": target.stat().st_size,
+            "sha256": sha256_file(target),
+        })
+    return copied
+
+
 def write_stage_notes(stage_root: Path, bundle_root: Path, version: str, base_version: str) -> None:
     manifest_path = bundle_root / "_visual_editor_bundle" / "bundle_manifest.json"
     readme_text = build_bundle_readme(
@@ -210,7 +233,7 @@ def write_stage_notes(stage_root: Path, bundle_root: Path, version: str, base_ve
     (bundle_root / "_visual_editor_bundle" / "README_BUNDLE.txt").write_text(readme_text, encoding="utf-8")
     (stage_root / "README_BUNDLE.txt").write_text(readme_text, encoding="utf-8")
 
-    changelog_section = extract_changelog_section("0.5")
+    changelog_section = extract_changelog_section(version)
     if changelog_section:
         (stage_root / "CHANGELOG_SNIPPET.md").write_text(changelog_section + "\n", encoding="utf-8")
 
@@ -281,7 +304,12 @@ def assert_runtime_stdlib_complete() -> None:
         )
 
 
-def build_stage(version: str, output_root: Path, keep_existing: bool) -> Path:
+def build_stage(
+    version: str,
+    output_root: Path,
+    keep_existing: bool,
+    base_version_override: str | None = None,
+) -> Path:
     assert_runtime_stdlib_complete()
     stage_root = output_root / version
     bundle_root = stage_root / "bundle"
@@ -291,8 +319,9 @@ def build_stage(version: str, output_root: Path, keep_existing: bool) -> Path:
 
     bundle_root.mkdir(parents=True, exist_ok=True)
 
-    base_version = detect_base_renpy_version()
+    base_version = detect_base_renpy_version(base_version_override)
     copied_files = copy_runtime(bundle_root)
+    copied_files.extend(copy_showcase_example(bundle_root))
     write_stage_notes(stage_root, bundle_root, version, base_version)
 
     bundle_readme = bundle_root / "_visual_editor_bundle" / "README_BUNDLE.txt"
@@ -310,8 +339,11 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--version",
-        default="0.5",
-        help="Bundle version label. Default: 0.5",
+        help="Bundle version label. Defaults to the latest version from CHANGELOG.md.",
+    )
+    parser.add_argument(
+        "--base-version",
+        help="Override base Ren'Py version string instead of reading vc_version.py.",
     )
     parser.add_argument(
         "--output-root",
@@ -337,9 +369,14 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    version = args.version
+    version = args.version or detect_latest_changelog_version()
     output_root = Path(args.output_root).resolve()
-    stage_root = build_stage(version=version, output_root=output_root, keep_existing=args.keep_existing)
+    stage_root = build_stage(
+        version=version,
+        output_root=output_root,
+        keep_existing=args.keep_existing,
+        base_version_override=args.base_version,
+    )
 
     print(f"Staged full bundle: {stage_root}")
     print(f"Bundle ZIP: {stage_root / f'renpy-visual-editor-v{version}-alpha.zip'}")

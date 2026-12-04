@@ -6,6 +6,7 @@ import { PipStageController } from "./pip_stage.js";
 import { StageDirectorModal } from "./director_modal.js";
 import { StageSidebarPanels } from "./panels.js";
 import { registerStageI18n } from "./stage_i18n.js";
+import { registerV09I18n } from "../core/v09_features.js";
 
 // 1. Register synchronous ATL engine bridge immediately for app.js codegen
 window.__renpyStageEngine = {
@@ -13,8 +14,9 @@ window.__renpyStageEngine = {
   formatTransformDefinitionCode,
 };
 
-// 2. Register pure-UTF-8 translations for v0.7 stage/motion/settings keys
+// 2. Register pure-UTF-8 translations for v0.7 & v0.9 stage/narrative/motion keys
 registerStageI18n();
+registerV09I18n();
 
 function bootStageWorkspace() {
   const studio = window.__renpyStudio;

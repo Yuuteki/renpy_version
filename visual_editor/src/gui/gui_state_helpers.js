@@ -110,6 +110,7 @@ export const CORE_GUI_ARTWORK_SLOTS = [
   { id: "overlay_game", cat: "bg", path: "gui/overlay/game_menu.png", labelEn: "Game Menu Overlay", labelZh: "游戏菜单遮罩 (overlay/game_menu.png)", bordersVar: "", tileVar: "" },
   { id: "overlay_confirm", cat: "bg", path: "gui/overlay/confirm.png", labelEn: "Confirm Overlay", labelZh: "确认框背景遮罩 (overlay/confirm.png)", bordersVar: "", tileVar: "" },
   { id: "window_icon", cat: "bg", path: "gui/window_icon.png", labelEn: "Window Icon", labelZh: "窗口任务栏图标 (window_icon.png)", bordersVar: "", tileVar: "" },
+  { id: "presplash", cat: "bg", path: "presplash.png", labelEn: "Startup Presplash", labelZh: "启动预载图 (presplash.png)", bordersVar: "", tileVar: "" },
 
   // Category: dialogue (Dialogue, Frames & Special)
   { id: "textbox", cat: "dialogue", path: "gui/textbox.png", labelEn: "Dialogue Box", labelZh: "对话框底图 (textbox.png)", bordersVar: "", tileVar: "" },

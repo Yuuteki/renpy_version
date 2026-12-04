@@ -63,6 +63,7 @@ const deleteNodeButton = document.getElementById("deleteNodeButton");
 const nodeContextMenuEl = document.getElementById("nodeContextMenu");
 const contextDeleteButton = document.getElementById("contextDeleteButton");
 const newLabelButton = document.getElementById("newLabelButton");
+const newSplashscreenButton = document.getElementById("newSplashscreenButton");
 const labelGraphListEl = document.getElementById("labelGraphList");
 const labelListViewEl = document.getElementById("labelListView");
 const labelCodePreviewViewEl = document.getElementById("labelCodePreviewView");
@@ -190,6 +191,8 @@ const characterBackButton = document.getElementById("characterBackButton");
 const characterIdInput = document.getElementById("characterIdInput");
 const characterNameInput = document.getElementById("characterNameInput");
 const characterKindInput = document.getElementById("characterKindInput");
+const characterRetainFieldEl = document.getElementById("characterRetainField");
+const characterRetainInput = document.getElementById("characterRetainInput");
 const characterDynamicInput = document.getElementById("characterDynamicInput");
 const characterImageInput = document.getElementById("characterImageInput");
 const characterVoiceTagInput = document.getElementById("characterVoiceTagInput");
@@ -217,6 +220,7 @@ const variableDetailViewEl = document.getElementById("variableDetailView");
 const newVariableButton = document.getElementById("newVariableButton");
 const variableBackButton = document.getElementById("variableBackButton");
 const variableTypeInput = document.getElementById("variableTypeInput");
+const variablePersistentInput = document.getElementById("variablePersistentInput");
 const variableStoreInput = document.getElementById("variableStoreInput");
 const variableNameInput = document.getElementById("variableNameInput");
 const variableValueInput = document.getElementById("variableValueInput");
@@ -360,6 +364,9 @@ const audioNodeVolumeFieldEl = document.getElementById("audioNodeVolumeField");
 const audioNodeVolumeInput = document.getElementById("audioNodeVolumeInput");
 const audioNodeIfChangedFieldEl = document.getElementById("audioNodeIfChangedField");
 const audioNodeIfChangedInput = document.getElementById("audioNodeIfChangedInput");
+const audioNodeFilterInput = document.getElementById("audioNodeFilterInput");
+const audioNodeFilterReplaceFieldEl = document.getElementById("audioNodeFilterReplaceField");
+const audioNodeFilterReplaceInput = document.getElementById("audioNodeFilterReplaceInput");
 const audioDeleteNodeButton = document.getElementById("audioDeleteNodeButton");
 const dialogueInspectorFormEl = document.getElementById("dialogueInspectorForm");
 const dialogueNodeTypeInput = document.getElementById("dialogueNodeTypeInput");
@@ -371,7 +378,59 @@ const dialogueAddVoiceLineButton = document.getElementById("dialogueAddVoiceLine
 const dialogueVoiceLineListEl = document.getElementById("dialogueVoiceLineList");
 const dialogueContentFieldEl = document.getElementById("dialogueContentField");
 const dialogueNodeContentInput = document.getElementById("dialogueNodeContentInput");
+const dialogueNvlClearInput = document.getElementById("dialogueNvlClearInput");
+const dialogueBubbleEnabledInput = document.getElementById("dialogueBubbleEnabledInput");
+const dialogueBubbleFieldsEl = document.getElementById("dialogueBubbleFields");
+const dialogueBubbleTailInput = document.getElementById("dialogueBubbleTailInput");
+const dialogueBubbleXInput = document.getElementById("dialogueBubbleXInput");
+const dialogueBubbleYInput = document.getElementById("dialogueBubbleYInput");
+const dialogueBubbleWInput = document.getElementById("dialogueBubbleWInput");
+const dialogueBubbleHInput = document.getElementById("dialogueBubbleHInput");
+const dialogueMultipleEnabledInput = document.getElementById("dialogueMultipleEnabledInput");
+const dialogueMultipleFieldsEl = document.getElementById("dialogueMultipleFields");
+const dialogueMultipleSpeakerInput = document.getElementById("dialogueMultipleSpeakerInput");
+const dialogueMultipleTextInput = document.getElementById("dialogueMultipleTextInput");
 const dialogueDeleteNodeButton = document.getElementById("dialogueDeleteNodeButton");
+
+const V09_AUDIO_FILTER_EXPRS = {
+  clear: "None",
+  reverb: "renpy.audio.filter.Reverb(0.65)",
+  phone: "[renpy.audio.filter.Highpass(400), renpy.audio.filter.Lowpass(3200)]",
+  muffled: "renpy.audio.filter.Lowpass(500)",
+  underwater: "[renpy.audio.filter.Lowpass(350), renpy.audio.filter.Reverb(0.45)]",
+  highpass: "renpy.audio.filter.Highpass(900)",
+};
+const V09_BUBBLE_TAILS = ["bottom_left", "bottom_right", "top_left", "top_right", "thought"];
+
+function normalizeDialogueBubbleArea(raw) {
+  const W = 1920;
+  const H = 1080;
+  const x = Number.isFinite(Number(raw?.x)) ? Math.round(Number(raw.x)) : 760;
+  const y = Number.isFinite(Number(raw?.y)) ? Math.round(Number(raw.y)) : 120;
+  const w = Math.max(180, Math.min(W, Number.isFinite(Number(raw?.w)) ? Math.round(Number(raw.w)) : 460));
+  const h = Math.max(96, Math.min(H, Number.isFinite(Number(raw?.h)) ? Math.round(Number(raw.h)) : 170));
+  return {
+    x: Math.max(0, Math.min(W - w, x)),
+    y: Math.max(0, Math.min(H - h, y)),
+    w,
+    h,
+  };
+}
+
+function formatDialogueBubbleSetupLine(imageTag, area, tail) {
+  const a = normalizeDialogueBubbleArea(area);
+  const cleanTail = V09_BUBBLE_TAILS.includes(tail) ? tail : "bottom_left";
+  const cleanTag = `${imageTag || ""}`.trim();
+  const keyExpr = cleanTag ? `"${escapeRenpyString(cleanTag)}"` : "None";
+  return `$ bubble.tag_properties[${keyExpr}] = { "area": (${a.x}, ${a.y}, ${a.w}, ${a.h}), "properties": "${cleanTail}" }`;
+}
+
+function formatAudioNodeFilterLine(channel, presetId, replace = true) {
+  const expr = V09_AUDIO_FILTER_EXPRS[presetId];
+  if (!expr) return "";
+  const ch = `${channel || "music"}`.trim() || "music";
+  return `$ renpy.music.set_audio_filter("${escapeRenpyString(ch)}", ${expr}${replace ? ", replace=True" : ""})`;
+}
 const inputInspectorFormEl = document.getElementById("inputInspectorForm");
 const inputNodeTypeInput = document.getElementById("inputNodeTypeInput");
 const inputNodeVariableInput = document.getElementById("inputNodeVariableInput");
@@ -2238,6 +2297,17 @@ function normalizeGraphNode(node, graphIndex, nodeIndex) {
         legacyVoiceAudioName: node.dialogueVoiceAudioName || "",
         legacyVoicePath: node.dialogueVoicePath || "",
       }),
+      dialogueNvlClear: ["before", "after"].includes(node.dialogueNvlClear) ? node.dialogueNvlClear : "",
+      dialogueBubbleEnabled: Boolean(node.dialogueBubbleEnabled),
+      dialogueBubbleArea: node.dialogueBubbleArea && typeof node.dialogueBubbleArea === "object"
+        ? normalizeDialogueBubbleArea(node.dialogueBubbleArea)
+        : null,
+      dialogueBubbleTail: V09_BUBBLE_TAILS.includes(node.dialogueBubbleTail)
+        ? node.dialogueBubbleTail
+        : "bottom_left",
+      dialogueMultipleEnabled: Boolean(node.dialogueMultipleEnabled),
+      dialogueMultipleSpeakerId: `${node.dialogueMultipleSpeakerId || ""}`.trim(),
+      dialogueMultipleText: `${node.dialogueMultipleText || ""}`,
     };
   }
 
@@ -2365,6 +2435,10 @@ function normalizeGraphNode(node, graphIndex, nodeIndex) {
       audioFadeOut: node.audioFadeOut || "",
       audioVolume: node.audioVolume || "",
       audioIfChanged: Boolean(node.audioIfChanged),
+      audioFilter: Object.prototype.hasOwnProperty.call(V09_AUDIO_FILTER_EXPRS, node.audioFilter)
+        ? node.audioFilter
+        : "",
+      audioFilterReplace: node.audioFilterReplace !== false,
     };
   }
 
@@ -2614,6 +2688,7 @@ function normalizeCharacter(character, index) {
     id: character.id || `character_${index + 1}`,
     name: character.name || `Character ${index + 1}`,
     kind: character.kind || "adv",
+    retain: Boolean(character.retain),
     dynamic: Boolean(character.dynamic),
     image: character.image || "",
     voiceTag: character.voiceTag || "",
@@ -3097,6 +3172,7 @@ function createBlankCharacter() {
     id: `character_${nextIndex}`,
     name: `Character ${nextIndex}`,
     kind: "adv",
+    retain: false,
     dynamic: false,
     image: "",
     voiceTag: "",
@@ -7135,6 +7211,9 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
 
   if (node.type === "dialogue") {
     const speaker = getDialogueSpeaker(node);
+    const speakerCharacter = speaker.kind === "character" && speaker.id
+      ? getCharacterById(speaker.id)
+      : null;
     const dialogueHasVoice = getDialogueVoiceEnabled(node);
     const dialogueEntries = dialogueHasVoice
       ? getDialogueVoiceLines(node, { ensureAtLeastOne: true }).map((line) => ({
@@ -7146,22 +7225,58 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
         voicePath: "",
       }));
 
-    dialogueEntries.forEach((entry) => {
+    if (node.dialogueNvlClear === "before") {
+      appendIndentedLine(lines, indentLevel, "nvl clear");
+    }
+
+    if (node.dialogueBubbleEnabled) {
+      appendIndentedLine(
+        lines,
+        indentLevel,
+        formatDialogueBubbleSetupLine(
+          speakerCharacter?.image || "",
+          node.dialogueBubbleArea,
+          node.dialogueBubbleTail,
+        ),
+      );
+    }
+
+    const partnerText = `${node.dialogueMultipleText || ""}`.trim();
+    const useMultiple = Boolean(node.dialogueMultipleEnabled && partnerText);
+
+    dialogueEntries.forEach((entry, entryIndex) => {
       if (entry.voicePath) {
         appendIndentedLine(lines, indentLevel, `voice "${escapeRenpyString(entry.voicePath)}"`);
       }
 
+      const isMultipleTarget = useMultiple && entryIndex === dialogueEntries.length - 1;
+      const multipleSuffix = isMultipleTarget ? " (multiple=2)" : "";
+
       if (speaker.kind === "character" && speaker.id) {
-        appendIndentedLine(lines, indentLevel, `${speaker.id} "${escapeRenpyString(entry.text)}"`);
-        return;
+        appendIndentedLine(lines, indentLevel, `${speaker.id} "${escapeRenpyString(entry.text)}"${multipleSuffix}`);
+      } else {
+        appendIndentedLine(lines, indentLevel, `"${escapeRenpyString(entry.text)}"${multipleSuffix}`);
       }
 
-      appendIndentedLine(lines, indentLevel, `"${escapeRenpyString(entry.text)}"`);
+      if (isMultipleTarget) {
+        const partnerChar = node.dialogueMultipleSpeakerId
+          ? getCharacterById(node.dialogueMultipleSpeakerId)
+          : null;
+        if (partnerChar && partnerChar.id) {
+          appendIndentedLine(lines, indentLevel, `${partnerChar.id} "${escapeRenpyString(partnerText)}" (multiple=2)`);
+        } else {
+          appendIndentedLine(lines, indentLevel, `"${escapeRenpyString(partnerText)}" (multiple=2)`);
+        }
+      }
     });
+
+    if (node.dialogueNvlClear === "after") {
+      appendIndentedLine(lines, indentLevel, "nvl clear");
+    }
   } else if (node.type === "input") {
     const target = `${node.inputVariable || ""}`.trim() || "player_name";
     const args = [
-      `"${escapeRenpyString(`${node.inputPrompt || ""}`.trim() || "Enter a value.")}"`,
+      `_("${escapeRenpyString(`${node.inputPrompt || ""}`.trim() || "Enter a value.")}")`,
     ];
     const defaultText = `${node.inputDefault ?? ""}`;
     const allow = `${node.inputAllow ?? ""}`;
@@ -7241,6 +7356,7 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
   } else if (node.type === "audio") {
     const action = getAudioNodeAction(node);
     const channel = getAudioNodeChannel(node);
+    const filterLine = formatAudioNodeFilterLine(channel, node.audioFilter, node.audioFilterReplace !== false);
 
     if (action === "stop") {
       const fadeOut = `${node.audioFadeOut || ""}`.trim();
@@ -7249,7 +7365,13 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
         indentLevel,
         `stop ${channel}${fadeOut ? ` fadeout ${fadeOut}` : ""}`,
       );
+      if (filterLine) {
+        appendIndentedLine(lines, indentLevel, filterLine);
+      }
     } else {
+      if (filterLine) {
+        appendIndentedLine(lines, indentLevel, filterLine);
+      }
       const resource = getAudioNodeResource(node);
       const parts = [
         action,
@@ -11147,10 +11269,18 @@ function formatCharacterCode(character) {
   const args = [];
   const trimmedName = character.name.trim();
 
-  args.push(trimmedName ? `"${escapeRenpyString(trimmedName)}"` : "None");
+  args.push(
+    trimmedName
+      ? (character.dynamic ? `"${escapeRenpyString(trimmedName)}"` : `_("${escapeRenpyString(trimmedName)}")`)
+      : "None",
+  );
 
   if (character.kind !== "adv") {
     args.push(`kind=${character.kind}`);
+  }
+
+  if (character.kind === "bubble" && character.retain) {
+    args.push("retain=True");
   }
 
   if (character.dynamic) {
@@ -11308,6 +11438,8 @@ function syncCharacterDetailFields() {
     characterIdInput.value = "";
     characterNameInput.value = "";
     characterKindInput.value = "adv";
+    if (characterRetainInput) characterRetainInput.checked = false;
+    characterRetainFieldEl?.classList.add("hidden");
     characterDynamicInput.checked = false;
     characterImageInput.value = "";
     characterVoiceTagInput.value = "";
@@ -11334,6 +11466,8 @@ function syncCharacterDetailFields() {
   characterIdInput.value = character.id;
   characterNameInput.value = character.name;
   characterKindInput.value = character.kind;
+  if (characterRetainInput) characterRetainInput.checked = Boolean(character.retain);
+  characterRetainFieldEl?.classList.toggle("hidden", character.kind !== "bubble");
   characterDynamicInput.checked = character.dynamic;
   characterImageInput.value = character.image;
   characterVoiceTagInput.value = character.voiceTag;
@@ -11679,6 +11813,7 @@ function syncVariableDetailFields() {
   variableTypeInput.value = "default";
 
   if (!variable) {
+    if (variablePersistentInput) variablePersistentInput.checked = false;
     variableStoreInput.value = "";
     variableNameInput.value = "";
     variableValueInput.value = "";
@@ -11686,6 +11821,9 @@ function syncVariableDetailFields() {
     return;
   }
 
+  if (variablePersistentInput) {
+    variablePersistentInput.checked = `${variable.store || ""}`.trim() === "persistent";
+  }
   variableStoreInput.value = variable.store;
   variableNameInput.value = variable.name;
   variableValueInput.value = variable.value;
@@ -11719,9 +11857,10 @@ function renderVariablesPanel() {
       item.classList.add("is-active");
     }
 
+    const isPersistentVar = `${variable.store || ""}`.trim() === "persistent";
     item.innerHTML = `
       <strong>${escapeHtml(getVariableTarget(variable))}</strong>
-      <span>${escapeHtml(`${variable.value || "0"}`.trim() || "0")}</span>
+      <span>${escapeHtml(`${variable.value || "0"}`.trim() || "0")}${isPersistentVar ? " · persistent" : ""}</span>
     `;
 
     item.addEventListener("click", () => {
@@ -12532,6 +12671,12 @@ function renderInspector() {
     audioNodeFadeOutInput.value = selectedNode.audioFadeOut || "";
     audioNodeVolumeInput.value = selectedNode.audioVolume || "";
     audioNodeIfChangedInput.checked = Boolean(selectedNode.audioIfChanged);
+    if (audioNodeFilterInput) {
+      audioNodeFilterInput.value = selectedNode.audioFilter || "";
+    }
+    if (audioNodeFilterReplaceInput) {
+      audioNodeFilterReplaceInput.checked = selectedNode.audioFilterReplace !== false;
+    }
 
     audioNodeResourceFieldEl.classList.toggle("hidden", !usesResource);
     audioNodeLoopFieldEl.classList.toggle("hidden", !usesResource);
@@ -12539,6 +12684,7 @@ function renderInspector() {
     audioNodeFadeOutFieldEl.classList.toggle("hidden", usesResource);
     audioNodeVolumeFieldEl.classList.toggle("hidden", !usesResource);
     audioNodeIfChangedFieldEl.classList.toggle("hidden", audioAction !== "play");
+    audioNodeFilterReplaceFieldEl?.classList.toggle("hidden", !selectedNode.audioFilter);
     return;
   }
 
@@ -12555,6 +12701,45 @@ function renderInspector() {
     }
 
     dialogueNodeContentInput.value = selectedNode.content || "";
+    if (dialogueNvlClearInput) {
+      dialogueNvlClearInput.value = selectedNode.dialogueNvlClear || "";
+    }
+    if (dialogueBubbleEnabledInput) {
+      dialogueBubbleEnabledInput.checked = Boolean(selectedNode.dialogueBubbleEnabled);
+    }
+    dialogueBubbleFieldsEl?.classList.toggle("hidden", !selectedNode.dialogueBubbleEnabled);
+    const bubbleArea = normalizeDialogueBubbleArea(selectedNode.dialogueBubbleArea);
+    if (dialogueBubbleTailInput) {
+      dialogueBubbleTailInput.value = V09_BUBBLE_TAILS.includes(selectedNode.dialogueBubbleTail)
+        ? selectedNode.dialogueBubbleTail
+        : "bottom_left";
+    }
+    if (dialogueBubbleXInput) dialogueBubbleXInput.value = String(bubbleArea.x);
+    if (dialogueBubbleYInput) dialogueBubbleYInput.value = String(bubbleArea.y);
+    if (dialogueBubbleWInput) dialogueBubbleWInput.value = String(bubbleArea.w);
+    if (dialogueBubbleHInput) dialogueBubbleHInput.value = String(bubbleArea.h);
+
+    if (dialogueMultipleEnabledInput) {
+      dialogueMultipleEnabledInput.checked = Boolean(selectedNode.dialogueMultipleEnabled);
+    }
+    dialogueMultipleFieldsEl?.classList.toggle("hidden", !selectedNode.dialogueMultipleEnabled);
+    if (dialogueMultipleSpeakerInput) {
+      dialogueMultipleSpeakerInput.innerHTML = "";
+      const narratorOpt = document.createElement("option");
+      narratorOpt.value = "";
+      narratorOpt.textContent = "Narrator";
+      dialogueMultipleSpeakerInput.appendChild(narratorOpt);
+      state.characters.forEach((ch) => {
+        const opt = document.createElement("option");
+        opt.value = ch.id;
+        opt.textContent = `${ch.name} · ${ch.id}`;
+        dialogueMultipleSpeakerInput.appendChild(opt);
+      });
+      dialogueMultipleSpeakerInput.value = selectedNode.dialogueMultipleSpeakerId || "";
+    }
+    if (dialogueMultipleTextInput) {
+      dialogueMultipleTextInput.value = selectedNode.dialogueMultipleText || "";
+    }
     return;
   }
 
@@ -14169,6 +14354,59 @@ audioNodeVolumeInput.addEventListener("input", (event) => {
 audioNodeIfChangedInput.addEventListener("change", (event) => {
   updateSelectedNode({ audioIfChanged: event.target.checked });
 });
+audioNodeFilterInput?.addEventListener("change", (event) => {
+  const nextFilter = event.target.value || "";
+  audioNodeFilterReplaceFieldEl?.classList.toggle("hidden", !nextFilter);
+  updateSelectedNode({ audioFilter: nextFilter });
+});
+audioNodeFilterReplaceInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ audioFilterReplace: event.target.checked });
+});
+dialogueNvlClearInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ dialogueNvlClear: event.target.value || "" });
+});
+dialogueBubbleEnabledInput?.addEventListener("change", (event) => {
+  const enabled = event.target.checked;
+  const graph = getActiveGraph();
+  const cur = graph?.nodes.find((n) => n.id === graph.selectedNodeId);
+  dialogueBubbleFieldsEl?.classList.toggle("hidden", !enabled);
+  updateSelectedNode({
+    dialogueBubbleEnabled: enabled,
+    dialogueBubbleArea: enabled
+      ? normalizeDialogueBubbleArea(cur?.dialogueBubbleArea)
+      : (cur?.dialogueBubbleArea || null),
+  });
+});
+dialogueBubbleTailInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ dialogueBubbleTail: event.target.value || "bottom_left" });
+});
+const syncDialogueBubbleCoordsFromInputs = () => {
+  const nextArea = normalizeDialogueBubbleArea({
+    x: dialogueBubbleXInput?.value,
+    y: dialogueBubbleYInput?.value,
+    w: dialogueBubbleWInput?.value,
+    h: dialogueBubbleHInput?.value,
+  });
+  updateSelectedNode({
+    dialogueBubbleEnabled: true,
+    dialogueBubbleArea: nextArea,
+  });
+};
+dialogueBubbleXInput?.addEventListener("change", syncDialogueBubbleCoordsFromInputs);
+dialogueBubbleYInput?.addEventListener("change", syncDialogueBubbleCoordsFromInputs);
+dialogueBubbleWInput?.addEventListener("change", syncDialogueBubbleCoordsFromInputs);
+dialogueBubbleHInput?.addEventListener("change", syncDialogueBubbleCoordsFromInputs);
+dialogueMultipleEnabledInput?.addEventListener("change", (event) => {
+  const enabled = event.target.checked;
+  dialogueMultipleFieldsEl?.classList.toggle("hidden", !enabled);
+  updateSelectedNode({ dialogueMultipleEnabled: enabled });
+});
+dialogueMultipleSpeakerInput?.addEventListener("change", (event) => {
+  updateSelectedNode({ dialogueMultipleSpeakerId: event.target.value || "" });
+});
+dialogueMultipleTextInput?.addEventListener("input", (event) => {
+  updateSelectedNode({ dialogueMultipleText: event.target.value });
+});
 dialogueInspectorFormEl.addEventListener("focusin", (event) => {
   if (isDialogueTextField(event.target)) {
     updateDialogueTextTarget(event.target);
@@ -14900,6 +15138,96 @@ newLabelButton.addEventListener("click", () => {
   render();
   saveState(`Created label graph "${nextGraph.label}".`);
 });
+newSplashscreenButton?.addEventListener("click", () => {
+  const existing = state.graphs.find((g) => `${g.label || ""}`.trim() === "splashscreen");
+  if (existing) {
+    state.activeGraphId = existing.id;
+    setInspectorState(true);
+    setAddBlockState(false);
+    render();
+    setStatus('Switched to existing "splashscreen" label graph.');
+    return;
+  }
+
+  const splashGraph = createBlankGraph("splashscreen");
+  splashGraph.id = `label_splashscreen_${Date.now()}`;
+  const nBg = {
+    id: "splash_bg",
+    type: "image",
+    title: "Scene Black",
+    content: "",
+    imageMode: "scene",
+    imageName: "black",
+    x: 340,
+    y: 48,
+  };
+  const nPauseIn = {
+    id: "splash_pause_in",
+    type: "pause",
+    title: "Pause 0.8s",
+    content: "",
+    pauseDuration: "0.8",
+    pauseWait: true,
+    pauseHard: false,
+    pauseWindowAction: "hide",
+    x: 630,
+    y: 48,
+  };
+  const nTitle = {
+    id: "splash_title",
+    type: "dialogue",
+    title: "Splash Title",
+    dialogueCharacterId: "",
+    dialogueSpeaker: "Narrator",
+    content: "{cps=24}Studio Presents...{/cps}",
+    x: 920,
+    y: 48,
+  };
+  const nPauseOut = {
+    id: "splash_pause_out",
+    type: "pause",
+    title: "Pause 1.0s",
+    content: "",
+    pauseDuration: "1.0",
+    pauseWait: true,
+    pauseHard: false,
+    pauseWindowAction: "none",
+    x: 1210,
+    y: 48,
+  };
+  const nReturn = {
+    id: "splash_return",
+    type: "flow",
+    title: "Return",
+    flowMode: "return",
+    flowTargetGraphId: "",
+    flowTargetLabel: "",
+    content: "",
+    x: 1500,
+    y: 48,
+  };
+  splashGraph.nodes.push(nBg, nPauseIn, nTitle, nPauseOut, nReturn);
+  splashGraph.edges.push(
+    { id: "e_sp_1", fromNodeId: "start", fromPortId: "out", toNodeId: "splash_bg" },
+    { id: "e_sp_2", fromNodeId: "splash_bg", fromPortId: "out", toNodeId: "splash_pause_in" },
+    { id: "e_sp_3", fromNodeId: "splash_pause_in", fromPortId: "out", toNodeId: "splash_title" },
+    { id: "e_sp_4", fromNodeId: "splash_title", fromPortId: "out", toNodeId: "splash_pause_out" },
+    { id: "e_sp_5", fromNodeId: "splash_pause_out", fromPortId: "out", toNodeId: "splash_return" },
+  );
+  splashGraph.selectedNodeId = "splash_title";
+
+  state.graphs.push(normalizeGraph(splashGraph, state.graphs.length));
+  state.activeGraphId = splashGraph.id;
+  setContextMenuState(false);
+  setLabelContextMenuState(false);
+  setImageContextMenuState(false);
+  setAudioContextMenuState(false);
+  setCharacterContextMenuState(false);
+  setInspectorState(true);
+  setAddBlockState(false);
+  render();
+  saveState('Created starter "splashscreen" label graph.');
+});
 labelPreviewBackButton.addEventListener("click", () => {
   closeLabelCodePreview();
 });
@@ -15499,6 +15827,17 @@ variableBackButton.addEventListener("click", () => {
   renderVariablesPanel();
   setStatus("Returned to variable list.");
 });
+variablePersistentInput?.addEventListener("change", (event) => {
+  const variable = getActiveVariable();
+  if (!variable) {
+    return;
+  }
+  if (event.target.checked) {
+    updateActiveVariable({ store: "persistent" });
+  } else if (`${variable.store || ""}`.trim() === "persistent") {
+    updateActiveVariable({ store: "" });
+  }
+});
 variableStoreInput.addEventListener("input", (event) => {
   updateActiveVariable({ store: event.target.value });
 });
@@ -15765,7 +16104,12 @@ characterNameInput.addEventListener("input", (event) => {
   updateActiveCharacter({ name: event.target.value });
 });
 characterKindInput.addEventListener("change", (event) => {
-  updateActiveCharacter({ kind: event.target.value });
+  const nextKind = event.target.value;
+  characterRetainFieldEl?.classList.toggle("hidden", nextKind !== "bubble");
+  updateActiveCharacter({ kind: nextKind });
+});
+characterRetainInput?.addEventListener("change", (event) => {
+  updateActiveCharacter({ retain: event.target.checked });
 });
 characterDynamicInput.addEventListener("change", (event) => {
   updateActiveCharacter({ dynamic: event.target.checked });

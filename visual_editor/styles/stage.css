@@ -1321,3 +1321,146 @@
   color: var(--muted);
   margin-left: auto;
 }
+
+
+/* ==========================================================================
+   v0.9 RC — NVL, Draggable Speech Bubble & Dual Multiple Stage Overlays
+   ========================================================================== */
+.ve-renpy-nvl-window {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 11, 18, 0.8);
+  padding: 64px 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.ve-renpy-nvl-entry {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  align-items: baseline;
+}
+
+.ve-renpy-nvl-who {
+  text-align: right;
+  font-weight: 700;
+}
+
+.ve-renpy-nvl-what {
+  line-height: 1.52;
+}
+
+.ve-renpy-bubble-window {
+  position: absolute;
+  box-sizing: border-box;
+  background: rgba(250, 251, 255, 0.96);
+  color: #141926;
+  border: 4px solid #1e293b;
+  border-radius: 28px;
+  padding: 20px 26px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.ve-renpy-bubble-window.is-draggable {
+  cursor: move;
+}
+
+.ve-renpy-bubble-window.ve-bubble-tail-thought {
+  border-style: dashed;
+  border-radius: 44px;
+}
+
+.ve-renpy-bubble-window::after {
+  content: "";
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  background: rgba(250, 251, 255, 0.96);
+  border-right: 4px solid #1e293b;
+  border-bottom: 4px solid #1e293b;
+  transform: rotate(45deg);
+}
+
+.ve-renpy-bubble-window.ve-bubble-tail-bottom_left::after {
+  left: 44px;
+  bottom: -15px;
+}
+
+.ve-renpy-bubble-window.ve-bubble-tail-bottom_right::after {
+  right: 44px;
+  bottom: -15px;
+}
+
+.ve-renpy-bubble-window.ve-bubble-tail-top_left::after {
+  left: 44px;
+  top: -15px;
+  transform: rotate(225deg);
+}
+
+.ve-renpy-bubble-window.ve-bubble-tail-top_right::after {
+  right: 44px;
+  top: -15px;
+  transform: rotate(225deg);
+}
+
+.ve-renpy-bubble-window.ve-bubble-tail-thought::after {
+  display: none;
+}
+
+.ve-renpy-bubble-who {
+  font-weight: 700;
+}
+
+.ve-renpy-bubble-what {
+  color: #141926;
+  line-height: 1.42;
+}
+
+.ve-renpy-bubble-resize {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f26d5b;
+  border: 3px solid #ffffff;
+  cursor: nwse-resize;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.ve-renpy-multiple-wrap {
+  width: 100%;
+  height: 100%;
+  padding: 0 36px 24px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  align-items: stretch;
+}
+
+.ve-renpy-multiple-card {
+  padding: 20px 26px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+.ve-renpy-multiple-who {
+  font-weight: 700;
+}
+
+.ve-renpy-multiple-what {
+  line-height: 1.45;
+}

@@ -2,6 +2,27 @@
 
 本文件记录这个 Ren'Py 可视化编辑分支的重要更新。
 
+## [0.9.0-rc1] - 2026-12-05
+
+### Added
+
+- **Ren'Py 官方高频叙事与系统特性完整覆盖（[v09_features.js](visual_editor/src/core/v09_features.js)、[context_replay.js](visual_editor/src/stage/context_replay.js)、[stage_renderer.js](visual_editor/src/stage/stage_renderer.js)、[app.js](visual_editor/app.js)）**：
+  - **对话气泡（Speech Bubble）**：角色面板新增 `kind=bubble` 与 `retain=True` 开关；对话节点支持自定义气泡位置与 5 种官方尖角/思考云样式（`bottom_left`、`bottom_right`、`top_left`、`top_right`、`thought`），**可在 16:9 舞台直接拖拽气泡与调整尺寸**，导出官方 `$ bubble.tag_properties[key] = { "area": (x, y, w, h), "properties": "<tail>" }`。
+  - **NVL 全屏模式增强**：支持本句前/后插入 `nvl clear`，并在 16:9 舞台上实时还原多行 NVL 堆叠与清屏效果。
+  - **双人同屏对话（Multiple Dialogue）**：对话节点支持启用 `(multiple=2)` 并发台词与第二说话人，在 16:9 舞台双列同步预览并导出合法的双行 `(multiple=2)` 语法。
+  - **开场画面与启动预载图**：标签栏新增「`+ 开场画面`」一键创建标准 `label splashscreen` 节点链；GUI 贴图库新增 `presplash.png` 槽位。
+  - **跨周目持久变量与音频滤镜**：变量面板新增一键「跨周目持久变量（`persistent.*`）」开关；音频节点内置 5 套零配置 `AudioFilter` 预设（回忆混响、电话/通讯、门外闷音、水下/梦境、广播高通）及清除滤镜（支持 `replace=True`）。
+  - **多语言翻译兼容**：非动态角色名与 `renpy.input(...)` 提示词自动包裹 `_("...")`，兼容官方 `Generate Translations` 工作流。
+- **内置可运行官方示例工程（[examples/visual_editor_showcase](examples/visual_editor_showcase)）**：
+  - 自包含原创程序化 PNG 素材（背景、双角色立绘、气泡九宫格、`presplash.png`）、完整 `visual_editor/project.json`（Schema v2）与多文件导出产物 `game/ve_generated/`，覆盖 `splashscreen`、舞台 ATL、气泡对话、双人 `multiple=2`、NVL、`persistent.*`、音频滤镜与自定义 HUD，已通过真实 `renpy.exe lint` 零警告/零报错验证。
+- **纯 UTF-8 国际化治理与三语一致性校验（[check_i18n.py](scripts/check_i18n.py)）**：
+  - 将 `visual_editor/i18n.js` 中全部 2,516 处 `\uXXXX` 转义还原为可读纯 UTF-8，并补齐英文缺失的 405 条词条，实现 5 个词典文件、1,792 个 key × 3 种语言（`en` / `zh-CN` / `zh-TW`）100% 键名与占位符对齐，零 `\uXXXX` 残留。
+- **打包、回滚、跨平台与自动化回归加固**：
+  - `scripts/build_visual_editor_patch.py` 与 `scripts/build_visual_editor_full.py` 新增 `--base-version` 参数，修复完整包默认版本号读取，并在完整包中自动内置 `visual_editor_showcase` 示例工程。
+  - `packaging/windows/visual_editor_patch.iss` 在每次安装补丁时于 `_visual_editor_backup/<version>-<timestamp>/` 与 `_visual_editor_patch/` 自动生成一键回滚脚本 `restore_backup.bat` / `restore_latest_backup.bat`。
+  - 加固 `launcher/game/visual_editor_bridge.py` 跨平台启动辅助（Windows 静默 Lint `CREATE_NO_WINDOW` 防护、macOS `.app` 工作目录与 Linux/macOS `renpy.sh` 权限兜底）。
+  - 新增 `test_v09_modules.mjs`、`test_import_regression.py`（覆盖官方 `the_question` 与示例工程导入回归）、`test_e2e_v09_features.mjs`（真实 Chrome E2E 验证气泡/双人/NVL/音频滤镜/开场画面），并扩展 `test_renpy_lint_golden.py` 真引擎 `lint` 用例。
+
 ## [0.8.2] - 2026-12-05
 
 ### Changed

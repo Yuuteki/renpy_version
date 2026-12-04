@@ -86,7 +86,10 @@ def extract_changelog_section(version: str) -> str:
     return match.group(0).strip() if match else ""
 
 
-def detect_base_renpy_version() -> str:
+def detect_base_renpy_version(override: str | None = None) -> str:
+    if override and override.strip():
+        return override.strip()
+
     for candidate in VC_VERSION_CANDIDATES:
         if candidate.is_file():
             match = re.search(r"^version = '([^']+)'", read_text(candidate), flags=re.MULTILINE)
@@ -142,18 +145,20 @@ This patch is intended for users who already have Ren'Py installed.
 Patched locations:
 - visual_editor/**
 - launcher/game/project.rpy
+- launcher/game/visual_editor_bridge.py
 - launcher/game/front_page.rpy
 
 Manual overlay usage:
 1. Back up your Ren'Py installation directory.
 2. Extract this payload directly into the Ren'Py root directory.
 3. Allow the files above to overwrite the existing copies.
-4. Launch renpy.exe and verify that the Visual Editor button appears.
+4. Launch renpy.exe (or renpy.sh on macOS/Linux) and verify that the Visual Editor button appears.
 
-Installer usage:
+Installer & One-Click Rollback usage:
 - If you also built the Inno Setup installer, prefer the installer EXE.
-- The installer validates the selected Ren'Py directory and creates a backup
-  before it overwrites files.
+- The installer validates the selected Ren'Py directory, creates a timestamped backup
+  under _visual_editor_backup/<version>-<timestamp>/, and writes a one-click
+  restore_backup.bat script (also copied to _visual_editor_patch/restore_latest_backup.bat).
 
 Manifest:
 - {manifest_relpath}
@@ -178,6 +183,7 @@ def write_manifest(payload_root: Path, version: str, base_version: str, files: l
         "sources": [
             "visual_editor/**",
             "launcher/game/project.rpy",
+            "launcher/game/visual_editor_bridge.py",
             "launcher/game/front_page.rpy",
         ],
     }
@@ -261,7 +267,12 @@ def compile_installer(version: str, stage_root: Path, iscc_path: Path) -> Path:
     return built_installer
 
 
-def build_stage(version: str, output_root: Path, keep_existing: bool) -> Path:
+def build_stage(
+    version: str,
+    output_root: Path,
+    keep_existing: bool,
+    base_version_override: str | None = None,
+) -> Path:
     stage_root = output_root / version
     payload_root = stage_root / "patch_payload"
 
@@ -270,7 +281,7 @@ def build_stage(version: str, output_root: Path, keep_existing: bool) -> Path:
 
     payload_root.mkdir(parents=True, exist_ok=True)
 
-    base_version = detect_base_renpy_version()
+    base_version = detect_base_renpy_version(base_version_override)
     copied_files = copy_patch_sources(payload_root)
     write_stage_notes(stage_root, payload_root, version, base_version)
     payload_readme = payload_root / "_visual_editor_patch" / "README_PATCH.txt"
@@ -288,6 +299,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--version",
         help="Patch version label. Defaults to the latest version from CHANGELOG.md.",
+    )
+    parser.add_argument(
+        "--base-version",
+        help="Override base Ren'Py version string instead of reading vc_version.py.",
     )
     parser.add_argument(
         "--output-root",
@@ -315,7 +330,12 @@ def main() -> int:
     args = parse_args()
     version = args.version or detect_latest_changelog_version()
     output_root = Path(args.output_root).resolve()
-    stage_root = build_stage(version=version, output_root=output_root, keep_existing=args.keep_existing)
+    stage_root = build_stage(
+        version=version,
+        output_root=output_root,
+        keep_existing=args.keep_existing,
+        base_version_override=args.base_version,
+    )
 
     print(f"Staged patch payload: {stage_root}")
     print(f"Payload ZIP: {stage_root / f'renpy-visual-editor-patch-{version}-payload.zip'}")

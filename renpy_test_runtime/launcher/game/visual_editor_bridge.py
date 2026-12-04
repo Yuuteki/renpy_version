@@ -137,6 +137,7 @@ def find_renpy_executable(renpy_base):
         candidates = [
             os.path.join(renpy_base, "renpy.app", "Contents", "MacOS", "renpy"),
             os.path.join(renpy_base, "renpy.sh"),
+            os.path.join(renpy_base, "renpy_test_runtime", "renpy.app", "Contents", "MacOS", "renpy"),
             os.path.join(renpy_base, "renpy_test_runtime", "renpy.sh"),
         ]
     else:
@@ -148,6 +149,25 @@ def find_renpy_executable(renpy_base):
         if os.path.isfile(candidate):
             return candidate
     return None
+
+def build_renpy_command(renpy_exe, *args):
+    """Build cross-platform command list, handling non-executable renpy.sh on POSIX."""
+    if (not sys.platform.startswith("win")) and renpy_exe.endswith(".sh") and (not os.access(renpy_exe, os.X_OK)):
+        return ["sh", renpy_exe, *args]
+    return [renpy_exe, *args]
+
+def get_renpy_working_dir(renpy_exe, renpy_base=None):
+    """Return a valid working directory across Windows, macOS (.app bundle), and Linux."""
+    if renpy_base and os.path.isdir(renpy_base):
+        return renpy_base
+    return os.path.dirname(renpy_exe)
+
+def get_subprocess_extra_kwargs(hide_window=False):
+    if hide_window and sys.platform.startswith("win"):
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        if flags:
+            return {"creationflags": flags}
+    return {}
 
 def get_visual_editor_backup_dir(p):
     return os.path.join(p.path, "visual_editor", "backups")
@@ -3037,17 +3057,17 @@ def launch_visual_editor_preview(p, renpy_base, preview_code, warp_line=1, serve
     atomic_write_text(preview_path, (preview_code or "").rstrip() + "\n")
 
     safe_line = max(1, int(warp_line or 1))
-    cmd = [
+    cmd = build_renpy_command(
         renpy_exe,
         p.path,
         "--warp",
         "game/_ve_stage_preview.rpy:{}".format(safe_line),
-    ]
+    )
 
     env = { k: v for k, v in os.environ.items() if not k.startswith("PYTHON") }
     env["RENPY_SKIP_SPLASHSCREEN"] = "1"
 
-    proc = subprocess.Popen(cmd, cwd=os.path.dirname(renpy_exe), env=env)
+    proc = subprocess.Popen(cmd, cwd=get_renpy_working_dir(renpy_exe, renpy_base), env=env)
     if server is not None:
         server.visual_editor_preview_proc = proc
 
@@ -3235,14 +3255,15 @@ def run_visual_editor_lint(p, renpy_base):
     env["PYTHONIOENCODING"] = "utf-8"
 
     proc = subprocess.run(
-        [renpy_exe, p.path, "lint"],
-        cwd=os.path.dirname(renpy_exe),
+        build_renpy_command(renpy_exe, p.path, "lint"),
+        cwd=get_renpy_working_dir(renpy_exe, renpy_base),
         env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
         timeout=60,
+        **get_subprocess_extra_kwargs(hide_window=True),
     )
 
     issues = parse_renpy_lint_output(proc.stdout or "", proc.stderr or "", line_index)
@@ -3287,7 +3308,11 @@ def launch_visual_editor_game(p, renpy_base, server=None):
             pass
 
     env = { k: v for k, v in os.environ.items() if not k.startswith("PYTHON") }
-    proc = subprocess.Popen([renpy_exe, p.path], cwd=os.path.dirname(renpy_exe), env=env)
+    proc = subprocess.Popen(
+        build_renpy_command(renpy_exe, p.path),
+        cwd=get_renpy_working_dir(renpy_exe, renpy_base),
+        env=env,
+    )
     if server is not None:
         server.visual_editor_game_proc = proc
 

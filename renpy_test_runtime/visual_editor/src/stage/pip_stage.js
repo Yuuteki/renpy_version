@@ -31,6 +31,12 @@ export class PipStageController {
       showSafeZone: false,
       showGrid: false,
       showMotionPath: false,
+      onBubbleAreaChange: (nodeId, area, isCommit) => {
+        this.studio.updateNodeById?.(nodeId, {
+          dialogueBubbleEnabled: true,
+          dialogueBubbleArea: area,
+        }, { render: isCommit, save: isCommit });
+      },
     });
     this._bindEvents();
     this.syncLayout();

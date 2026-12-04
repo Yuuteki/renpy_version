@@ -264,6 +264,103 @@ console.log(JSON.stringify(out));
             )
             self.assertEqual(lint.returncode, 0, lint.stdout + "\n" + lint.stderr)
 
+    def test_v09_narrative_bubble_nvl_multiple_audio_filter_and_persistent_lint(self):
+        """Verify v0.9 RC generated features (NVL, Bubble, Multiple, Splashscreen, Persistent, AudioFilter, _()) pass real Ren'Py lint."""
+        if not (RENPY_EXE.is_file() and RENPY_STDLIB_ENCODINGS.exists()):
+            self.skipTest("Full renpy_test_runtime not present")
+
+        node_script = """
+import { formatBubbleSetupStatement, formatAudioFilterStatement } from './visual_editor/src/core/v09_features.js';
+console.log(JSON.stringify({
+  bubbleStmt: formatBubbleSetupStatement('eileen', { x: 640, y: 120, w: 500, h: 170 }, 'bottom_left'),
+  reverbStmt: formatAudioFilterStatement('music', 'reverb', true),
+  phoneStmt: formatAudioFilterStatement('voice', 'phone', true),
+  clearStmt: formatAudioFilterStatement('music', 'clear', true),
+}));
+"""
+        proc = subprocess.run(
+            ["node", "--input-type=module", "-e", node_script],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        gen = json.loads(proc.stdout)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ve_dir = Path(tmp) / "game" / "ve_generated"
+            ve_dir.mkdir(parents=True)
+            (ve_dir / "00_ve_settings.rpy").write_text(
+                "default persistent.saw_ending = False\ndefault player_name = \"\"\n",
+                encoding="utf-8",
+            )
+            (ve_dir / "01_ve_definitions.rpy").write_text(
+                "\n".join([
+                    'define e = Character(_("Eileen"), image="eileen")',
+                    'define eb = Character(_("Eileen"), kind=bubble, retain=True, image="eileen")',
+                    'define l = Character(_("Lucy"))',
+                    'define n = Character(None, kind=nvl)',
+                    "",
+                ]),
+                encoding="utf-8",
+            )
+            (ve_dir / "10_ve_story_splashscreen.rpy").write_text(
+                'label splashscreen:\n    scene black\n    pause 0.5\n    "Studio Presents"\n    return\n',
+                encoding="utf-8",
+            )
+            (ve_dir / "10_ve_story_start.rpy").write_text(
+                "\n".join([
+                    "label start:",
+                    f"    {gen['reverbStmt']}",
+                    f"    {gen['bubbleStmt']}",
+                    '    eb "Testing bubble placement."',
+                    f"    {gen['phoneStmt']}",
+                    '    e "Simultaneous line one." (multiple=2)',
+                    '    l "Simultaneous line two." (multiple=2)',
+                    "    nvl clear",
+                    '    n "NVL paragraph one."',
+                    '    n "NVL paragraph two."',
+                    "    nvl clear",
+                    '    $ player_name = renpy.input(_("What is your name?")).strip()',
+                    "    $ persistent.saw_ending = True",
+                    f"    {gen['clearStmt']}",
+                    "    return",
+                    "",
+                ]),
+                encoding="utf-8",
+            )
+            lint = subprocess.run(
+                [str(RENPY_EXE), tmp, "lint"],
+                cwd=str(RENPY_EXE.parent),
+                capture_output=True,
+                text=True,
+                timeout=45,
+            )
+            self.assertEqual(lint.returncode, 0, lint.stdout + "\n" + lint.stderr)
+
+    def test_built_in_showcase_project_passes_real_renpy_lint(self):
+        """Verify built-in examples/visual_editor_showcase passes real Ren'Py lint with zero issues."""
+        if not (RENPY_EXE.is_file() and RENPY_STDLIB_ENCODINGS.exists()):
+            self.skipTest("Full renpy_test_runtime not present")
+
+        import shutil
+        showcase_src = ROOT / "examples" / "visual_editor_showcase"
+        self.assertTrue(showcase_src.is_dir())
+        with tempfile.TemporaryDirectory() as tmp:
+            dst = Path(tmp) / "visual_editor_showcase"
+            shutil.copytree(showcase_src, dst)
+            lint = subprocess.run(
+                [str(RENPY_EXE), str(dst), "lint"],
+                cwd=str(RENPY_EXE.parent),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=45,
+            )
+            self.assertEqual(lint.returncode, 0, lint.stdout + "\n" + lint.stderr)
+            self.assertIn("The game contains 8 dialogue blocks", lint.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 2,
+  "meta": {
+    "name": "Visual Editor Showcase",
+    "version": "0.9.0-rc1",
+    "exportLayout": "multi_file"
+  },
+  "activeGraphId": "label_start",
+  "characters": [
+    {
+      "id": "e",
+      "name": "Eileen",
+      "kind": "adv",
+      "retain": false,
+      "dynamic": false,
+      "image": "eileen",
+      "whoColor": "#8ab8ff"
+    },
+    {
+      "id": "eb",
+      "name": "Eileen",
+      "kind": "bubble",
+      "retain": true,
+      "dynamic": false,
+      "image": "eileen",
+      "whoColor": "#2a5db0"
+    },
+    {
+      "id": "l",
+      "name": "Lucy",
+      "kind": "adv",
+      "retain": false,
+      "dynamic": false,
+      "image": "lucy",
+      "whoColor": "#f09c82"
+    },
+    {
+      "id": "n",
+      "name": "",
+      "kind": "nvl",
+      "retain": false,
+      "dynamic": false,
+      "image": ""
+    }
+  ],
+  "images": [
+    {
+      "id": "img_bg_rooftop",
+      "name": "bg_rooftop",
+      "category": "background",
+      "definitionType": "static",
+      "sourcePath": "images/bg_rooftop.png"
+    },
+    {
+      "id": "img_eileen_smile",
+      "name": "eileen smile",
+      "category": "character",
+      "definitionType": "static",
+      "sourcePath": "images/eileen_smile.png"
+    },
+    {
+      "id": "img_eileen_surprised",
+      "name": "eileen surprised",
+      "category": "character",
+      "definitionType": "static",
+      "sourcePath": "images/eileen_surprised.png"
+    },
+    {
+      "id": "img_lucy_calm",
+      "name": "lucy calm",
+      "category": "character",
+      "definitionType": "static",
+      "sourcePath": "images/lucy_calm.png"
+    }
+  ],
+  "variables": [
+    {
+      "id": "var_saw_ending",
+      "store": "persistent",
+      "name": "saw_showcase_ending",
+      "value": "False"
+    },
+    {
+      "id": "var_mood",
+      "store": "",
+      "name": "showcase_mood",
+      "value": "\"dusk\""
+    }
+  ],
+  "graphs": [
+    {
+      "id": "label_splashscreen",
+      "label": "splashscreen",
+      "selectedNodeId": "splash_title",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "title": "Start",
+          "content": "Entry point for splashscreen.",
+          "x": 48,
+          "y": 120
+        },
+        {
+          "id": "splash_bg",
+          "type": "image",
+          "title": "Scene Black",
+          "imageMode": "scene",
+          "imageName": "black",
+          "x": 320,
+          "y": 120
+        },
+        {
+          "id": "splash_pause_in",
+          "type": "pause",
+          "title": "Pause 0.6s",
+          "pauseDuration": "0.6",
+          "pauseWait": true,
+          "pauseWindowAction": "hide",
+          "x": 590,
+          "y": 120
+        },
+        {
+          "id": "splash_title",
+          "type": "dialogue",
+          "title": "Splash Title",
+          "dialogueCharacterId": "",
+          "dialogueSpeaker": "Narrator",
+          "content": "{cps=26}Ren'Py Visual Editor Showcase{/cps}",
+          "x": 860,
+          "y": 120
+        },
+        {
+          "id": "splash_return",
+          "type": "flow",
+          "title": "Return",
+          "flowMode": "return",
+          "x": 1140,
+          "y": 120
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_sp_1",
+          "fromNodeId": "start",
+          "fromPortId": "out",
+          "toNodeId": "splash_bg"
+        },
+        {
+          "id": "e_sp_2",
+          "fromNodeId": "splash_bg",
+          "fromPortId": "out",
+          "toNodeId": "splash_pause_in"
+        },
+        {
+          "id": "e_sp_3",
+          "fromNodeId": "splash_pause_in",
+          "fromPortId": "out",
+          "toNodeId": "splash_title"
+        },
+        {
+          "id": "e_sp_4",
+          "fromNodeId": "splash_title",
+          "fromPortId": "out",
+          "toNodeId": "splash_return"
+        }
+      ]
+    },
+    {
+      "id": "label_start",
+      "label": "start",
+      "selectedNodeId": "n_bubble",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "start",
+          "title": "Start",
+          "content": "Entry point for start.",
+          "x": 48,
+          "y": 120
+        },
+        {
+          "id": "n_bg",
+          "type": "image",
+          "title": "Rooftop BG",
+          "imageMode": "scene",
+          "imageName": "bg_rooftop",
+          "x": 300,
+          "y": 120
+        },
+        {
+          "id": "n_eileen_show",
+          "type": "image",
+          "title": "Show Eileen",
+          "imageMode": "show",
+          "imageName": "eileen smile",
+          "stageTransform": {
+            "xpos": 0.34,
+            "ypos": 1.0,
+            "xanchor": 0.5,
+            "yanchor": 1.0,
+            "zoom": 1.0,
+            "alpha": 1.0,
+            "rotate": 0
+          },
+          "x": 560,
+          "y": 120
+        },
+        {
+          "id": "n_intro",
+          "type": "dialogue",
+          "title": "Intro",
+          "dialogueCharacterId": "e",
+          "dialogueSpeaker": "Eileen",
+          "content": "Welcome to the Ren'Py Visual Editor v0.9 RC showcase!",
+          "x": 820,
+          "y": 120
+        },
+        {
+          "id": "n_audio_reverb",
+          "type": "audio",
+          "title": "Reverb Filter",
+          "audioAction": "stop",
+          "audioChannel": "music",
+          "audioFilter": "reverb",
+          "audioFilterReplace": true,
+          "x": 1080,
+          "y": 120
+        },
+        {
+          "id": "n_bubble",
+          "type": "dialogue",
+          "title": "Speech Bubble",
+          "dialogueCharacterId": "eb",
+          "dialogueSpeaker": "Eileen",
+          "content": "Speech bubbles can be dragged and resized directly on the 16:9 stage!",
+          "dialogueBubbleEnabled": true,
+          "dialogueBubbleArea": {
+            "x": 720,
+            "y": 140,
+            "w": 520,
+            "h": 180
+          },
+          "dialogueBubbleTail": "bottom_left",
+          "x": 1340,
+          "y": 120
+        },
+        {
+          "id": "n_lucy_show",
+          "type": "image",
+          "title": "Show Lucy",
+          "imageMode": "show",
+          "imageName": "lucy calm",
+          "stageTransform": {
+            "xpos": 0.72,
+            "ypos": 1.0,
+            "xanchor": 0.5,
+            "yanchor": 1.0,
+            "zoom": 1.0,
+            "alpha": 1.0,
+            "rotate": 0
+          },
+          "x": 1600,
+          "y": 120
+        },
+        {
+          "id": "n_multiple",
+          "type": "dialogue",
+          "title": "Dual Dialogue",
+          "dialogueCharacterId": "e",
+          "dialogueSpeaker": "Eileen",
+          "content": "We can even speak at the exact same time with multiple=2.",
+          "dialogueMultipleEnabled": true,
+          "dialogueMultipleSpeakerId": "l",
+          "dialogueMultipleText": "Both dialogue lines render side by side in the editor preview too!",
+          "x": 1860,
+          "y": 120
+        },
+        {
+          "id": "n_nvl_1",
+          "type": "dialogue",
+          "title": "NVL Page 1",
+          "dialogueCharacterId": "n",
+          "dialogueSpeaker": "Narrator",
+          "dialogueNvlClear": "before",
+          "content": "NVL mode stacks prose across the screen while supporting clean nvl clear breaks.",
+          "x": 2120,
+          "y": 120
+        },
+        {
+          "id": "n_nvl_2",
+          "type": "dialogue",
+          "title": "NVL Page 2",
+          "dialogueCharacterId": "n",
+          "dialogueSpeaker": "Narrator",
+          "dialogueNvlClear": "after",
+          "content": "Persistent variables remember your progress even across fresh playthroughs.",
+          "x": 2380,
+          "y": 120
+        },
+        {
+          "id": "n_return",
+          "type": "flow",
+          "title": "End",
+          "flowMode": "return",
+          "x": 2640,
+          "y": 120
+        }
+      ],
+      "edges": [
+        {
+          "id": "e_s_1",
+          "fromNodeId": "start",
+          "fromPortId": "out",
+          "toNodeId": "n_bg"
+        },
+        {
+          "id": "e_s_2",
+          "fromNodeId": "n_bg",
+          "fromPortId": "out",
+          "toNodeId": "n_eileen_show"
+        },
+        {
+          "id": "e_s_3",
+          "fromNodeId": "n_eileen_show",
+          "fromPortId": "out",
+          "toNodeId": "n_intro"
+        },
+        {
+          "id": "e_s_4",
+          "fromNodeId": "n_intro",
+          "fromPortId": "out",
+          "toNodeId": "n_audio_reverb"
+        },
+        {
+          "id": "e_s_5",
+          "fromNodeId": "n_audio_reverb",
+          "fromPortId": "out",
+          "toNodeId": "n_bubble"
+        },
+        {
+          "id": "e_s_6",
+          "fromNodeId": "n_bubble",
+          "fromPortId": "out",
+          "toNodeId": "n_lucy_show"
+        },
+        {
+          "id": "e_s_7",
+          "fromNodeId": "n_lucy_show",
+          "fromPortId": "out",
+          "toNodeId": "n_multiple"
+        },
+        {
+          "id": "e_s_8",
+          "fromNodeId": "n_multiple",
+          "fromPortId": "out",
+          "toNodeId": "n_nvl_1"
+        },
+        {
+          "id": "e_s_9",
+          "fromNodeId": "n_nvl_1",
+          "fromPortId": "out",
+          "toNodeId": "n_nvl_2"
+        },
+        {
+          "id": "e_s_10",
+          "fromNodeId": "n_nvl_2",
+          "fromPortId": "out",
+          "toNodeId": "n_return"
+        }
+      ]
+    }
+  ]
+}

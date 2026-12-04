@@ -47,7 +47,10 @@
 
           <section id="labelGraphsSection" class="sidebar-section sidebar-panel">
             <div id="labelListView" class="label-view">
-              <button id="newLabelButton" class="secondary" type="button">New Label Graph</button>
+              <div class="gui-inline-actions" style="display:flex;gap:6px;">
+                <button id="newLabelButton" class="secondary" type="button" style="flex:1;">New Label Graph</button>
+                <button id="newSplashscreenButton" class="secondary" type="button" data-i18n="label.new-splashscreen">+ Splashscreen</button>
+              </div>
               <div id="labelGraphList" class="label-graph-list"></div>
             </div>
 
@@ -1047,11 +1050,17 @@
                   <select id="characterKindInput">
                     <option value="adv" data-i18n="character-type-adv">adv</option>
                     <option value="nvl" data-i18n="character-type-nvl">nvl</option>
+                    <option value="bubble" data-i18n="character-type-bubble">bubble (Speech Bubble)</option>
                     <option value="narrator" data-i18n="character-type-narrator">narrator</option>
                     <option value="centered" data-i18n="character-type-centered">centered</option>
                     <option value="vcentered" data-i18n="character-type-vcentered">vcentered</option>
                     <option value="name_only" data-i18n="character-type-name_only">name_only</option>
                   </select>
+                </label>
+
+                <label id="characterRetainField" class="character-checkbox hidden">
+                  <input id="characterRetainInput" type="checkbox" />
+                  <span data-i18n="character-bubble-retain">Retain previous bubbles on screen (retain=True)</span>
                 </label>
 
                 <label class="character-checkbox">
@@ -1213,9 +1222,14 @@
                   <input id="variableTypeInput" type="text" value="default" readonly />
                 </label>
 
+                <label class="character-checkbox">
+                  <input id="variablePersistentInput" type="checkbox" />
+                  <span data-i18n="variable-persistent">Cross-playthrough persistent (persistent.*)</span>
+                </label>
+
                 <label>
                   <span data-i18n="variable-store-path">Store Path</span>
-                  <input id="variableStoreInput" type="text" placeholder="e.g. schedule" />
+                  <input id="variableStoreInput" type="text" placeholder="e.g. schedule or persistent" />
                 </label>
 
                 <label>
@@ -2506,6 +2520,24 @@
               <span data-i18n="inspector.audio-if-changed">If Changed</span>
             </label>
 
+            <label id="audioNodeFilterField">
+              <span data-i18n="inspector.audio-filter">Audio Filter Preset</span>
+              <select id="audioNodeFilterInput">
+                <option value="" data-i18n="inspector.audio-filter.keep">Keep Current Filter</option>
+                <option value="clear" data-i18n="inspector.audio-filter.clear">Clear Filter (Normal)</option>
+                <option value="reverb" data-i18n="inspector.audio-filter.reverb">Memory Reverb (Reverb)</option>
+                <option value="phone" data-i18n="inspector.audio-filter.phone">Telephone / Comms</option>
+                <option value="muffled" data-i18n="inspector.audio-filter.muffled">Behind Door (Muffled)</option>
+                <option value="underwater" data-i18n="inspector.audio-filter.underwater">Underwater / Dream</option>
+                <option value="highpass" data-i18n="inspector.audio-filter.highpass">Radio Highpass</option>
+              </select>
+            </label>
+
+            <label id="audioNodeFilterReplaceField" class="character-checkbox hidden">
+              <input id="audioNodeFilterReplaceInput" type="checkbox" checked />
+              <span data-i18n="inspector.audio-filter-replace">Apply immediately to playing audio (replace=True)</span>
+            </label>
+
             <div class="inspector-actions">
               <button id="audioDeleteNodeButton" class="danger-button" type="button" data-i18n="inspector.delete-block">Delete Block</button>
             </div>
@@ -2591,6 +2623,66 @@
                 <p class="dialogue-text-help" data-i18n="inspector.dialogue-text-tools-help">
                   Supports Ren'Py interpolation, escape syntax, common text tags, and dialogue pacing tags.
                 </p>
+              </div>
+            </details>
+
+            <details id="dialogueNarrativeDetails" class="dialogue-text-tools">
+              <summary class="dialogue-text-tools-summary">
+                <strong data-i18n="inspector.dialogue-narrative.title">NVL / Bubble / Multiple</strong>
+                <span data-i18n="inspector.dialogue-narrative.subtitle">Advanced Ren'Py presentation modes</span>
+              </summary>
+
+              <div class="dialogue-text-tools-body">
+                <label>
+                  <span data-i18n="inspector.dialogue-nvl-clear">NVL Clear</span>
+                  <select id="dialogueNvlClearInput">
+                    <option value="" data-i18n="inspector.dialogue-nvl-clear.none">None</option>
+                    <option value="before" data-i18n="inspector.dialogue-nvl-clear.before">Clear before line (nvl clear)</option>
+                    <option value="after" data-i18n="inspector.dialogue-nvl-clear.after">Clear after line (nvl clear)</option>
+                  </select>
+                </label>
+
+                <label class="character-checkbox">
+                  <input id="dialogueBubbleEnabledInput" type="checkbox" />
+                  <span data-i18n="inspector.dialogue-bubble-enable">Custom bubble position on 16:9 stage</span>
+                </label>
+
+                <div id="dialogueBubbleFields" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+                  <label>
+                    <span data-i18n="inspector.dialogue-bubble-tail">Bubble Style / Tail</span>
+                    <select id="dialogueBubbleTailInput">
+                      <option value="bottom_left" data-i18n="inspector.dialogue-bubble-tail.bottom_left">Bottom Left</option>
+                      <option value="bottom_right" data-i18n="inspector.dialogue-bubble-tail.bottom_right">Bottom Right</option>
+                      <option value="top_left" data-i18n="inspector.dialogue-bubble-tail.top_left">Top Left</option>
+                      <option value="top_right" data-i18n="inspector.dialogue-bubble-tail.top_right">Top Right</option>
+                      <option value="thought" data-i18n="inspector.dialogue-bubble-tail.thought">Thought Cloud</option>
+                    </select>
+                  </label>
+                  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;">
+                    <label><span>X</span><input id="dialogueBubbleXInput" type="number" /></label>
+                    <label><span>Y</span><input id="dialogueBubbleYInput" type="number" /></label>
+                    <label><span>W</span><input id="dialogueBubbleWInput" type="number" min="180" /></label>
+                    <label><span>H</span><input id="dialogueBubbleHInput" type="number" min="96" /></label>
+                  </div>
+                </div>
+
+                <label class="character-checkbox">
+                  <input id="dialogueMultipleEnabledInput" type="checkbox" />
+                  <span data-i18n="inspector.dialogue-multiple-enable">Show 2 characters speaking simultaneously</span>
+                </label>
+
+                <div id="dialogueMultipleFields" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+                  <label>
+                    <span data-i18n="inspector.dialogue-multiple-speaker">Second Speaker</span>
+                    <select id="dialogueMultipleSpeakerInput">
+                      <option value="">Narrator</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span data-i18n="inspector.dialogue-multiple-text">Second Line</span>
+                    <textarea id="dialogueMultipleTextInput" rows="3" placeholder="Second character's simultaneous line..."></textarea>
+                  </label>
+                </div>
               </div>
             </details>
 

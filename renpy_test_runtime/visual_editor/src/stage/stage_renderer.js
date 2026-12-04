@@ -61,6 +61,7 @@ export class StageViewport {
     this.onTransformChange = options.onTransformChange || null;
     this.onTransformCommit = options.onTransformCommit || null;
     this.onSelectSprite = options.onSelectSprite || null;
+    this.onBubbleAreaChange = options.onBubbleAreaChange || null;
     this.onPlaybackTick = options.onPlaybackTick || null;
     this.onPlaybackEnd = options.onPlaybackEnd || null;
     this.onNaturalDimensionsUpdated = options.onNaturalDimensionsUpdated || null;
@@ -415,55 +416,112 @@ export class StageViewport {
       const nameFont = gui.nameFontFamily
         ? `"${gui.nameFontFamily}", var(--font-sans)`
         : textFont;
-      const tbBgStyle = gui.textboxBgUrl
-        ? `background-image:url("${gui.textboxBgUrl}");background-position:center bottom;background-repeat:no-repeat;background-size:auto 100%;background-color:transparent;`
-        : `background:linear-gradient(180deg, rgba(10,12,18,0.18) 0%, rgba(10,12,18,0.82) 18%, rgba(10,12,18,0.9) 100%);`;
 
-      const speakerColor = dlg?.color || gui.accentColor || "#0099cc";
-      const whatColor = dlg?.whatColor || gui.textColor || "#ffffff";
-      const nameTransform = gui.nameXalign ? `transform:translateX(-${gui.nameXalign * 100}%);` : "";
-      const dlgTransform = gui.dialogueTextXalign ? `transform:translateX(-${gui.dialogueTextXalign * 100}%);` : "";
-      const dlgAlign = gui.dialogueTextXalign === 0.5 ? "center" : (gui.dialogueTextXalign === 1 ? "right" : "left");
-
-      const [nbl, nbt, nbr, nbb] = gui.nameboxBorders || [5, 5, 5, 5];
-      const nameboxBgStyle = gui.nameboxBgUrl
-        ? `background-image:url("${gui.nameboxBgUrl}");background-size:100% 100%;padding:${nbt}px ${nbr}px ${nbb}px ${nbl}px;`
-        : "";
-
-      const sideHtml = dlg?.sideImage?.url
-        ? `<img class="ve-renpy-side-image" src="${dlg.sideImage.url}" alt="" draggable="false" />`
-        : "";
-
-      this.safeZoneEl.innerHTML = `
-        <div class="ve-renpy-say-window" style="${tbBgStyle}">
-          ${sideHtml}
-          ${dlg?.speaker ? `
-            <div class="ve-renpy-namebox" style="
-              left:${gui.nameXpos}px;
-              top:${gui.nameYpos}px;
-              ${gui.nameboxWidth ? `width:${gui.nameboxWidth}px;` : ""}
-              ${gui.nameboxHeight ? `height:${gui.nameboxHeight}px;` : ""}
-              ${nameTransform}
-              ${nameboxBgStyle}
-            ">
-              <span class="ve-renpy-who" style="font-family:${nameFont};font-size:${gui.nameTextSize}px;color:${escapeHtml(speakerColor)};">${escapeHtml(dlg.speaker)}</span>
+      // 2a. NVL Full-Screen Dialogue Stack
+      if (dlg?.mode === "nvl" && Array.isArray(dlg.nvlEntries) && dlg.nvlEntries.length) {
+        this.safeZoneEl.style.top = "0px";
+        this.safeZoneEl.style.height = `${this.stageH}px`;
+        this.safeZoneEl.innerHTML = `
+          <div class="ve-renpy-nvl-window">
+            ${dlg.nvlEntries.map((entry) => `
+              <div class="ve-renpy-nvl-entry">
+                ${entry.speaker ? `<div class="ve-renpy-nvl-who" style="font-family:${nameFont};font-size:${gui.nameTextSize}px;color:${escapeHtml(entry.color || gui.accentColor || "#f26d5b")};">${escapeHtml(entry.speaker)}</div>` : ""}
+                <div class="ve-renpy-nvl-what" style="font-family:${textFont};font-size:${gui.textSize}px;color:${escapeHtml(gui.textColor || "#ffffff")};">${formatRenpyDialogueToHtml(entry.text)}</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        this.safeZoneEl.classList.remove("hidden");
+      } else if (dlg?.mode === "bubble" && dlg.bubbleArea) {
+        // 2b. Speech Bubble (draggable + resizable directly on 16:9 stage!)
+        const a = dlg.bubbleArea;
+        const tail = dlg.bubbleTail || "bottom_left";
+        this.safeZoneEl.style.top = "0px";
+        this.safeZoneEl.style.height = `${this.stageH}px`;
+        const canDragBubble = Boolean(this.onBubbleAreaChange);
+        this.safeZoneEl.innerHTML = `
+          <div class="ve-renpy-bubble-window ve-bubble-tail-${escapeHtml(tail)} ${canDragBubble ? "is-draggable" : ""}"
+               data-bubble-node-id="${escapeHtml(dlg.nodeId || "")}"
+               style="left:${a.x}px;top:${a.y}px;width:${a.w}px;height:${a.h}px;">
+            ${dlg.speaker ? `<div class="ve-renpy-bubble-who" style="font-family:${nameFont};font-size:${Math.round(gui.nameTextSize * 0.85)}px;color:${escapeHtml(dlg.color || gui.accentColor || "#f26d5b")};">${escapeHtml(dlg.speaker)}</div>` : ""}
+            <div class="ve-renpy-bubble-what" style="font-family:${textFont};font-size:${gui.textSize}px;">${formatRenpyDialogueToHtml(dlg.text)}</div>
+            ${canDragBubble ? `<div class="ve-renpy-bubble-resize" data-bubble-resize="1" title="Resize Speech Bubble"></div>` : ""}
+          </div>
+        `;
+        this.safeZoneEl.classList.remove("hidden");
+        if (canDragBubble) {
+          this._bindBubbleDrag(this.safeZoneEl.querySelector(".ve-renpy-bubble-window"), dlg.nodeId, a);
+        }
+      } else if (dlg?.mode === "multiple" && dlg.partnerText) {
+        // 2c. Dual / Multiple Character Simultaneous Dialogue (multiple=2)
+        const tbBgStyle = gui.textboxBgUrl
+          ? `background-image:url("${gui.textboxBgUrl}");background-size:100% 100%;`
+          : `background:rgba(12,15,24,0.9);border:1.5px solid rgba(255,255,255,0.18);border-radius:10px;`;
+        this.safeZoneEl.innerHTML = `
+          <div class="ve-renpy-multiple-wrap">
+            <div class="ve-renpy-multiple-card" style="${tbBgStyle}">
+              ${dlg.speaker ? `<div class="ve-renpy-multiple-who" style="font-family:${nameFont};font-size:${Math.round(gui.nameTextSize * 0.9)}px;color:${escapeHtml(dlg.color || gui.accentColor || "#0099cc")};">${escapeHtml(dlg.speaker)}</div>` : ""}
+              <div class="ve-renpy-multiple-what" style="font-family:${textFont};font-size:${gui.textSize}px;color:${escapeHtml(dlg.whatColor || gui.textColor || "#ffffff")};">${formatRenpyDialogueToHtml(dlg.text)}</div>
             </div>
-          ` : ""}
-          ${dlg?.text ? `
-            <div class="ve-renpy-what" style="
-              left:${gui.dialogueXpos}px;
-              top:${gui.dialogueYpos}px;
-              width:${gui.dialogueWidth}px;
-              ${dlgTransform}
-              text-align:${dlgAlign};
-              font-family:${textFont};
-              font-size:${gui.textSize}px;
-              color:${escapeHtml(whatColor)};
-            ">${formatRenpyDialogueToHtml(dlg.text)}</div>
-          ` : ""}
-        </div>
-      `;
-      this.safeZoneEl.classList.remove("hidden");
+            <div class="ve-renpy-multiple-card" style="${tbBgStyle}">
+              ${dlg.partnerSpeaker ? `<div class="ve-renpy-multiple-who" style="font-family:${nameFont};font-size:${Math.round(gui.nameTextSize * 0.9)}px;color:${escapeHtml(dlg.partnerColor || gui.accentColor || "#0099cc")};">${escapeHtml(dlg.partnerSpeaker)}</div>` : ""}
+              <div class="ve-renpy-multiple-what" style="font-family:${textFont};font-size:${gui.textSize}px;color:${escapeHtml(gui.textColor || "#ffffff")};">${formatRenpyDialogueToHtml(dlg.partnerText)}</div>
+            </div>
+          </div>
+        `;
+        this.safeZoneEl.classList.remove("hidden");
+      } else {
+        // 2d. Standard ADV `say` Textbox
+        const tbBgStyle = gui.textboxBgUrl
+          ? `background-image:url("${gui.textboxBgUrl}");background-position:center bottom;background-repeat:no-repeat;background-size:auto 100%;background-color:transparent;`
+          : `background:linear-gradient(180deg, rgba(10,12,18,0.18) 0%, rgba(10,12,18,0.82) 18%, rgba(10,12,18,0.9) 100%);`;
+
+        const speakerColor = dlg?.color || gui.accentColor || "#0099cc";
+        const whatColor = dlg?.whatColor || gui.textColor || "#ffffff";
+        const nameTransform = gui.nameXalign ? `transform:translateX(-${gui.nameXalign * 100}%);` : "";
+        const dlgTransform = gui.dialogueTextXalign ? `transform:translateX(-${gui.dialogueTextXalign * 100}%);` : "";
+        const dlgAlign = gui.dialogueTextXalign === 0.5 ? "center" : (gui.dialogueTextXalign === 1 ? "right" : "left");
+
+        const [nbl, nbt, nbr, nbb] = gui.nameboxBorders || [5, 5, 5, 5];
+        const nameboxBgStyle = gui.nameboxBgUrl
+          ? `background-image:url("${gui.nameboxBgUrl}");background-size:100% 100%;padding:${nbt}px ${nbr}px ${nbb}px ${nbl}px;`
+          : "";
+
+        const sideHtml = dlg?.sideImage?.url
+          ? `<img class="ve-renpy-side-image" src="${dlg.sideImage.url}" alt="" draggable="false" />`
+          : "";
+
+        this.safeZoneEl.innerHTML = `
+          <div class="ve-renpy-say-window" style="${tbBgStyle}">
+            ${sideHtml}
+            ${dlg?.speaker ? `
+              <div class="ve-renpy-namebox" style="
+                left:${gui.nameXpos}px;
+                top:${gui.nameYpos}px;
+                ${gui.nameboxWidth ? `width:${gui.nameboxWidth}px;` : ""}
+                ${gui.nameboxHeight ? `height:${gui.nameboxHeight}px;` : ""}
+                ${nameTransform}
+                ${nameboxBgStyle}
+              ">
+                <span class="ve-renpy-who" style="font-family:${nameFont};font-size:${gui.nameTextSize}px;color:${escapeHtml(speakerColor)};">${escapeHtml(dlg.speaker)}</span>
+              </div>
+            ` : ""}
+            ${dlg?.text ? `
+              <div class="ve-renpy-what" style="
+                left:${gui.dialogueXpos}px;
+                top:${gui.dialogueYpos}px;
+                width:${gui.dialogueWidth}px;
+                ${dlgTransform}
+                text-align:${dlgAlign};
+                font-family:${textFont};
+                font-size:${gui.textSize}px;
+                color:${escapeHtml(whatColor)};
+              ">${formatRenpyDialogueToHtml(dlg.text)}</div>
+            ` : ""}
+          </div>
+        `;
+        this.safeZoneEl.classList.remove("hidden");
+      }
     } else if (this.interactive && this.showSafeZone) {
       // In Director mode when no dialogue window is active, show exact gui.textbox_height safe-zone guide
       this.safeZoneEl.innerHTML = `
@@ -678,6 +736,54 @@ export class StageViewport {
     });
 
     this.overlaySvg.innerHTML = parts.join("");
+  }
+
+  _bindBubbleDrag(bubbleEl, nodeId, initialArea) {
+    if (!bubbleEl || !nodeId) return;
+    bubbleEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      e.preventDefault();
+      const isResize = Boolean(e.target.closest("[data-bubble-resize]"));
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const base = { ...initialArea };
+      let current = { ...base };
+
+      const onMove = (ev) => {
+        const dx = (ev.clientX - startX) / Math.max(0.05, this.fitScale);
+        const dy = (ev.clientY - startY) / Math.max(0.05, this.fitScale);
+        if (isResize) {
+          current = {
+            x: base.x,
+            y: base.y,
+            w: Math.max(180, Math.min(this.stageW - base.x, Math.round(base.w + dx))),
+            h: Math.max(96, Math.min(this.stageH - base.y, Math.round(base.h + dy))),
+          };
+        } else {
+          current = {
+            x: Math.max(0, Math.min(this.stageW - base.w, Math.round(base.x + dx))),
+            y: Math.max(0, Math.min(this.stageH - base.h, Math.round(base.y + dy))),
+            w: base.w,
+            h: base.h,
+          };
+        }
+        bubbleEl.style.left = `${current.x}px`;
+        bubbleEl.style.top = `${current.y}px`;
+        bubbleEl.style.width = `${current.w}px`;
+        bubbleEl.style.height = `${current.h}px`;
+        this.onBubbleAreaChange?.(nodeId, current, false);
+      };
+
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        this.onBubbleAreaChange?.(nodeId, current, true);
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
   }
 
   _beginDrag(event, mode, sprite) {

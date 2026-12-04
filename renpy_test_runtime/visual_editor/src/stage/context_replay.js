@@ -10,6 +10,10 @@ import {
   compileStageMotion,
   normalizeStageMotion,
 } from "./atl_engine.js";
+import {
+  normalizeBubbleArea,
+  normalizeBubbleTail,
+} from "../core/v09_features.js";
 
 function getImagePrimaryTag(imageName, alias = "") {
   const cleanAlias = `${alias || ""}`.trim();
@@ -441,6 +445,7 @@ export function buildStageContextSnapshot(
   let windowVisible = persistentWindow;
   let dialogue = null;
   let menuOverlay = null;
+  let nvlHistory = [];
 
   // Inherit upstream cross-label scene & dialogue window state when entering via jump/call
   let background = null;
@@ -658,19 +663,58 @@ export function buildStageContextSnapshot(
       const lineTexts = (Array.isArray(node.dialogueLines) && node.dialogueLines.length)
         ? node.dialogueLines.map((l) => `${l?.text || ""}`.trim()).filter(Boolean)
         : `${node.content || ""}`.split(/\r?\n\s*\r?\n/).map((s) => s.trim()).filter(Boolean);
-      // When this dialogue is upstream of a later node, the last spoken line is what stays on screen
       const activeLine = lineTexts.length
         ? (isTarget ? lineTexts[0] : lineTexts[lineTexts.length - 1])
         : "...";
       const fullText = `${charDef?.whatPrefix || ""}${activeLine}${charDef?.whatSuffix || ""}`;
+
+      if (node.dialogueNvlClear === "before") {
+        nvlHistory = [];
+      }
+
+      const charKind = charDef?.kind || "adv";
+      let mode = "adv";
+      if (node.dialogueMultipleEnabled && `${node.dialogueMultipleText || ""}`.trim()) {
+        mode = "multiple";
+      } else if (charKind === "bubble" || node.dialogueBubbleEnabled) {
+        mode = "bubble";
+      } else if (charKind === "nvl") {
+        mode = "nvl";
+        nvlHistory.push({ speaker: speakerName, color: speakerColor, text: fullText });
+        if (nvlHistory.length > 6) nvlHistory = nvlHistory.slice(-6);
+      } else {
+        nvlHistory = [];
+      }
+
+      let partnerSpeaker = "";
+      let partnerColor = "";
+      let partnerText = "";
+      if (mode === "multiple") {
+        const partnerDef = (state?.characters || []).find((c) => c.id === node.dialogueMultipleSpeakerId);
+        partnerSpeaker = partnerDef?.displayName || partnerDef?.name || "";
+        partnerColor = partnerDef?.whoColor || partnerDef?.color || "";
+        partnerText = `${node.dialogueMultipleText || ""}`.trim();
+      }
+
       dialogue = {
         nodeId: node.id,
+        mode,
         speaker: speakerName,
         color: speakerColor,
         whatColor,
         text: fullText,
         sideImage: findSideImageForCharacter(state, charDef, assetLoader),
+        bubbleArea: mode === "bubble" ? normalizeBubbleArea(node.dialogueBubbleArea, screenSize) : null,
+        bubbleTail: mode === "bubble" ? normalizeBubbleTail(node.dialogueBubbleTail) : "bottom_left",
+        nvlEntries: mode === "nvl" ? nvlHistory.map((e) => ({ ...e })) : [],
+        partnerSpeaker,
+        partnerColor,
+        partnerText,
       };
+
+      if (!isTarget && node.dialogueNvlClear === "after") {
+        nvlHistory = [];
+      }
     } else if (node.type === "menu") {
       const prompt = `${node.menuPrompt || ""}`.trim();
       if (prompt) {
