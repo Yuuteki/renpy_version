@@ -276,6 +276,53 @@ try {
     assert.equal(themeToggle.savedDark, "dark");
     assert.equal(themeToggle.backLight, "light");
 
+    // 7. Right-click context menu deletion works for Live2D, Achievements, Variables & Definitions
+    const rightClickDelete = await cdp.evalJson(`
+      const api = window.__renpyStudio;
+      const results = {};
+      // Create 1 Live2D, 1 Achievement, 1 Definition (showcase already has 2 Variables)
+      api.setSidebarState(true);
+
+      const testPanel = async (sectionId, newBtnId, listId, stateKey) => {
+        api.setSidebarSection(sectionId);
+        await new Promise((r) => setTimeout(r, 80));
+        if (newBtnId) {
+          document.getElementById(newBtnId).click();
+          await new Promise((r) => setTimeout(r, 80));
+          // Return to list view if creating opened detail view
+          const backBtn = document.querySelector("#" + sectionId + " .character-back-button");
+          if (backBtn && backBtn.offsetParent) {
+            backBtn.click();
+            await new Promise((r) => setTimeout(r, 80));
+          }
+        }
+        const before = api.getState()[stateKey].length;
+        const card = document.querySelector("#" + listId + " .character-card");
+        card.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 160, clientY: 220 }));
+        await new Promise((r) => setTimeout(r, 60));
+        const menuOpen = document.getElementById("resourceContextMenu").classList.contains("is-open");
+        const menuLabel = document.getElementById("contextDeleteResourceLabel").textContent.trim();
+        document.getElementById("contextDeleteResourceButton").click();
+        await new Promise((r) => setTimeout(r, 80));
+        const after = api.getState()[stateKey].length;
+        return { before, after, menuOpen, menuLabel };
+      };
+
+      results.live2d = await testPanel("live2dSection", "newLive2DDefinitionButton", "live2dDefinitionList", "live2d");
+      results.variable = await testPanel("variablesSection", null, "variableList", "variables");
+      results.achievement = await testPanel("achievementsSection", "newAchievementButton", "achievementList", "achievements");
+      results.definition = await testPanel("definitionsSection", "newDefinitionButton", "definitionList", "definitions");
+      return results;
+    `);
+    for (const [key, res] of Object.entries(rightClickDelete)) {
+      assert.equal(res.menuOpen, true, `Expected context menu open for ${key}`);
+      assert.equal(res.after, res.before - 1, `Expected ${key} count to decrement (${res.before} -> ${res.after})`);
+    }
+    assert.equal(rightClickDelete.live2d.menuLabel, "删除 Live2D");
+    assert.equal(rightClickDelete.variable.menuLabel, "删除变量");
+    assert.equal(rightClickDelete.achievement.menuLabel, "删除成就");
+    assert.equal(rightClickDelete.definition.menuLabel, "删除定义");
+
     assert.equal(pageErrors.length, 0, `Unexpected browser JS exceptions: ${pageErrors.join(" | ")}`);
     cdp.close();
     console.log("ALL_V09_E2E_PASSED");

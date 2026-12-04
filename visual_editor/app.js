@@ -97,6 +97,10 @@ const audioContextMenuEl = document.getElementById("audioContextMenu");
 const contextDeleteAudioButton = document.getElementById("contextDeleteAudioButton");
 const characterContextMenuEl = document.getElementById("characterContextMenu");
 const contextDeleteCharacterButton = document.getElementById("contextDeleteCharacterButton");
+const resourceContextMenuEl = document.getElementById("resourceContextMenu");
+const contextDeleteResourceButton = document.getElementById("contextDeleteResourceButton");
+const contextDeleteResourceLabelEl = document.getElementById("contextDeleteResourceLabel");
+let contextMenuResourceTarget = null;
 const imageDefinitionListEl = document.getElementById("imageDefinitionList");
 const imageDefinitionEmptyEl = document.getElementById("imageDefinitionEmpty");
 const imagesListViewEl = document.getElementById("imagesListView");
@@ -3112,9 +3116,11 @@ function setCharacterContextMenuState(nextOpen, options = {}) {
   if (!nextOpen) {
     contextMenuCharacterId = null;
     characterContextMenuEl.classList.remove("is-open");
+    setResourceContextMenuState(false);
     return;
   }
 
+  setResourceContextMenuState(false);
   contextMenuCharacterId = options.characterId ?? contextMenuCharacterId;
   characterContextMenuEl.classList.add("is-open");
   characterContextMenuEl.style.left = "0px";
@@ -3134,6 +3140,48 @@ function setCharacterContextMenuState(nextOpen, options = {}) {
 
   characterContextMenuEl.style.left = `${left}px`;
   characterContextMenuEl.style.top = `${top}px`;
+}
+
+function setResourceContextMenuState(nextOpen, options = {}) {
+  if (!resourceContextMenuEl) {
+    return;
+  }
+  if (!nextOpen) {
+    contextMenuResourceTarget = null;
+    resourceContextMenuEl.classList.remove("is-open");
+    return;
+  }
+
+  const kind = options.kind || "";
+  const id = options.id || "";
+  if (!kind || !id) {
+    return;
+  }
+  contextMenuResourceTarget = { kind, id };
+  if (contextDeleteResourceLabelEl) {
+    const labelKey = `context.delete_${kind}`;
+    contextDeleteResourceLabelEl.dataset.i18n = labelKey;
+    contextDeleteResourceLabelEl.textContent = t(labelKey);
+  }
+
+  resourceContextMenuEl.classList.add("is-open");
+  resourceContextMenuEl.style.left = "0px";
+  resourceContextMenuEl.style.top = "0px";
+
+  const margin = 12;
+  const menuWidth = resourceContextMenuEl.offsetWidth;
+  const menuHeight = resourceContextMenuEl.offsetHeight;
+  const left = Math.min(
+    Math.max(margin, options.x ?? margin),
+    window.innerWidth - menuWidth - margin,
+  );
+  const top = Math.min(
+    Math.max(margin, options.y ?? margin),
+    window.innerHeight - menuHeight - margin,
+  );
+
+  resourceContextMenuEl.style.left = `${left}px`;
+  resourceContextMenuEl.style.top = `${top}px`;
 }
 
 function getActiveGraph() {
@@ -11022,7 +11070,24 @@ function renderLive2DPanel() {
 
     item.addEventListener("click", () => {
       activeLive2DDefinitionId = definition.id;
+      setResourceContextMenuState(false);
       renderLive2DPanel();
+    });
+    item.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      activeLive2DDefinitionId = definition.id;
+      renderLive2DPanel();
+      setContextMenuState(false);
+      setLabelContextMenuState(false);
+      setImageContextMenuState(false);
+      setAudioContextMenuState(false);
+      setCharacterContextMenuState(false);
+      setResourceContextMenuState(true, {
+        kind: "live2d",
+        id: definition.id,
+        x: event.clientX,
+        y: event.clientY,
+      });
     });
     item.addEventListener("dblclick", (event) => {
       event.preventDefault();
@@ -11763,7 +11828,24 @@ function renderAchievementsPanel() {
 
     item.addEventListener("click", () => {
       activeAchievementId = achievement.id;
+      setResourceContextMenuState(false);
       renderAchievementsPanel();
+    });
+    item.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      activeAchievementId = achievement.id;
+      renderAchievementsPanel();
+      setContextMenuState(false);
+      setLabelContextMenuState(false);
+      setImageContextMenuState(false);
+      setAudioContextMenuState(false);
+      setCharacterContextMenuState(false);
+      setResourceContextMenuState(true, {
+        kind: "achievement",
+        id: achievement.id,
+        x: event.clientX,
+        y: event.clientY,
+      });
     });
     item.addEventListener("dblclick", (event) => {
       event.preventDefault();
@@ -11872,7 +11954,24 @@ function renderVariablesPanel() {
 
     item.addEventListener("click", () => {
       activeVariableId = variable.id;
+      setResourceContextMenuState(false);
       renderVariablesPanel();
+    });
+    item.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      activeVariableId = variable.id;
+      renderVariablesPanel();
+      setContextMenuState(false);
+      setLabelContextMenuState(false);
+      setImageContextMenuState(false);
+      setAudioContextMenuState(false);
+      setCharacterContextMenuState(false);
+      setResourceContextMenuState(true, {
+        kind: "variable",
+        id: variable.id,
+        x: event.clientX,
+        y: event.clientY,
+      });
     });
     item.addEventListener("dblclick", (event) => {
       event.preventDefault();
@@ -11999,7 +12098,24 @@ function renderDefinitionsPanel() {
 
     item.addEventListener("click", () => {
       activeDefinitionId = definition.id;
+      setResourceContextMenuState(false);
       renderDefinitionsPanel();
+    });
+    item.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      activeDefinitionId = definition.id;
+      renderDefinitionsPanel();
+      setContextMenuState(false);
+      setLabelContextMenuState(false);
+      setImageContextMenuState(false);
+      setAudioContextMenuState(false);
+      setCharacterContextMenuState(false);
+      setResourceContextMenuState(true, {
+        kind: "definition",
+        id: definition.id,
+        x: event.clientX,
+        y: event.clientY,
+      });
     });
     item.addEventListener("dblclick", (event) => {
       event.preventDefault();
@@ -12027,59 +12143,89 @@ function renderDefinitionsPanel() {
   syncDefinitionDetailFields();
 }
 
-function deleteActiveVariable() {
-  const variable = getActiveVariable();
+function deleteVariableById(variableId) {
+  const variable = state.variables.find((currentVariable) => currentVariable.id === variableId);
 
   if (!variable) {
     return;
   }
 
   state.variables = state.variables.filter((currentVariable) => currentVariable.id !== variable.id);
-  activeVariableId = state.variables[0]?.id ?? null;
+  if (activeVariableId === variable.id) {
+    activeVariableId = state.variables[0]?.id ?? null;
+  }
 
-  if (!state.variables.length) {
+  if (!state.variables.length || !getActiveVariable()) {
     variableDetailOpen = false;
   }
 
+  setResourceContextMenuState(false);
   render();
   syncLabelCodePreview();
   saveState(`Deleted variable "${getVariableTarget(variable)}".`);
 }
 
-function deleteActiveAchievement() {
-  const achievement = getActiveAchievement();
+function deleteActiveVariable() {
+  const variable = getActiveVariable();
+  if (variable) {
+    deleteVariableById(variable.id);
+  }
+}
+
+function deleteAchievementById(achievementId) {
+  const achievement = state.achievements.find((currentAchievement) => currentAchievement.id === achievementId);
 
   if (!achievement) {
     return;
   }
 
   state.achievements = state.achievements.filter((currentAchievement) => currentAchievement.id !== achievement.id);
-  activeAchievementId = state.achievements[0]?.id ?? null;
+  if (activeAchievementId === achievement.id) {
+    activeAchievementId = state.achievements[0]?.id ?? null;
+  }
 
-  if (!state.achievements.length) {
+  if (!state.achievements.length || !getActiveAchievement()) {
     achievementDetailOpen = false;
   }
 
+  setResourceContextMenuState(false);
   render();
   saveState(`Deleted achievement "${getAchievementRegisterName(achievement)}".`);
 }
 
-function deleteActiveDefinition() {
-  const definition = getActiveDefinition();
+function deleteActiveAchievement() {
+  const achievement = getActiveAchievement();
+  if (achievement) {
+    deleteAchievementById(achievement.id);
+  }
+}
+
+function deleteDefinitionById(definitionId) {
+  const definition = state.definitions.find((currentDefinition) => currentDefinition.id === definitionId);
 
   if (!definition) {
     return;
   }
 
   state.definitions = state.definitions.filter((currentDefinition) => currentDefinition.id !== definition.id);
-  activeDefinitionId = state.definitions[0]?.id ?? null;
+  if (activeDefinitionId === definition.id) {
+    activeDefinitionId = state.definitions[0]?.id ?? null;
+  }
 
-  if (!state.definitions.length) {
+  if (!state.definitions.length || !getActiveDefinition()) {
     definitionDetailOpen = false;
   }
 
+  setResourceContextMenuState(false);
   render();
   saveState(`Deleted definition "${getDefinitionLabel(definition)}".`);
+}
+
+function deleteActiveDefinition() {
+  const definition = getActiveDefinition();
+  if (definition) {
+    deleteDefinitionById(definition.id);
+  }
 }
 
 function renderProjectVoiceSettings() {
@@ -15299,6 +15445,23 @@ contextDeleteCharacterButton.addEventListener("click", () => {
 
   deleteCharacter(contextMenuCharacterId);
 });
+contextDeleteResourceButton?.addEventListener("click", () => {
+  if (!contextMenuResourceTarget) {
+    return;
+  }
+  const { kind, id } = contextMenuResourceTarget;
+  setResourceContextMenuState(false);
+
+  if (kind === "live2d") {
+    deleteLive2DDefinition(id);
+  } else if (kind === "variable") {
+    deleteVariableById(id);
+  } else if (kind === "achievement") {
+    deleteAchievementById(id);
+  } else if (kind === "definition") {
+    deleteDefinitionById(id);
+  }
+});
 newImageDefinitionButton.addEventListener("click", () => {
   const newImage = createBlankImageDefinition();
 
@@ -16423,11 +16586,16 @@ document.addEventListener("pointerdown", (event) => {
     return;
   }
 
+  if (resourceContextMenuEl?.contains(event.target)) {
+    return;
+  }
+
   setContextMenuState(false);
   setLabelContextMenuState(false);
   setImageContextMenuState(false);
   setAudioContextMenuState(false);
   setCharacterContextMenuState(false);
+  setResourceContextMenuState(false);
 });
 
 labelGraphListEl.addEventListener("dragover", (event) => {
