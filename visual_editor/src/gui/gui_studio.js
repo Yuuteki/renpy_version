@@ -1170,27 +1170,105 @@ export class UnifiedGuiStudio {
     const isSel = node.id === this.selectedCustomNodeId;
     const styleParts = [];
 
-    const hasAbsPos = props.xpos !== undefined || props.ypos !== undefined;
+    const parsePair = (raw) => {
+      if (!raw) return null;
+      const mPair = `${raw}`.match(/\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/);
+      return mPair ? [Number(mPair[1]), Number(mPair[2])] : null;
+    };
+    const isRelLiteral = (raw) => {
+      if (raw === undefined || raw === null) return false;
+      const s = `${raw}`.trim();
+      const n = Number(s);
+      return Number.isFinite(n) && s.includes(".") && n >= -2 && n <= 2;
+    };
+
+    const hasAbsPos = props.xpos !== undefined || props.ypos !== undefined || props.pos !== undefined;
     if (!inFlow || hasAbsPos) {
       styleParts.push("position:absolute;");
-      if (props.xpos !== undefined) {
-        const x = Number(props.xpos);
-        if (Number.isFinite(x)) styleParts.push(`left:${x <= 1 && x > 0 && `${props.xpos}`.includes(".") ? `${x * 100}%` : `${x}px`};`);
-      } else if (props.xalign !== undefined) {
-        const xa = Number(props.xalign);
-        if (Number.isFinite(xa)) styleParts.push(`left:${xa * 100}%;transform:translateX(-${xa * 100}%);`);
+      let leftCss = "";
+      let topCss = "";
+      let xAnchorPct = 0;
+      let yAnchorPct = 0;
+      let xOffPx = Number(props.xoffset) || 0;
+      let yOffPx = Number(props.yoffset) || 0;
+
+      const alignPair = parsePair(props.align);
+      if (alignPair) {
+        leftCss = `${alignPair[0] * 100}%`;
+        topCss = `${alignPair[1] * 100}%`;
+        xAnchorPct = alignPair[0] * 100;
+        yAnchorPct = alignPair[1] * 100;
       }
-      if (props.ypos !== undefined) {
-        const y = Number(props.ypos);
-        if (Number.isFinite(y)) styleParts.push(`top:${y <= 1 && y > 0 && `${props.ypos}`.includes(".") ? `${y * 100}%` : `${y}px`};`);
-      } else if (props.yalign !== undefined) {
+      if (props.xalign !== undefined && Number.isFinite(Number(props.xalign))) {
+        const xa = Number(props.xalign);
+        leftCss = `${xa * 100}%`;
+        xAnchorPct = xa * 100;
+      }
+      if (props.yalign !== undefined && Number.isFinite(Number(props.yalign))) {
         const ya = Number(props.yalign);
-        if (Number.isFinite(ya)) styleParts.push(`top:${ya * 100}%;`);
+        topCss = `${ya * 100}%`;
+        yAnchorPct = ya * 100;
+      }
+      if (props.xcenter !== undefined && Number.isFinite(Number(props.xcenter))) {
+        const xc = Number(props.xcenter);
+        leftCss = isRelLiteral(props.xcenter) ? `${xc * 100}%` : `${xc}px`;
+        xAnchorPct = 50;
+      }
+      if (props.ycenter !== undefined && Number.isFinite(Number(props.ycenter))) {
+        const yc = Number(props.ycenter);
+        topCss = isRelLiteral(props.ycenter) ? `${yc * 100}%` : `${yc}px`;
+        yAnchorPct = 50;
+      }
+      const posPair = parsePair(props.pos);
+      if (posPair) {
+        leftCss = posPair[0] <= 1 && posPair[0] >= 0 && `${props.pos}`.includes(".") ? `${posPair[0] * 100}%` : `${posPair[0]}px`;
+        topCss = posPair[1] <= 1 && posPair[1] >= 0 && `${props.pos}`.includes(".") ? `${posPair[1] * 100}%` : `${posPair[1]}px`;
+      }
+      if (props.xpos !== undefined && Number.isFinite(Number(props.xpos))) {
+        const x = Number(props.xpos);
+        leftCss = isRelLiteral(props.xpos) ? `${x * 100}%` : `${x}px`;
+      }
+      if (props.ypos !== undefined && Number.isFinite(Number(props.ypos))) {
+        const y = Number(props.ypos);
+        topCss = isRelLiteral(props.ypos) ? `${y * 100}%` : `${y}px`;
+      }
+      const anchorPair = parsePair(props.anchor);
+      if (anchorPair) {
+        xAnchorPct = anchorPair[0] * 100;
+        yAnchorPct = anchorPair[1] * 100;
+      }
+      if (props.xanchor !== undefined && Number.isFinite(Number(props.xanchor))) {
+        xAnchorPct = Number(props.xanchor) * 100;
+      }
+      if (props.yanchor !== undefined && Number.isFinite(Number(props.yanchor))) {
+        yAnchorPct = Number(props.yanchor) * 100;
+      }
+      const offPair = parsePair(props.offset);
+      if (offPair) {
+        xOffPx = offPair[0];
+        yOffPx = offPair[1];
+      }
+
+      if (leftCss) styleParts.push(`left:${leftCss};`);
+      if (topCss) styleParts.push(`top:${topCss};`);
+      if (xAnchorPct || yAnchorPct || xOffPx || yOffPx) {
+        const tx = xOffPx ? `calc(${-xAnchorPct}% + ${xOffPx}px)` : `${-xAnchorPct}%`;
+        const ty = yOffPx ? `calc(${-yAnchorPct}% + ${yOffPx}px)` : `${-yAnchorPct}%`;
+        styleParts.push(`transform:translate(${tx}, ${ty});`);
       }
     } else {
       styleParts.push("position:relative;");
-      if (props.xalign === "0.5") styleParts.push("align-self:center;text-align:center;");
-      else if (props.xalign === "1.0" || props.xalign === "1") styleParts.push("align-self:flex-end;text-align:right;");
+      const xa = props.xalign !== undefined ? Number(props.xalign) : NaN;
+      const ya = props.yalign !== undefined ? Number(props.yalign) : NaN;
+      if (Number.isFinite(xa)) {
+        if (xa >= 0.75) styleParts.push("align-self:flex-end;text-align:right;");
+        else if (xa >= 0.25) styleParts.push("align-self:center;text-align:center;");
+        else styleParts.push("align-self:flex-start;text-align:left;");
+      }
+      if (Number.isFinite(ya)) {
+        if (ya >= 0.75) styleParts.push("margin-top:auto;");
+        else if (ya >= 0.25) styleParts.push("margin-top:auto;margin-bottom:auto;");
+      }
     }
 
     if (props.xsize) styleParts.push(`width:${Number(props.xsize) || 120}px;`);
@@ -1228,6 +1306,7 @@ export class UnifiedGuiStudio {
       const cols = Math.max(1, Number(node.gridColumns) || 2);
       styleParts.push(`display:grid;grid-template-columns:repeat(${cols}, minmax(40px, 1fr));gap:${Number(props.spacing) || 8}px;`);
     } else if (node.type === "frame" || node.type === "window") {
+      styleParts.push("display:flex;flex-direction:column;");
       if (!bgRaw) {
         styleParts.push(m.frameBgUrl
           ? `background-image:url("${m.frameBgUrl}");background-size:100% 100%;`
@@ -1342,13 +1421,15 @@ export class UnifiedGuiStudio {
         const found = findNodeWithParent(liveScr?.nodes || [], nodeId);
         if (!found) return;
 
-        // Read geometry BEFORE any re-render!
+        // Read exact visual geometry BEFORE any re-render (accurate even for xalign/yalign/align/xpos=0/float)!
         const props = parseNodeProperties(found.node.propertiesExpression);
         const rect = el.getBoundingClientRect();
+        const parentEl = el.offsetParent || this.overlayLayerEl;
+        const parentRect = parentEl.getBoundingClientRect();
         const startW = Number(props.xsize) || Math.round(rect.width / this.fitScale);
         const startH = Number(props.ysize) || Math.round(rect.height / this.fitScale);
-        const startX = Number(props.xpos) || Math.round(el.offsetLeft || 0);
-        const startY = Number(props.ypos) || Math.round(el.offsetTop || 0);
+        const startX = Math.round((rect.left - parentRect.left) / this.fitScale);
+        const startY = Math.round((rect.top - parentRect.top) / this.fitScale);
         const flowChild = isFlowChild(found);
 
         const wasSel = this.selectedCustomNodeId === nodeId;
@@ -1510,6 +1591,9 @@ export class UnifiedGuiStudio {
             ny = Math.round(ny / 4) * 4;
           }
         }
+        node.propertiesExpression = removeNodePropertyLines(node.propertiesExpression, [
+          "xalign", "yalign", "align", "xanchor", "yanchor", "anchor", "pos", "xcenter", "ycenter", "xoffset", "yoffset", "offset",
+        ]);
         node.propertiesExpression = setNodePropertyLine(node.propertiesExpression, "xpos", `${nx}`);
         node.propertiesExpression = setNodePropertyLine(node.propertiesExpression, "ypos", `${ny}`);
       } else if (mode === "resize-w") {

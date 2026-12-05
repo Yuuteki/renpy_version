@@ -11,7 +11,8 @@ label start:
     $ renpy.music.set_audio_filter("music", renpy.audio.filter.Reverb(0.65), replace=True)
     # @ve:node=label_start:n_bubble
     $ bubble.tag_properties["eileen"] = { "area": (720, 140, 520, 180), "properties": "bottom_left" }
-    eb "Speech bubbles can be dragged and resized directly on the 16:9 stage!"
+    $ if getattr(bubble, "db", None) is not None: dict.update(bubble.db["ve_bubble_label_start_n_bubble"], { "area": (720, 140, 520, 180), "properties": "bottom_left" })
+    eb "Speech bubbles can be dragged and resized directly on the 16:9 stage!" id ve_bubble_label_start_n_bubble
     # @ve:node=label_start:n_lucy_show
     show lucy calm at right
     # @ve:node=label_start:n_multiple

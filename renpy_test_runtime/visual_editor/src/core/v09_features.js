@@ -39,12 +39,18 @@ export function normalizeBubbleTail(raw) {
   return BUBBLE_TAIL_OPTIONS.some((o) => o.id === raw) ? raw : "bottom_left";
 }
 
-export function formatBubbleSetupStatement(imageTag, area, tail = "bottom_left") {
+export function formatBubbleSetupStatement(imageTag, area, tail = "bottom_left", sayId = "") {
   const a = normalizeBubbleArea(area);
   const cleanTail = normalizeBubbleTail(tail);
   const cleanTag = `${imageTag || ""}`.trim();
   const keyExpr = cleanTag ? `"${cleanTag.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"` : "None";
-  return `$ bubble.tag_properties[${keyExpr}] = { "area": (${a.x}, ${a.y}, ${a.w}, ${a.h}), "properties": "${cleanTail}" }`;
+  const dictExpr = `{ "area": (${a.x}, ${a.y}, ${a.w}, ${a.h}), "properties": "${cleanTail}" }`;
+  const tagLine = `$ bubble.tag_properties[${keyExpr}] = ${dictExpr}`;
+  const cleanSayId = `${sayId || ""}`.trim().replace(/[^A-Za-z0-9_]/g, "_");
+  if (!cleanSayId) {
+    return tagLine;
+  }
+  return `${tagLine}\n$ if getattr(bubble, "db", None) is not None: dict.update(bubble.db["${cleanSayId}"], ${dictExpr})`;
 }
 
 export function formatAudioFilterStatement(channel = "music", presetId = "", replace = true) {

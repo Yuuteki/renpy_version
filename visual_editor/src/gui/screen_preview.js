@@ -159,8 +159,8 @@ export function resolveExtendedGuiMetrics(state, assetLoader) {
     mainMenuTextXalign: getNumGui(state, "main_menu_text_xalign", 1.0),
     mainTitleXalign: getStyleNum(state, "main_menu_vbox", "xalign", 1.0),
     mainTitleYalign: getStyleNum(state, "main_menu_vbox", "yalign", 1.0),
-    mainTitleXoffset: getStyleNum(state, "main_menu_vbox", "xoffset", 0),
-    mainTitleYoffset: getStyleNum(state, "main_menu_vbox", "yoffset", 0),
+    mainTitleXoffset: getStyleNum(state, "main_menu_vbox", "xoffset", Math.round(-20 * sx)),
+    mainTitleYoffset: getStyleNum(state, "main_menu_vbox", "yoffset", Math.round(-20 * sy)),
 
     // Choice
     choiceButtonWidth: getNumGui(state, "choice_button_width", Math.round(790 * sx)),
@@ -296,25 +296,30 @@ function getStateColor(m, widgetState, role = "button") {
 
 function resolveQuickMenuRect(m) {
   const { W, H, sy } = m;
-  const qH = Math.round(38 * sy);
-  const qW = Math.round(W * 0.62);
+  const qH = Math.round(30 * sy);
+  const qW = Math.round(W * 0.52);
   const pos = m.quickConfig?.position || "bottom_center";
-  const padX = Math.round(24 * m.sx);
-  const padY = Math.round(10 * sy);
-  if (pos === "bottom_right") return { x: W - qW - padX, y: H - qH - padY, w: qW, h: qH };
-  if (pos === "top_center") return { x: Math.round((W - qW) / 2), y: padY, w: qW, h: qH };
-  if (pos === "top_right") return { x: W - qW - padX, y: padY, w: qW, h: qH };
-  return { x: Math.round((W - qW) / 2), y: H - qH - padY, w: qW, h: qH };
+  const posMap = {
+    bottom_center: { xa: 0.5, ya: 1.0 },
+    bottom_right: { xa: 0.98, ya: 1.0 },
+    top_center: { xa: 0.5, ya: 0.02 },
+    top_right: { xa: 0.98, ya: 0.02 },
+  };
+  const { xa, ya } = posMap[pos] || posMap.bottom_center;
+  return {
+    x: Math.round((W - qW) * xa),
+    y: Math.round((H - qH) * ya),
+    w: qW,
+    h: qH,
+  };
 }
 
 function resolveMainTitleRect(m) {
   const { W, H, sx, sy } = m;
-  const w = Math.round(520 * sx);
-  const h = Math.round(110 * sy);
-  const padX = Math.round(40 * sx);
-  const padY = Math.round(32 * sy);
-  const x = Math.round(padX + (W - w - padX * 2) * m.mainTitleXalign + m.mainTitleXoffset);
-  const y = Math.round(padY + (H - h - padY * 2) * m.mainTitleYalign + m.mainTitleYoffset);
+  const w = Math.round(420 * sx);
+  const h = Math.round(92 * sy);
+  const x = Math.round((W - w) * m.mainTitleXalign + m.mainTitleXoffset);
+  const y = Math.round((H - h) * m.mainTitleYalign + m.mainTitleYoffset);
   return { x, y, w, h };
 }
 
@@ -353,7 +358,12 @@ export function getScreenElements(screenId, m) {
         },
         padding: m.nameboxBorders,
         margin: [0, 0, 0, 0],
-        moveVars: { xVar: "name_xpos", yVar: "name_ypos", baseTop: tbTop },
+        moveVars: {
+          xVar: "name_xpos",
+          yVar: "name_ypos",
+          baseLeft: -Math.round((m.nameboxWidth || Math.round(220 * sx)) * (m.nameXalign || 0)),
+          baseTop: tbTop,
+        },
         resizeVars: { wVar: "namebox_width", hVar: "namebox_height" },
         bordersVar: "namebox_borders",
         tileVar: "namebox_tile",
@@ -365,14 +375,19 @@ export function getScreenElements(screenId, m) {
         labelZh: "台词文本区域",
         labelJa: "セリフ本文エリア",
         rect: {
-          x: m.dialogueXpos,
+          x: Math.round(m.dialogueXpos - m.dialogueWidth * (m.dialogueTextXalign || 0)),
           y: tbTop + m.dialogueYpos,
           w: m.dialogueWidth,
           h: Math.max(48, m.textboxHeight - m.dialogueYpos - Math.round(16 * sy)),
         },
         padding: [8, 4, 8, 4],
         margin: [0, 0, 0, 0],
-        moveVars: { xVar: "dialogue_xpos", yVar: "dialogue_ypos", baseTop: tbTop },
+        moveVars: {
+          xVar: "dialogue_xpos",
+          yVar: "dialogue_ypos",
+          baseLeft: -Math.round(m.dialogueWidth * (m.dialogueTextXalign || 0)),
+          baseTop: tbTop,
+        },
         resizeVars: { wVar: "dialogue_width" },
         bordersVar: "",
       },
@@ -503,9 +518,10 @@ export function getScreenElements(screenId, m) {
   }
 
   if (screenId === "history") {
-    const baseLeft = Math.round(W * 0.25);
-    const baseTop = Math.round(H * 0.16);
+    const baseLeft = Math.round(320 * sx);
+    const baseTop = Math.round(130 * sy);
     const rowH = Math.max(64, m.historyHeight || Math.round(120 * sy));
+    const histTextLeft = Math.round(baseLeft + m.historyTextXpos - m.historyTextWidth * (m.historyTextXalign || 0));
     return [
       {
         id: "history_name",
@@ -530,14 +546,14 @@ export function getScreenElements(screenId, m) {
         labelZh: "历史台词列",
         labelJa: "履歴・本文列",
         rect: {
-          x: baseLeft + m.historyTextXpos,
+          x: histTextLeft,
           y: baseTop + m.historyTextYpos,
-          w: Math.min(W - baseLeft - m.historyTextXpos - 20, m.historyTextWidth),
+          w: Math.min(W - baseLeft - 20, m.historyTextWidth),
           h: rowH,
         },
         padding: [6, 4, 6, 4],
         margin: [0, 0, 0, m.historySpacing],
-        moveVars: { xVar: "history_text_xpos", yVar: "history_text_ypos", baseLeft, baseTop },
+        moveVars: { xVar: "history_text_xpos", yVar: "history_text_ypos", baseLeft: Math.round(baseLeft - m.historyTextWidth * (m.historyTextXalign || 0)), baseTop },
         resizeVars: { wVar: "history_text_width" },
         bordersVar: "",
       },
@@ -596,9 +612,11 @@ export function getScreenElements(screenId, m) {
     ];
   }
 
-  // nvl
-  const nvlTop = Math.round(H * 0.14);
+  // nvl (matches screens.rpy: nvl_window padding = gui.nvl_borders.padding -> top = nvlBorders[1])
+  const nvlTop = Math.max(0, m.nvlBorders?.[1] ?? 10);
   const rowH = Math.max(60, m.nvlHeight || Math.round(115 * sy));
+  const nvlTextAnchorOff = Math.round(m.nvlTextWidth * (m.nvlTextXalign || 0));
+  const nvlThoughtAnchorOff = Math.round(m.nvlThoughtWidth * (m.nvlThoughtXalign || 0));
   return [
     {
       id: "nvl_name",
@@ -624,14 +642,14 @@ export function getScreenElements(screenId, m) {
       labelZh: "NVL 台词列",
       labelJa: "NVL セリフ列",
       rect: {
-        x: m.nvlTextXpos,
+        x: m.nvlTextXpos - nvlTextAnchorOff,
         y: nvlTop + m.nvlTextYpos,
         w: m.nvlTextWidth,
         h: rowH,
       },
       padding: [6, 4, 6, 4],
       margin: [0, 0, 0, m.nvlSpacing],
-      moveVars: { xVar: "nvl_text_xpos", yVar: "nvl_text_ypos", baseTop: nvlTop },
+      moveVars: { xVar: "nvl_text_xpos", yVar: "nvl_text_ypos", baseLeft: -nvlTextAnchorOff, baseTop: nvlTop },
       resizeVars: { wVar: "nvl_text_width" },
       bordersVar: "",
     },
@@ -641,14 +659,14 @@ export function getScreenElements(screenId, m) {
       labelZh: "NVL 旁白列",
       labelJa: "NVL 地の文列",
       rect: {
-        x: m.nvlThoughtXpos,
+        x: m.nvlThoughtXpos - nvlThoughtAnchorOff,
         y: nvlTop + rowH + m.nvlSpacing + m.nvlThoughtYpos,
         w: m.nvlThoughtWidth,
         h: Math.round(rowH * 0.78),
       },
       padding: [6, 4, 6, 4],
       margin: [0, 0, 0, m.nvlSpacing],
-      moveVars: { xVar: "nvl_thought_xpos", yVar: "nvl_thought_ypos", baseTop: nvlTop + rowH + m.nvlSpacing },
+      moveVars: { xVar: "nvl_thought_xpos", yVar: "nvl_thought_ypos", baseLeft: -nvlThoughtAnchorOff, baseTop: nvlTop + rowH + m.nvlSpacing },
       resizeVars: { wVar: "nvl_thought_width" },
       bordersVar: "",
     },
@@ -710,6 +728,7 @@ export function renderGuiScreenMarkup(screenId, m, options = {}) {
           left:${m.dialogueXpos}px;
           top:${m.dialogueYpos}px;
           width:${m.dialogueWidth}px;
+          ${m.dialogueTextXalign ? `transform:translateX(-${m.dialogueTextXalign * 100}%);` : ""}
           font-family:${textFont};
           font-size:${m.textSize}px;
           color:${esc(m.textColor)};
@@ -895,9 +914,10 @@ export function renderGuiScreenMarkup(screenId, m, options = {}) {
 
   // 7: History
   if (screenId === "history") {
-    const baseLeft = Math.round(m.W * 0.25);
-    const baseTop = Math.round(m.H * 0.16);
+    const baseLeft = Math.round(320 * m.sx);
+    const baseTop = Math.round(130 * m.sy);
     const rowH = Math.max(64, m.historyHeight || Math.round(120 * m.sy));
+    const histTextLeft = Math.round(baseLeft + m.historyTextXpos - m.historyTextWidth * (m.historyTextXalign || 0));
     const entries = [
       { who: "Eileen", what: "Good morning! Did you notice how the dialogue history columns stay aligned?" },
       { who: "Narrator", what: "Sunlight filters through the classroom windows as the morning bell echoes." },
@@ -912,7 +932,7 @@ export function renderGuiScreenMarkup(screenId, m, options = {}) {
         const nameLeft = Math.round(baseLeft + m.historyNameXpos - m.historyNameWidth * m.historyNameXalign);
         return `
           <div class="ve-gui-el" style="position:absolute;left:${nameLeft}px;top:${y + m.historyNameYpos}px;width:${m.historyNameWidth}px;font-family:${nameFont};font-size:${Math.round(m.textSize * 1.05)}px;color:${esc(m.accentColor)};font-weight:600;text-align:${alignToTextAlign(m.historyNameXalign)};">${esc(entry.who)}</div>
-          <div class="ve-gui-el" style="position:absolute;left:${baseLeft + m.historyTextXpos}px;top:${y + m.historyTextYpos}px;width:${m.historyTextWidth}px;font-family:${textFont};font-size:${m.textSize}px;color:${esc(m.textColor)};text-align:${alignToTextAlign(m.historyTextXalign)};line-height:1.45;">${esc(entry.what)}</div>
+          <div class="ve-gui-el" style="position:absolute;left:${histTextLeft}px;top:${y + m.historyTextYpos}px;width:${m.historyTextWidth}px;font-family:${textFont};font-size:${m.textSize}px;color:${esc(m.textColor)};text-align:${alignToTextAlign(m.historyTextXalign)};line-height:1.45;">${esc(entry.what)}</div>
         `;
       }).join("")}
     `;
@@ -979,18 +999,20 @@ export function renderGuiScreenMarkup(screenId, m, options = {}) {
   }
 
   // 10: NVL Full-Screen Dialogue
-  const nvlTop = Math.round(m.H * 0.14);
+  const nvlTop = Math.max(0, m.nvlBorders?.[1] ?? 10);
   const rowH = Math.max(60, m.nvlHeight || Math.round(115 * m.sy));
   const nvlBgStyle = m.nvlBgUrl
     ? `background-image:url("${m.nvlBgUrl}");background-size:cover;`
     : `background:rgba(8, 10, 16, 0.78);`;
   const nvlNameLeft = Math.round(m.nvlNameXpos - m.nvlNameWidth * m.nvlNameXalign);
+  const nvlTextLeft = Math.round(m.nvlTextXpos - m.nvlTextWidth * (m.nvlTextXalign || 0));
+  const nvlThoughtLeft = Math.round(m.nvlThoughtXpos - m.nvlThoughtWidth * (m.nvlThoughtXalign || 0));
   return `
     <div class="ve-gui-screen-bg" style="${stageBackdrop(m.gameMenuBgUrl, "radial-gradient(circle at 50% 25%, #243045 0%, #111520 100%)")}"></div>
     <div class="ve-gui-screen-bg" style="${nvlBgStyle}"></div>
     <div class="ve-gui-el" style="position:absolute;left:${nvlNameLeft}px;top:${nvlTop + m.nvlNameYpos}px;width:${m.nvlNameWidth}px;font-family:${nameFont};font-size:${m.nameTextSize}px;color:${esc(m.accentColor)};font-weight:600;text-align:${alignToTextAlign(m.nvlNameXalign)};">Eileen</div>
-    <div class="ve-gui-el" style="position:absolute;left:${m.nvlTextXpos}px;top:${nvlTop + m.nvlTextYpos}px;width:${m.nvlTextWidth}px;font-family:${textFont};font-size:${m.textSize}px;color:${esc(m.textColor)};text-align:${alignToTextAlign(m.nvlTextXalign)};line-height:1.5;${m.dialogueOutlineCss}">NVL mode fills the screen with novel-style paragraphs. Drag the Name, Dialogue, or Narration columns to customize spacing.</div>
-    <div class="ve-gui-el" style="position:absolute;left:${m.nvlThoughtXpos}px;top:${nvlTop + rowH + m.nvlSpacing + m.nvlThoughtYpos}px;width:${m.nvlThoughtWidth}px;font-family:${textFont};font-size:${m.textSize}px;color:${esc(m.textColor)};font-style:italic;opacity:0.86;text-align:${alignToTextAlign(m.nvlThoughtXalign)};line-height:1.5;">She paused for a moment, watching the evening rain trace lines down the windowpane.</div>
+    <div class="ve-gui-el" style="position:absolute;left:${nvlTextLeft}px;top:${nvlTop + m.nvlTextYpos}px;width:${m.nvlTextWidth}px;font-family:${textFont};font-size:${m.textSize}px;color:${esc(m.textColor)};text-align:${alignToTextAlign(m.nvlTextXalign)};line-height:1.5;${m.dialogueOutlineCss}">NVL mode fills the screen with novel-style paragraphs. Drag the Name, Dialogue, or Narration columns to customize spacing.</div>
+    <div class="ve-gui-el" style="position:absolute;left:${nvlThoughtLeft}px;top:${nvlTop + rowH + m.nvlSpacing + m.nvlThoughtYpos}px;width:${m.nvlThoughtWidth}px;font-family:${textFont};font-size:${m.textSize}px;color:${esc(m.textColor)};font-style:italic;opacity:0.86;text-align:${alignToTextAlign(m.nvlThoughtXalign)};line-height:1.5;">She paused for a moment, watching the evening rain trace lines down the windowpane.</div>
     <div class="ve-gui-el" style="position:absolute;left:${m.nvlButtonXpos}px;top:${nvlTop + rowH * 2 + m.nvlSpacing * 2}px;font-family:${uiFont};font-size:${m.choiceTextSize}px;color:${esc(choiceColor)};text-align:${alignToTextAlign(m.nvlButtonXalign)};">▸ Continue reading…</div>
   `;
 }

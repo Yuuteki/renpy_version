@@ -367,7 +367,7 @@ export const CUSTOM_SCREEN_TEMPLATES = [
       return [
         createWidgetNode("frame", {
           title: "Profile Dialog",
-          propertiesExpression: 'xpos 220\nypos 110\nxsize 840\nysize 500\npadding (28, 24)\nbackground "#101521f0"',
+          propertiesExpression: 'xalign 0.5\nyalign 0.5\nxsize 840\nysize 500\npadding (28, 24)\nbackground "#101521f0"',
           children: [
             createWidgetNode("hbox", {
               title: "Profile Split",
@@ -449,7 +449,7 @@ export const CUSTOM_SCREEN_TEMPLATES = [
       return [
         createWidgetNode("frame", {
           title: "Inventory Panel",
-          propertiesExpression: 'xpos 220\nypos 90\nxsize 840\nysize 540\npadding (28, 24)\nbackground "#111622f0"',
+          propertiesExpression: 'xalign 0.5\nyalign 0.5\nxsize 840\nysize 540\npadding (28, 24)\nbackground "#111622f0"',
           children: [
             createWidgetNode("vbox", {
               title: "Inventory Stack",
@@ -501,7 +501,7 @@ export const CUSTOM_SCREEN_TEMPLATES = [
       return [
         createWidgetNode("frame", {
           title: "Chapter Card",
-          propertiesExpression: 'xpos 260\nypos 230\nxsize 760\nysize 220\npadding (36, 28)\nbackground "#0e121ce0"',
+          propertiesExpression: 'xalign 0.5\nyalign 0.5\nxsize 760\nysize 220\npadding (36, 28)\nbackground "#0e121ce0"',
           children: [
             createWidgetNode("vbox", {
               title: "Chapter Stack",
@@ -544,7 +544,7 @@ export const CUSTOM_SCREEN_TEMPLATES = [
       return [
         createWidgetNode("frame", {
           title: "Dock Bar",
-          propertiesExpression: 'xpos 360\nypos 624\nxsize 560\nysize 68\npadding (16, 10)\nbackground "#121724e6"',
+          propertiesExpression: 'xalign 0.5\nyalign 0.96\nxsize 560\nysize 68\npadding (16, 10)\nbackground "#121724e6"',
           children: [
             createWidgetNode("hbox", {
               title: "Dock Buttons",

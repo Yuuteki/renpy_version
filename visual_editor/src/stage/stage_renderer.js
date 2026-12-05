@@ -548,14 +548,18 @@ export class StageViewport {
       this._getEffectiveTransform("__camera__", snap.camera.transform),
       "truecenter",
     );
-    const camCenterX = camT.coordMode === "pixel" ? camT.xpos : camT.xpos * this.stageW;
-    const camCenterY = camT.coordMode === "pixel" ? camT.ypos : camT.ypos * this.stageH;
-    const panX = (this.stageW * 0.5 - camCenterX) - camT.xoffset;
-    const panY = (this.stageH * 0.5 - camCenterY) - camT.yoffset;
-    const scale = camT.zoom;
+    // Exact 1:1 Ren'Py `camera:` layer transform parity:
+    // Ren'Py places the master layer's (xanchor*W, yanchor*H) at (xpos + xoffset, ypos + yoffset)
+    // and scales/rotates around that anchor (with transform_anchor True).
+    const anchorX = camT.xanchor * this.stageW;
+    const anchorY = camT.yanchor * this.stageH;
+    const targetX = (camT.coordMode === "pixel" ? camT.xpos : camT.xpos * this.stageW) + camT.xoffset;
+    const targetY = (camT.coordMode === "pixel" ? camT.ypos : camT.ypos * this.stageH) + camT.yoffset;
+    const scaleX = camT.zoom * camT.xzoom;
+    const scaleY = camT.zoom * camT.yzoom;
 
-    this.cameraEl.style.transformOrigin = "50% 50%";
-    this.cameraEl.style.transform = `translate(${panX}px, ${panY}px) scale(${scale}) rotate(${camT.rotate}deg)`;
+    this.cameraEl.style.transformOrigin = `${anchorX}px ${anchorY}px`;
+    this.cameraEl.style.transform = `translate(${targetX - anchorX}px, ${targetY - anchorY}px) scale(${scaleX}, ${scaleY}) rotate(${camT.rotate}deg)`;
     this.cameraEl.style.filter = computeSpriteRect(camT, this.stageW, this.stageH, this.stageW, this.stageH).cssFilter;
     this.cameraEl.dataset.perspective = snap.camera.perspective ? "true" : "false";
   }

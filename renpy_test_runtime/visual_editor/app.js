@@ -421,12 +421,18 @@ function normalizeDialogueBubbleArea(raw) {
   };
 }
 
-function formatDialogueBubbleSetupLine(imageTag, area, tail) {
+function formatDialogueBubbleSetupLines(imageTag, area, tail, sayId = "") {
   const a = normalizeDialogueBubbleArea(area);
   const cleanTail = V09_BUBBLE_TAILS.includes(tail) ? tail : "bottom_left";
   const cleanTag = `${imageTag || ""}`.trim();
   const keyExpr = cleanTag ? `"${escapeRenpyString(cleanTag)}"` : "None";
-  return `$ bubble.tag_properties[${keyExpr}] = { "area": (${a.x}, ${a.y}, ${a.w}, ${a.h}), "properties": "${cleanTail}" }`;
+  const dictExpr = `{ "area": (${a.x}, ${a.y}, ${a.w}, ${a.h}), "properties": "${cleanTail}" }`;
+  const lines = [`$ bubble.tag_properties[${keyExpr}] = ${dictExpr}`];
+  const cleanSayId = `${sayId || ""}`.trim().replace(/[^A-Za-z0-9_]/g, "_");
+  if (cleanSayId) {
+    lines.push(`$ if getattr(bubble, "db", None) is not None: dict.update(bubble.db["${cleanSayId}"], ${dictExpr})`);
+  }
+  return lines;
 }
 
 function formatAudioNodeFilterLine(channel, presetId, replace = true) {
@@ -7285,16 +7291,21 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
       appendIndentedLine(lines, indentLevel, "nvl clear");
     }
 
+    const safeBubbleId = node.dialogueBubbleEnabled
+      ? `ve_bubble_${`${graph.id}_${node.id}`.replace(/[^A-Za-z0-9_]/g, "_")}`
+      : "";
+
     if (node.dialogueBubbleEnabled) {
-      appendIndentedLine(
-        lines,
-        indentLevel,
-        formatDialogueBubbleSetupLine(
-          speakerCharacter?.image || "",
-          node.dialogueBubbleArea,
-          node.dialogueBubbleTail,
-        ),
-      );
+      const bubbleImageTag = (speakerCharacter?.image || "").trim()
+        || (speakerCharacter?.kind === "bubble" ? (speakerCharacter.id || "").trim() : "");
+      formatDialogueBubbleSetupLines(
+        bubbleImageTag,
+        node.dialogueBubbleArea,
+        node.dialogueBubbleTail,
+        safeBubbleId,
+      ).forEach((setupLine) => {
+        appendIndentedLine(lines, indentLevel, setupLine);
+      });
     }
 
     const partnerText = `${node.dialogueMultipleText || ""}`.trim();
@@ -7307,11 +7318,12 @@ function appendNodeCode(graph, nodeId, lines, indentLevel, visited = new Set()) 
 
       const isMultipleTarget = useMultiple && entryIndex === dialogueEntries.length - 1;
       const multipleSuffix = isMultipleTarget ? " (multiple=2)" : "";
+      const bubbleIdSuffix = safeBubbleId && entryIndex === 0 ? ` id ${safeBubbleId}` : "";
 
       if (speaker.kind === "character" && speaker.id) {
-        appendIndentedLine(lines, indentLevel, `${speaker.id} "${escapeRenpyString(entry.text)}"${multipleSuffix}`);
+        appendIndentedLine(lines, indentLevel, `${speaker.id} "${escapeRenpyString(entry.text)}"${multipleSuffix}${bubbleIdSuffix}`);
       } else {
-        appendIndentedLine(lines, indentLevel, `"${escapeRenpyString(entry.text)}"${multipleSuffix}`);
+        appendIndentedLine(lines, indentLevel, `"${escapeRenpyString(entry.text)}"${multipleSuffix}${bubbleIdSuffix}`);
       }
 
       if (isMultipleTarget) {
@@ -8109,10 +8121,11 @@ function formatGuiScreenCode(screen) {
 
   const screenName = `${screen.name || ""}`.trim() || "visual_editor_screen";
   const parameters = `${screen.parameters || ""}`.trim();
-  const lines = [`screen ${screenName}${parameters ? `(${parameters})` : ""}:`];
+  const lines = [`screen ${screenName}(${parameters}):`];
 
-  if (`${screen.tag || ""}`.trim()) {
-    lines.push(indentGuiLine(`tag ${formatRenpyQuotedString(screen.tag)}`, 1));
+  const cleanTag = `${screen.tag || ""}`.trim().replace(/^["']|["']$/g, "").replace(/[^A-Za-z0-9_]/g, "_");
+  if (cleanTag) {
+    lines.push(indentGuiLine(`tag ${cleanTag}`, 1));
   }
 
   lines.push(indentGuiLine(`modal ${screen.modal ? "True" : "False"}`, 1));
@@ -8622,7 +8635,8 @@ function formatGuiGeneratedCode(gui = state.gui) {
   const hasYesNoPromptScreen = hasGuiScreenNamed(gui, "yesno_prompt");
   const screenSections = [];
 
-  if (!hasConfirmScreen && !hasYesNoPromptScreen) {
+  const isLegacyGuiTakenOver = Boolean(state?.meta?.legacyGuiTakeover?.takenOver);
+  if (isLegacyGuiTakenOver && !hasConfirmScreen && !hasYesNoPromptScreen) {
     screenSections.push(formatFallbackConfirmScreenCode());
   }
 
@@ -8729,6 +8743,9 @@ function generateStageAtlLinesCompat(stageTransform, stageMotion, options = {}) 
     return [];
   }
   const lines = ["subpixel True"];
+  if (Math.abs(Number(stageTransform.rotate ?? 0)) >= 0.01) {
+    lines.push("transform_anchor True");
+  }
   const parts = [];
   const isPixel = stageTransform.coordMode === "pixel";
   const fmtCoord = (v) => {
@@ -8744,6 +8761,9 @@ function generateStageAtlLinesCompat(stageTransform, stageMotion, options = {}) 
   parts.push(`yanchor ${fmtCoord(stageTransform.yanchor ?? 1.0)}`);
   if (Number(stageTransform.zoom ?? 1) !== 1) {
     parts.push(`zoom ${fmtCoord(stageTransform.zoom)}`);
+  }
+  if (Math.abs(Number(stageTransform.rotate ?? 0)) >= 0.01) {
+    parts.push(`rotate ${fmtCoord(stageTransform.rotate)}`);
   }
   lines.push(parts.join(" "));
   return lines;
@@ -11360,8 +11380,9 @@ function formatCharacterCode(character) {
     args.push("dynamic=True");
   }
 
-  if (character.image.trim()) {
-    args.push(`image="${escapeRenpyString(character.image.trim())}"`);
+  const effectiveImageTag = character.image.trim() || (character.kind === "bubble" ? safeId : "");
+  if (effectiveImageTag) {
+    args.push(`image="${escapeRenpyString(effectiveImageTag)}"`);
   }
 
   if (character.voiceTag.trim()) {

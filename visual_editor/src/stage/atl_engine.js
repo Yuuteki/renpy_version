@@ -775,20 +775,21 @@ export function generateStageAtlLines(rawTransform, rawMotion, { isCamera = fals
   const coordMode = transform.coordMode;
   lines.push("subpixel True");
 
-  // Emit base static placement when enabled and not pure startFromCurrent
+  const hasRotation = (transform.enabled && Math.abs(transform.rotate) >= 0.01)
+    || (hasMotion && compiled.keyframes.some((kf) => kf.props?.rotate !== undefined && Math.abs(kf.props.rotate) >= 0.01));
+  if (hasRotation) {
+    lines.push("transform_anchor True");
+  }
+
+  // Emit base static placement when enabled (always emit xpos/ypos/xanchor/yanchor for both sprites & camera
+  // so Ren'Py camera zooms/pans around the exact configured anchor instead of defaulting to top-left (0, 0)!)
   if (transform.enabled) {
-    const baseProps = {};
-    if (isCamera) {
-      if (Math.abs(transform.xpos - 0.5) >= 0.001 || coordMode === "pixel") baseProps.xpos = transform.xpos;
-      if (Math.abs(transform.ypos - 0.5) >= 0.001 || coordMode === "pixel") baseProps.ypos = transform.ypos;
-      if (Math.abs(transform.xanchor - 0.5) >= 0.001) baseProps.xanchor = transform.xanchor;
-      if (Math.abs(transform.yanchor - 0.5) >= 0.001) baseProps.yanchor = transform.yanchor;
-    } else {
-      baseProps.xpos = transform.xpos;
-      baseProps.ypos = transform.ypos;
-      baseProps.xanchor = transform.xanchor;
-      baseProps.yanchor = transform.yanchor;
-    }
+    const baseProps = {
+      xpos: transform.xpos,
+      ypos: transform.ypos,
+      xanchor: transform.xanchor,
+      yanchor: transform.yanchor,
+    };
     if (transform.xoffset !== 0) baseProps.xoffset = transform.xoffset;
     if (transform.yoffset !== 0) baseProps.yoffset = transform.yoffset;
     if (Math.abs(transform.zoom - 1) >= 0.001) baseProps.zoom = transform.zoom;

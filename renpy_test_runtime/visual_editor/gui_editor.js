@@ -3875,15 +3875,15 @@ function formatGuiScreenCode(screen) {
     return "";
   }
 
-  const header = [`screen ${screen.name}${screen.parameters ? `(${screen.parameters})` : ":"}`];
-  if (screen.parameters) {
-    header[0] = `screen ${screen.name}(${screen.parameters}):`;
-  }
+  const safeName = `${screen.name || ""}`.trim() || "visual_editor_screen";
+  const params = `${screen.parameters || ""}`.trim();
+  const header = [`screen ${safeName}(${params}):`];
 
   const body = [];
 
-  if (screen.tag) {
-    body.push(indentLine(`tag ${formatRenpyQuotedString(screen.tag)}`, 1));
+  const cleanTag = `${screen.tag || ""}`.trim().replace(/^["']|["']$/g, "").replace(/[^A-Za-z0-9_]/g, "_");
+  if (cleanTag) {
+    body.push(indentLine(`tag ${cleanTag}`, 1));
   }
 
   body.push(indentLine(`modal ${screen.modal ? "True" : "False"}`, 1));
