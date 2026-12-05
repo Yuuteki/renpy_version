@@ -2,6 +2,39 @@
 
 本文件记录这个 Ren'Py 可视化编辑分支的重要更新。
 
+## [1.0.0] - 2026-12-05
+
+### Added
+
+- **GitHub Pages 四语交互式官方在线手册（[docs/index.html](docs/index.html)）**：
+  - 零外部 CDN、零构建依赖的静态文档站（自托管 `IBM Plex Sans` + `JetBrains Mono`），完整覆盖概览下载、5 分钟快速上手、节点画布、16:9 舞台导演、一体化 GUI 设计器、高阶叙事与真机闭环、快捷键速查、开发者校验与 FAQ。
+  - 复刻编辑器同款 **瓷白浅色（默认）/ 曜黑深色圆形扩散切换动效**、**EN / 简中 / 繁中 / 日本語** 实时切换、`Ctrl+K` / `/` 全文即时搜索、代码块一键复制与高分辨率截图灯箱放大，并配备无头 Chrome 桌面端与移动端回归测试（[test_e2e_docs_manual.mjs](tests/visual_editor/test_e2e_docs_manual.mjs)）。
+- **四语完整本地化与日语 README（[README.ja.md](README.ja.md)）**：
+  - 全编辑器 5 个词典文件（1,800 个 key × 4 语种 = 7,200 条纯 UTF-8 词条）及 GUI 设计器 / 舞台导演界面全面补齐 **日本語 (`ja`)** 支持，并通过 [check_i18n.py](scripts/check_i18n.py) 100% 四语键名与占位符对齐校验。
+  - 新增旗舰版 [README.ja.md](README.ja.md)，并统一更新 [README.md](README.md)、[README.zh-CN.md](README.zh-CN.md)、[README.zh-TW.md](README.zh-TW.md) 与在线手册直达入口。
+- **瓷白浅色默认主题与统一右键删除菜单（[theme.js](visual_editor/theme.js)、[app.js](visual_editor/app.js)）**：
+  - 默认切换为高质感 **Porcelain Light（瓷白浅色）** 视觉系统，支持在顶栏一键以 View Transitions 圆形扩散动效切至 **Obsidian Dark（曜黑深色）**，并同步刷新多语言按钮提示。
+  - 为侧边栏的 Live2D、变量、成就与图像定义补齐统一的右键删除上下文菜单，并修复长文件名导致的侧边栏横向溢出。
+- **真实 Ren'Py 8.5.2 编译与 1:1 像素级位置校准回归（[test_real_renpy_position_and_compile_parity.mjs](tests/visual_editor/test_real_renpy_position_and_compile_parity.mjs)）**：
+  - 新增直接驱动真实 `renpy.exe` Cython 渲染树的端到端自动化校验，逐项验证 `.rpy` 语法编译、零警告 `lint` 以及舞台立绘、旋转枢轴、镜头运镜、气泡区域、官方 GUI 与自定义 Screen 控件的像素级坐标一致性。
+
+### Changed
+
+- **正式版打包与安装器转正（[build_visual_editor_full.py](scripts/build_visual_editor_full.py)、[build_visual_editor_patch.py](scripts/build_visual_editor_patch.py)、[visual_editor_full.iss](packaging/windows/visual_editor_full.iss)、[visual_editor_patch.iss](packaging/windows/visual_editor_patch.iss)）**：
+  - 移除 `Alpha / Beta / rc1` 预发布渠道标识，统一产物命名为 `renpy-visual-editor-v1.0.0-full.zip`、`renpy-visual-editor-v1.0.0-setup.exe`、`renpy-visual-editor-patch-1.0.0-payload.zip` 与 `renpy-visual-editor-patch-1.0.0-setup.exe`，并自动生成 `SHA256SUMS.txt` 校验清单。
+  - 安装器新增 `PrivilegesRequiredOverridesAllowed=dialog`（兼容全局安装与便携用户目录），回滚脚本 `restore_backup.bat` 支持 `--no-pause` 参数并自动清理 `launcher/game/__pycache__`。
+  - 内置示例工程 [examples/visual_editor_showcase](examples/visual_editor_showcase) 同步升级至 `1.0.0`。
+
+### Fixed
+
+- **10 项真实 Ren'Py 8.5.2 编译与舞台 / GUI 像素坐标一致性修复**：
+  - 修复自定义 Screen 的 `tag` 误加引号导致 `slparser.py` 编译报错的问题，以及无参 Screen 补齐 `():` 消除 `lint` 警告。
+  - 修复未接管原版 GUI 时误覆盖 `game/screens.rpy` 样式化 `screen confirm` 的问题。
+  - 修复 `kind=bubble` 角色缺省 `image` 启动异常，并为气泡台词导出确定性 `id` 与 `bubble.db` 同步，确保 `retain=True` 及发布模式（`config.developer = False`）下气泡位置与舞台拖拽完全一致。
+  - 立绘旋转自动导出 `transform_anchor True`，将旋转枢轴误差从 `-169px, -85px` 校准至 `0.00px`。
+  - 镜头 ATL 始终导出显式 `xpos/ypos/xanchor/yanchor` 并对齐 Ren'Py `master` 图层锚点公式，彻底消除缩放/平移偏移与方向反转。
+  - 校准官方 GUI `say`（`namebox` / `dialogue_text`）、`main_title`、`quick_menu`、`history`、`nvl` 与自定义 Screen 控件（完整支持 `align/pos/anchor/center/offset`、流式居中与拖拽自动清理冲突对齐属性），与真机坐标误差降至 `<= 1px`。
+
 ## [0.9.0-rc1] - 2026-12-05
 
 ### Added

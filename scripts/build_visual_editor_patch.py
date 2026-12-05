@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """
-Build a Windows patch payload for existing Ren'Py users.
+Build a Windows overlay patch payload & installer for existing Ren'Py users.
 
-The payload only contains the Visual Editor tree plus the two launcher files
-that were changed by this fork:
+The payload only contains the Visual Editor tree plus the three launcher files
+that were changed or added by this fork:
 
 - visual_editor/**
 - launcher/game/project.rpy
+- launcher/game/visual_editor_bridge.py
 - launcher/game/front_page.rpy
 
-The script can also invoke Inno Setup to compile a patch installer, if
-ISCC.exe is available on the machine.
+The script emits a payload ZIP and SHA256SUMS.txt, and can also invoke Inno Setup
+to compile a patch installer if ISCC.exe is available on the machine.
 """
 
 from __future__ import annotations
@@ -221,6 +222,17 @@ def make_payload_zip(stage_root: Path, payload_root: Path, version: str) -> Path
     return Path(archive_path)
 
 
+def write_sha256sums(stage_root: Path, artifacts: list[Path]) -> Path:
+    lines = [
+        f"{sha256_file(path)}  {path.name}"
+        for path in artifacts
+        if path.is_file()
+    ]
+    sums_path = stage_root / "SHA256SUMS.txt"
+    sums_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    return sums_path
+
+
 def find_iscc(explicit_path: str | None = None) -> Path | None:
     candidates: list[Path] = []
 
@@ -289,7 +301,8 @@ def build_stage(
         copied_files.append(build_file_record(payload_root, payload_readme))
     copied_files.sort(key=lambda item: item["path"])
     write_manifest(payload_root, version, base_version, copied_files)
-    make_payload_zip(stage_root, payload_root, version)
+    zip_path = make_payload_zip(stage_root, payload_root, version)
+    write_sha256sums(stage_root, [zip_path])
 
     return stage_root
 
@@ -337,8 +350,11 @@ def main() -> int:
         base_version_override=args.base_version,
     )
 
+    zip_path = stage_root / f"renpy-visual-editor-patch-{version}-payload.zip"
+    artifacts = [zip_path]
+
     print(f"Staged patch payload: {stage_root}")
-    print(f"Payload ZIP: {stage_root / f'renpy-visual-editor-patch-{version}-payload.zip'}")
+    print(f"Payload ZIP: {zip_path}")
 
     if args.compile_installer:
         iscc = find_iscc(args.iscc)
@@ -350,7 +366,11 @@ def main() -> int:
             return 2
 
         installer_path = compile_installer(version=version, stage_root=stage_root, iscc_path=iscc)
+        artifacts.append(installer_path)
         print(f"Installer EXE: {installer_path}")
+
+    sums_path = write_sha256sums(stage_root, artifacts)
+    print(f"SHA256SUMS: {sums_path}")
 
     return 0
 

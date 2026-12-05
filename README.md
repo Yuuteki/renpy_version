@@ -11,7 +11,8 @@
 <p>
   <strong>English</strong> &nbsp;·&nbsp;
   <a href="README.zh-CN.md">简体中文</a> &nbsp;·&nbsp;
-  <a href="README.zh-TW.md">繁體中文</a>
+  <a href="README.zh-TW.md">繁體中文</a> &nbsp;·&nbsp;
+  <a href="README.ja.md">日本語</a>
 </p>
 
 <p>
@@ -21,14 +22,16 @@
 </p>
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v0.9.0--rc1-f26d5b?style=flat-square&labelColor=161b26" alt="Version v0.9.0-rc1" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-v1.0.0-f26d5b?style=flat-square&labelColor=161b26" alt="Version v1.0.0" /></a>
+  <a href="https://yuuteki.github.io/renpy_version/"><img src="https://img.shields.io/badge/manual-GitHub_Pages-e55442?style=flat-square&labelColor=161b26" alt="Official Online Manual" /></a>
   <img src="https://img.shields.io/badge/Ren'Py_Base-8.5.2-60a5fa?style=flat-square&labelColor=161b26" alt="Ren'Py 8.5.2" />
   <img src="https://img.shields.io/badge/i18n-EN_%7C_%E7%AE%80%E4%B8%AD_%7C_%E7%B9%81%E4%B8%AD_%7C_%E6%97%A5%E6%9C%AC%E8%AA%9E-94a3b8?style=flat-square&labelColor=161b26" alt="Languages EN zh-CN zh-TW ja" />
-  <img src="https://img.shields.io/badge/verified-Unit_%2B_E2E_%2B_Ren'Py_Lint-34d399?style=flat-square&labelColor=161b26" alt="Verified with Unit, E2E and real Ren'Py lint" />
+  <img src="https://img.shields.io/badge/verified-Unit_%2B_E2E_%2B_Real_Ren'Py_Parity-34d399?style=flat-square&labelColor=161b26" alt="Verified with Unit, E2E and real Ren'Py parity" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT_(Fork)-cbd5e1?style=flat-square&labelColor=161b26" alt="MIT License" /></a>
 </p>
 
 <p>
+  <a href="https://yuuteki.github.io/renpy_version/"><strong>Online Manual</strong></a> &nbsp;·&nbsp;
   <a href="#showcase">Showcase</a> &nbsp;·&nbsp;
   <a href="#key-capabilities">Capabilities</a> &nbsp;·&nbsp;
   <a href="#installation--downloads">Downloads</a> &nbsp;·&nbsp;
@@ -99,12 +102,12 @@ Ren'Py is one of the strongest visual novel engines ever built, yet staging spri
 
 ## Installation & Downloads
 
-Prebuilt packages are distributed via [GitHub Releases](https://github.com/Yuuteki/renpy_version/releases) *(note: `v0.9.0-rc1` is currently on `main`; the next formal release will be `v1.0.0 GA`)*.
+Prebuilt `v1.0.0` Windows packages with `SHA256SUMS.txt` verification are distributed via [GitHub Releases](https://github.com/Yuuteki/renpy_version/releases). For step-by-step guides, see the **[Official Online Manual](https://yuuteki.github.io/renpy_version/)**.
 
 | Distribution | Recommended For | How It Works |
 | :--- | :--- | :--- |
-| **Standalone Full Build** (`Alpha` / Full) | **Most users** — quickest, safest way to evaluate or create projects | Self-contained Ren'Py + Visual Editor bundle with built-in showcase project. Installs into its own directory without touching existing Ren'Py installs. |
-| **Overlay Patch** (`Beta` / Patch) | Existing Ren'Py 8.5.x users who want to add Visual Editor to their current SDK | Validates your Ren'Py folder, backs up modified files under `_visual_editor_backup/<version>-<timestamp>/`, and generates a **1-click `restore_backup.bat`** rollback script. |
+| **Standalone Full Build** (`v1.0.0-full.zip` / `v1.0.0-setup.exe`) | **Most users** — quickest, safest way to evaluate or create projects | Self-contained Ren'Py 8.5.2 + Visual Editor bundle with built-in `visual_editor_showcase` project. Installs into its own isolated directory without touching existing Ren'Py installs. |
+| **Overlay Patch** (`patch-1.0.0-payload.zip` / `patch-1.0.0-setup.exe`) | Existing Ren'Py 8.5.x users who want to add Visual Editor to their current SDK | Validates your Ren'Py folder, backs up modified files under `_visual_editor_backup/<version>-<timestamp>/`, and generates a **1-click `restore_backup.bat`** rollback script. |
 
 > **Platform Status:** Windows is the primary supported platform with full installer automation. The Python launcher bridge (`launcher/game/visual_editor_bridge.py`) also supports macOS (`.app` / `renpy.sh`) and Linux (`renpy.sh`) execution paths.
 
@@ -136,7 +139,7 @@ python scripts/sync_visual_editor_runtime.py --check
 # 1. Pure UTF-8 & 4-locale i18n parity check (1,800 keys x 4 locales)
 python scripts/check_i18n.py
 
-# 2. ESM unit tests (Stage, GUI Studio, Workbench, v0.9 features)
+# 2. ESM unit tests (Stage, GUI Studio, Workbench, narrative helpers)
 node tests/visual_editor/test_stage_modules.mjs
 node tests/visual_editor/test_v08_modules.mjs
 node tests/visual_editor/test_v09_modules.mjs
@@ -144,20 +147,22 @@ node tests/visual_editor/test_v09_modules.mjs
 # 3. Python bridge, legacy import regression & real Ren'Py lint golden tests
 python -m unittest discover -s tests/visual_editor -v
 
-# 4. Headless Chrome real-browser E2E suites
+# 4. Headless Chrome real-browser E2E & real Ren'Py 8.5.2 pixel-parity suites
 node tests/visual_editor/test_e2e_stage.mjs
 node tests/visual_editor/test_e2e_v08_gui_and_workbench.mjs
 node tests/visual_editor/test_e2e_v09_features.mjs
+node tests/visual_editor/test_real_renpy_position_and_compile_parity.mjs
+node tests/visual_editor/test_e2e_docs_manual.mjs
 ```
 
 ### 4. Build Windows Packages
 
 ```powershell
-# Stage overlay patch payload (+ optional Inno Setup installer)
-python scripts/build_visual_editor_patch.py --version 0.9.0-rc1 --base-version 8.5.2
+# Build overlay patch ZIP + Inno Setup installer + SHA256SUMS.txt
+python scripts/build_visual_editor_patch.py --version 1.0.0 --base-version 8.5.2 --compile-installer
 
-# Stage standalone full bundle (+ built-in showcase project)
-python scripts/build_visual_editor_full.py --version 0.9.0-rc1 --base-version 8.5.2
+# Build standalone full ZIP + Inno Setup installer + SHA256SUMS.txt
+python scripts/build_visual_editor_full.py --version 1.0.0 --base-version 8.5.2 --compile-installer
 ```
 
 ---
@@ -181,10 +186,11 @@ flowchart LR
 
 | Path | Description |
 | :--- | :--- |
-| [`visual_editor/`](visual_editor) | Frontend source for the Node Graph Workbench, 16:9 Stage Director (`src/stage/`), Unified GUI Studio (`src/gui/`), Workbench Tools (`src/workbench/`), and v0.9 helpers (`src/core/`). |
+| [`visual_editor/`](visual_editor) | Frontend source for the Node Graph Workbench, 16:9 Stage Director (`src/stage/`), Unified GUI Studio (`src/gui/`), Workbench Tools (`src/workbench/`), and narrative helpers (`src/core/`). |
+| [`docs/`](docs/index.html) | Zero-build 4-locale GitHub Pages interactive user manual (`https://yuuteki.github.io/renpy_version/`). |
 | [`launcher/game/visual_editor_bridge.py`](launcher/game/visual_editor_bridge.py) | Local authenticated HTTP bridge, media streaming, atomic snapshots, legacy `.rpy` importer, and real Ren'Py `lint` / `--warp` runner. |
 | [`launcher/game/front_page.rpy`](launcher/game/front_page.rpy) & [`project.rpy`](launcher/game/project.rpy) | Ren'Py Launcher entry points and project session hooks. |
-| [`examples/visual_editor_showcase/`](examples/visual_editor_showcase/README.md) | Ready-to-play showcase project covering all Visual Editor v0.7–v0.9 capabilities. |
+| [`examples/visual_editor_showcase/`](examples/visual_editor_showcase/README.md) | Ready-to-play showcase project covering all Visual Editor v1.0 capabilities. |
 | [`scripts/`](scripts) | Runtime sync (`sync_visual_editor_runtime.py`), i18n validator (`check_i18n.py`), and Windows full/patch builders. |
 | [`packaging/windows/`](packaging/windows) | Inno Setup installer scripts (including 1-click backup rollback) and packaging guides ([Full](packaging/windows/FULL_INSTALLER.md) · [Patch](packaging/windows/PATCH_INSTALLER.md)). |
 | [`tests/visual_editor/`](tests/visual_editor) | Unit, bridge, import regression, real `renpy.exe lint` golden tests, and headless Chrome E2E suites. |
@@ -199,7 +205,7 @@ flowchart LR
 - [x] **v0.7** — Floating 16:9 PiP Stage, Fullscreen Stage Director, ATL Keyframes & `matrixcolor`, Reusable Transforms, Camera & Pause, Multi-File Export, Atomic Snapshots
 - [x] **v0.8 / v0.8.2** — Unified Single-Canvas 3-Column GUI Studio (10 Official Screens, 6 Custom Templates, PNG Recolor, 4/8-Arg 9-Slice), Real Ren'Py `lint` Jump-to-Node & 1-Click Play, Multi-Select / Groups / Batch Script Import
 - [x] **v0.9 RC** — Speech Bubbles (Stage-Draggable), NVL + `nvl clear`, Dual `(multiple=2)` Dialogue, Splashscreen & Presplash, `persistent.*`, 5 AudioFilter Presets, Pure UTF-8 4-Locale i18n Parity (`en` / `zh-CN` / `zh-TW` / `ja`), Built-in Showcase Project & 1-Click Patch Rollback
-- [ ] **v1.0.0 GA** — Community RC feedback polish, finalized user guide, and official `v1.0.0` Full & Patch releases
+- [x] **v1.0.0 GA** — Real Ren'Py 8.5.2 compile & sub-pixel Stage/Camera/Bubble/GUI parity verification, 4-locale GitHub Pages interactive manual (`EN / 简中 / 繁中 / 日本語`), unified right-click delete, Porcelain Light / Obsidian Dark animated theme, and stable `v1.0.0` Full & Patch releases with `SHA256SUMS.txt`
 
 ---
 

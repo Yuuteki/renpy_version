@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Build a full Windows Alpha installer based on renpy_test_runtime.
+Build a full standalone Windows release bundle & installer based on renpy_test_runtime.
 
-This is the "portable/full" counterpart to the existing patch installer:
-- it stages a cleaned copy of renpy_test_runtime
-- emits a ZIP archive
+This is the self-contained counterpart to the overlay patch installer:
+- it stages a cleaned copy of renpy_test_runtime with the built-in showcase project
+- emits a ZIP archive and SHA256SUMS.txt
 - can optionally compile an Inno Setup installer EXE
 """
 
@@ -18,6 +18,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import io
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
@@ -128,11 +130,54 @@ def iter_runtime_files(root: Path) -> Iterable[Path]:
         yield path
 
 
+def copy_clean_git_subdir(rel_runtime_subdir: str, stage_runtime_root: Path) -> list[dict[str, object]] | None:
+    """Extract a clean committed copy of renpy_test_runtime/<subdir> from git HEAD without touching the working tree."""
+    git_path = f"renpy_test_runtime/{rel_runtime_subdir}"
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(ROOT), "archive", "--format=tar", "HEAD", git_path],
+            check=True,
+            capture_output=True,
+        )
+    except Exception:
+        return None
+
+    prefix = f"{git_path}/"
+    copied: list[dict[str, object]] = []
+    with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:") as tf:
+        for member in tf.getmembers():
+            if not member.isfile() or not member.name.startswith(prefix):
+                continue
+            inner = member.name[len(prefix):]
+            rel_path = Path(rel_runtime_subdir) / Path(inner)
+            if should_skip_file(rel_path) or any(part in EXCLUDE_DIR_NAMES for part in rel_path.parts):
+                continue
+            target = stage_runtime_root / rel_path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            src_fh = tf.extractfile(member)
+            if src_fh is None:
+                continue
+            with src_fh, target.open("wb") as dst_fh:
+                shutil.copyfileobj(src_fh, dst_fh)
+            copied.append({
+                "path": rel_path.as_posix(),
+                "size": target.stat().st_size,
+                "sha256": sha256_file(target),
+            })
+    return copied if copied else None
+
+
 def copy_runtime(stage_runtime_root: Path) -> list[dict[str, object]]:
     copied: list[dict[str, object]] = []
+    clean_tutorial = copy_clean_git_subdir("tutorial", stage_runtime_root)
+    skip_top_dirs = {"tutorial"} if clean_tutorial is not None else set()
+    if clean_tutorial is not None:
+        copied.extend(clean_tutorial)
 
     for source in iter_runtime_files(RUNTIME):
         relative = source.relative_to(RUNTIME)
+        if relative.parts and relative.parts[0] in skip_top_dirs:
+            continue
         target = stage_runtime_root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
@@ -147,26 +192,27 @@ def copy_runtime(stage_runtime_root: Path) -> list[dict[str, object]]:
 
 
 def build_bundle_readme(version: str, base_version: str, manifest_relpath: str) -> str:
-    return f"""Ren'Py Visual Editor Full Bundle
+    return f"""Ren'Py Visual Editor Full Standalone Bundle
 Version: {version}
-Channel: Alpha
+Channel: Stable
 Base Ren'Py version: {base_version}
 
-This package is a full standalone Windows bundle based on renpy_test_runtime.
-It is intended for testers who want a self-contained install instead of a patch.
+This package is a self-contained Windows bundle of Ren'Py + Visual Editor.
+It is recommended for most users who want an isolated, ready-to-run installation.
 
 Included highlights:
-- Visual Editor integration in the launcher
-- GUI Editor
-- Launcher bridge and export pipeline
-- Example projects and built-in docs from the runtime
+- Visual Editor & Node Graph Workbench integrated in the Ren'Py Launcher
+- 16:9 Stage Director & ATL Keyframe Timeline
+- Unified Single-Canvas GUI Studio (10 official screens + 6 custom templates)
+- Built-in playable showcase project (visual_editor_showcase/)
+- 4-locale UI (English / Simplified Chinese / Traditional Chinese / Japanese)
 
 Excluded from this bundle:
-- tmp/
+- tmp/, saves/, cache/
 - log.txt and other transient logs
 
 Installer behavior:
-- installs into its own directory
+- installs into its own directory (supports per-machine or per-user install)
 - does not overwrite an existing Ren'Py installation by default
 
 Manifest:
@@ -185,7 +231,7 @@ def build_file_record(bundle_root: Path, path: Path) -> dict[str, object]:
 def write_manifest(bundle_root: Path, version: str, base_version: str, files: list[dict[str, object]]) -> Path:
     manifest = {
         "bundleVersion": version,
-        "channel": "alpha",
+        "channel": "stable",
         "baseRenpyVersion": base_version,
         "builtAtUtc": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
         "bundleRoot": bundle_root.name,
@@ -239,13 +285,24 @@ def write_stage_notes(stage_root: Path, bundle_root: Path, version: str, base_ve
 
 
 def make_bundle_zip(stage_root: Path, bundle_root: Path, version: str) -> Path:
-    archive_base = stage_root / f"renpy-visual-editor-v{version}-alpha"
+    archive_base = stage_root / f"renpy-visual-editor-v{version}-full"
     archive_path = shutil.make_archive(
         str(archive_base),
         "zip",
         root_dir=bundle_root,
     )
     return Path(archive_path)
+
+
+def write_sha256sums(stage_root: Path, artifacts: list[Path]) -> Path:
+    lines = [
+        f"{sha256_file(path)}  {path.name}"
+        for path in artifacts
+        if path.is_file()
+    ]
+    sums_path = stage_root / "SHA256SUMS.txt"
+    sums_path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+    return sums_path
 
 
 def find_iscc(explicit_path: str | None = None) -> Path | None:
@@ -277,7 +334,7 @@ def compile_installer(version: str, stage_root: Path, iscc_path: Path) -> Path:
 
     command = [
         str(iscc_path),
-        f"/DAlphaVersion={version}",
+        f"/DReleaseVersion={version}",
         f"/DStageDir={stage_root}",
         f"/DOutputDir={output_dir}",
         str(INNO_SCRIPT),
@@ -285,7 +342,7 @@ def compile_installer(version: str, stage_root: Path, iscc_path: Path) -> Path:
 
     subprocess.run(command, check=True)
 
-    setup_name = f"renpy-visual-editor-v{version}-alpha-setup.exe"
+    setup_name = f"renpy-visual-editor-v{version}-setup.exe"
     built_installer = output_dir / setup_name
 
     if not built_installer.exists():
@@ -330,7 +387,8 @@ def build_stage(
 
     copied_files.sort(key=lambda item: item["path"])
     write_manifest(bundle_root, version, base_version, copied_files)
-    make_bundle_zip(stage_root, bundle_root, version)
+    zip_path = make_bundle_zip(stage_root, bundle_root, version)
+    write_sha256sums(stage_root, [zip_path])
 
     return stage_root
 
@@ -378,8 +436,11 @@ def main() -> int:
         base_version_override=args.base_version,
     )
 
+    zip_path = stage_root / f"renpy-visual-editor-v{version}-full.zip"
+    artifacts = [zip_path]
+
     print(f"Staged full bundle: {stage_root}")
-    print(f"Bundle ZIP: {stage_root / f'renpy-visual-editor-v{version}-alpha.zip'}")
+    print(f"Bundle ZIP: {zip_path}")
 
     if args.compile_installer:
         iscc = find_iscc(args.iscc)
@@ -391,7 +452,11 @@ def main() -> int:
             return 2
 
         installer_path = compile_installer(version=version, stage_root=stage_root, iscc_path=iscc)
+        artifacts.append(installer_path)
         print(f"Installer EXE: {installer_path}")
+
+    sums_path = write_sha256sums(stage_root, artifacts)
+    print(f"SHA256SUMS: {sums_path}")
 
     return 0
 

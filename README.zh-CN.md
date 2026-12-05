@@ -11,7 +11,8 @@
 <p>
   <a href="README.md">English</a> &nbsp;·&nbsp;
   <strong>简体中文</strong> &nbsp;·&nbsp;
-  <a href="README.zh-TW.md">繁體中文</a>
+  <a href="README.zh-TW.md">繁體中文</a> &nbsp;·&nbsp;
+  <a href="README.ja.md">日本語</a>
 </p>
 
 <p>
@@ -21,14 +22,16 @@
 </p>
 
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/版本-v0.9.0--rc1-f26d5b?style=flat-square&labelColor=161b26" alt="版本 v0.9.0-rc1" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/版本-v1.0.0-f26d5b?style=flat-square&labelColor=161b26" alt="版本 v1.0.0" /></a>
+  <a href="https://yuuteki.github.io/renpy_version/?lang=zh-CN"><img src="https://img.shields.io/badge/在线手册-GitHub_Pages-e55442?style=flat-square&labelColor=161b26" alt="官方在线手册" /></a>
   <img src="https://img.shields.io/badge/Ren'Py_基底-8.5.2-60a5fa?style=flat-square&labelColor=161b26" alt="Ren'Py 8.5.2" />
   <img src="https://img.shields.io/badge/多语言-EN_%7C_%E7%AE%80%E4%B8%AD_%7C_%E7%B9%81%E4%B8%AD_%7C_%E6%97%A5%E6%9C%AC%E8%AA%9E-94a3b8?style=flat-square&labelColor=161b26" alt="四语界面" />
-  <img src="https://img.shields.io/badge/自动化验证-单元_%2B_E2E_%2B_真机_Lint-34d399?style=flat-square&labelColor=161b26" alt="全量自动化验证" />
+  <img src="https://img.shields.io/badge/自动化验证-单元_%2B_E2E_%2B_真机坐标校准-34d399?style=flat-square&labelColor=161b26" alt="全量自动化验证" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/许可证-MIT_(Fork)-cbd5e1?style=flat-square&labelColor=161b26" alt="MIT 许可证" /></a>
 </p>
 
 <p>
+  <a href="https://yuuteki.github.io/renpy_version/?lang=zh-CN"><strong>在线使用手册</strong></a> &nbsp;·&nbsp;
   <a href="#功能演示">功能演示</a> &nbsp;·&nbsp;
   <a href="#核心能力一览">核心能力</a> &nbsp;·&nbsp;
   <a href="#安装与版本选择">下载安装</a> &nbsp;·&nbsp;
@@ -99,12 +102,12 @@ Ren'Py 是极其成熟强大的视觉小说引擎，但调立绘站位、手写 
 
 ## 安装与版本选择
 
-预编译安装包将通过 [GitHub Releases](https://github.com/Yuuteki/renpy_version/releases) 发布*（当前 `v0.9.0-rc1` 已合并至 `main` 分支，下一个正式打包发布的 Release 将为 `v1.0.0 GA`）*。
+预编译 `v1.0.0` Windows 正式版安装包（含 `SHA256SUMS.txt` 校验清单）通过 [GitHub Releases](https://github.com/Yuuteki/renpy_version/releases) 发布，完整图文指南请阅读 **[官方在线使用手册](https://yuuteki.github.io/renpy_version/?lang=zh-CN)**。
 
 | 分发版本 | 适用人群 | 说明 |
 | :--- | :--- | :--- |
-| **完整独立版**（`Alpha` / Full） | **绝大多数用户**（推荐首选） | 自带完整 Ren'Py 运行时、Visual Editor 与内置示例工程，安装至独立目录，不改动你原有的 Ren'Py 环境。 |
-| **覆盖补丁版**（`Beta` / Patch） | 已有 Ren'Py 8.5.x 的开发者 | 自动校验目标目录，安装前将原文件备份至 `_visual_editor_backup/<版本>-<时间戳>/`，并自动生成**一键回滚脚本 `restore_backup.bat`**。 |
+| **完整独立版**（`v1.0.0-full.zip` / `v1.0.0-setup.exe`） | **绝大多数用户**（推荐首选） | 自带完整 Ren'Py 8.5.2 运行时、Visual Editor 与内置 `visual_editor_showcase` 示例工程，安装至独立目录，不改动你原有的 Ren'Py 环境。 |
+| **覆盖补丁版**（`patch-1.0.0-payload.zip` / `patch-1.0.0-setup.exe`） | 已有 Ren'Py 8.5.x 的开发者 | 自动校验目标目录，安装前将原文件备份至 `_visual_editor_backup/<版本>-<时间戳>/`，并自动生成**一键回滚脚本 `restore_backup.bat`**。 |
 
 > **平台支持**：Windows 为当前主力支持与完整安装包平台；本地桥接服务（`launcher/game/visual_editor_bridge.py`）同时兼容 macOS（`.app` / `renpy.sh`）与 Linux（`renpy.sh`）调用路径。
 
@@ -136,7 +139,7 @@ python scripts/sync_visual_editor_runtime.py --check
 # 1. 纯 UTF-8 与四语词典 100% 一致性校验（1,800 个 key × 4 语种）
 python scripts/check_i18n.py
 
-# 2. 前端模块单元测试（舞台、GUI 设计器、工作台、v0.9 特性）
+# 2. 前端模块单元测试（舞台、GUI 设计器、工作台、叙事辅助）
 node tests/visual_editor/test_stage_modules.mjs
 node tests/visual_editor/test_v08_modules.mjs
 node tests/visual_editor/test_v09_modules.mjs
@@ -144,20 +147,22 @@ node tests/visual_editor/test_v09_modules.mjs
 # 3. Python 桥接、旧工程导入回归与真实 renpy.exe lint 校验
 python -m unittest discover -s tests/visual_editor -v
 
-# 4. 真实无头 Chrome 浏览器端到端 E2E 回归测试
+# 4. 真实无头 Chrome 浏览器 E2E 与真 Ren'Py 8.5.2 像素级坐标校准回归
 node tests/visual_editor/test_e2e_stage.mjs
 node tests/visual_editor/test_e2e_v08_gui_and_workbench.mjs
 node tests/visual_editor/test_e2e_v09_features.mjs
+node tests/visual_editor/test_real_renpy_position_and_compile_parity.mjs
+node tests/visual_editor/test_e2e_docs_manual.mjs
 ```
 
 ### 4. 构建 Windows 安装包
 
 ```powershell
-# 构建覆盖补丁包（可选附加 --compile-installer 调用 Inno Setup）
-python scripts/build_visual_editor_patch.py --version 0.9.0-rc1 --base-version 8.5.2
+# 构建覆盖补丁包 + Inno Setup 安装程序 + SHA256SUMS.txt
+python scripts/build_visual_editor_patch.py --version 1.0.0 --base-version 8.5.2 --compile-installer
 
-# 构建完整独立版（自动内置 showcase 示例工程）
-python scripts/build_visual_editor_full.py --version 0.9.0-rc1 --base-version 8.5.2
+# 构建完整独立版 + Inno Setup 安装程序 + SHA256SUMS.txt
+python scripts/build_visual_editor_full.py --version 1.0.0 --base-version 8.5.2 --compile-installer
 ```
 
 ---
@@ -181,10 +186,11 @@ flowchart LR
 
 | 路径 | 说明 |
 | :--- | :--- |
-| [`visual_editor/`](visual_editor) | 前端源码：节点画布、16:9 舞台导演（`src/stage/`）、一体化 GUI 设计器（`src/gui/`）、效率工作台（`src/workbench/`）与 v0.9 特性模块（`src/core/`）。 |
+| [`visual_editor/`](visual_editor) | 前端源码：节点画布、16:9 舞台导演（`src/stage/`）、一体化 GUI 设计器（`src/gui/`）、效率工作台（`src/workbench/`）与叙事辅助模块（`src/core/`）。 |
+| [`docs/`](docs/index.html) | 零构建四语 GitHub Pages 交互式官方使用手册（`https://yuuteki.github.io/renpy_version/`）。 |
 | [`launcher/game/visual_editor_bridge.py`](launcher/game/visual_editor_bridge.py) | 本地鉴权 HTTP 桥接服务、媒体流服务、原子快照、旧工程 `.rpy` 导入器与真实 Ren'Py `lint` / `--warp` 调度器。 |
 | [`launcher/game/front_page.rpy`](launcher/game/front_page.rpy) & [`project.rpy`](launcher/game/project.rpy) | Ren'Py Launcher 入口按钮与项目级会话集成。 |
-| [`examples/visual_editor_showcase/`](examples/visual_editor_showcase/README.md) | 开箱即玩的内置官方示例工程，完整覆盖 v0.7–v0.9 能力。 |
+| [`examples/visual_editor_showcase/`](examples/visual_editor_showcase/README.md) | 开箱即玩的内置官方示例工程，完整覆盖 v1.0 能力。 |
 | [`scripts/`](scripts) | 运行时同步脚本（`sync_visual_editor_runtime.py`）、四语校验脚本（`check_i18n.py`）与 Windows 完整包/补丁包构建脚本。 |
 | [`packaging/windows/`](packaging/windows) | Inno Setup 安装器脚本（含一键回滚生成）与打包文档（[完整版](packaging/windows/FULL_INSTALLER.md) · [补丁版](packaging/windows/PATCH_INSTALLER.md)）。 |
 | [`tests/visual_editor/`](tests/visual_editor) | 单元测试、桥接测试、旧工程导入回归、真实 `renpy.exe lint` 黄金用例与无头 Chrome E2E 测试套件。 |
@@ -199,7 +205,7 @@ flowchart LR
 - [x] **v0.7** — 16:9 悬浮画中画舞台、全屏舞台导演、ATL 关键帧与 `matrixcolor` 调色、可复用 Transform 库、镜头与停顿、多文件导出与原子快照
 - [x] **v0.8 / v0.8.2** — 一体化单画布三栏 GUI 设计器（10 大官方界面、6 套自定义模板、PNG 主题重绘、4/8 参数九宫格）、真引擎 `lint` 点击跳节点与一键试玩、多选/分组/剧本批量导入
 - [x] **v0.9 RC** — 可拖拽对话气泡、NVL 与 `nvl clear`、双人 `(multiple=2)` 对话、开场画面与启动预载图、`persistent.*`、5 套音频滤镜、纯 UTF-8 四语 100% 校验（EN / 简中 / 繁中 / 日本語）、内置示例工程与补丁一键回滚
-- [ ] **v1.0.0 GA** — RC 体验打磨、完整中文/英文用户指南，以及正式发布 `v1.0.0` 完整版与补丁版 Release
+- [x] **v1.0.0 GA** — 真 Ren'Py 8.5.2 编译与亚像素级舞台/镜头/气泡/GUI 坐标一致性回归、四语 GitHub Pages 在线使用手册（EN / 简中 / 繁中 / 日本語）、统一右键删除、瓷白/曜黑径向切换动效，以及带 `SHA256SUMS.txt` 的正式 `v1.0.0` 完整版与补丁版 Release
 
 ---
 

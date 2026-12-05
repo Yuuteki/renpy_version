@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "meta": {
     "name": "Visual Editor Showcase",
-    "version": "0.9.0-rc1",
+    "version": "1.0.0",
     "exportLayout": "multi_file"
   },
   "activeGraphId": "label_start",
@@ -242,7 +242,7 @@
           "title": "Intro",
           "dialogueCharacterId": "e",
           "dialogueSpeaker": "Eileen",
-          "content": "Welcome to the Ren'Py Visual Editor v0.9 RC showcase!",
+          "content": "Welcome to the Ren'Py Visual Editor v1.0 showcase!",
           "x": 810,
           "y": 120
         },

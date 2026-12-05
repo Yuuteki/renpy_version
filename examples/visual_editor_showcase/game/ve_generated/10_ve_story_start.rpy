@@ -6,7 +6,7 @@ label start:
     # @ve:node=label_start:n_eileen_show
     show eileen smile at ve_rooftop_enter
     # @ve:node=label_start:n_intro
-    e "Welcome to the Ren'Py Visual Editor v0.9 RC showcase!"
+    e "Welcome to the Ren'Py Visual Editor v1.0 showcase!"
     # @ve:node=label_start:n_audio_reverb
     $ renpy.music.set_audio_filter("music", renpy.audio.filter.Reverb(0.65), replace=True)
     # @ve:node=label_start:n_bubble

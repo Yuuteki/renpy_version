@@ -1,9 +1,13 @@
-#ifndef AlphaVersion
-  #define AlphaVersion "0.5"
+#ifndef ReleaseVersion
+  #ifdef AlphaVersion
+    #define ReleaseVersion AlphaVersion
+  #else
+    #define ReleaseVersion "1.0.0"
+  #endif
 #endif
 
 #ifndef StageDir
-  #define StageDir "..\..\build\visual_editor_full\" + AlphaVersion
+  #define StageDir "..\..\build\visual_editor_full\" + ReleaseVersion
 #endif
 
 #ifndef OutputDir
@@ -11,19 +15,20 @@
 #endif
 
 [Setup]
-AppId=RenPyVisualEditorAlpha
+AppId=RenPyVisualEditor
 AppName=Ren'Py Visual Editor
-AppVersion={#AlphaVersion} Alpha
+AppVersion={#ReleaseVersion}
 AppPublisher=Ren'Py Visual Editor Fork
-DefaultDirName={autopf}\RenPy Visual Editor\v{#AlphaVersion}-alpha
+DefaultDirName={autopf}\RenPy Visual Editor\v{#ReleaseVersion}
 DefaultGroupName=Ren'Py Visual Editor
 UsePreviousAppDir=no
 PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir={#OutputDir}
-OutputBaseFilename=renpy-visual-editor-v{#AlphaVersion}-alpha-setup
+OutputBaseFilename=renpy-visual-editor-v{#ReleaseVersion}-setup
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableWelcomePage=no
 UninstallDisplayIcon={app}\renpy.exe
@@ -61,8 +66,8 @@ begin
     begin
       Result :=
         MsgBox(
-          'The selected folder already contains a Ren''Py-style runtime.' + #13#10 + #13#10 +
-          'For Alpha builds, it is safer to install into a fresh directory.' + #13#10 +
+          'The selected folder already contains a Ren''Py runtime.' + #13#10 + #13#10 +
+          'Installing into a fresh directory is recommended to keep existing setups isolated.' + #13#10 +
           'Continue anyway and overwrite files in this directory?',
           mbConfirmation,
           MB_YESNO

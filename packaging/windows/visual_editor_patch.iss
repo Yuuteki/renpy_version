@@ -1,5 +1,5 @@
 #ifndef PatchVersion
-  #define PatchVersion "0.0.0-dev"
+  #define PatchVersion "1.0.0"
 #endif
 
 #ifndef StageDir
@@ -20,6 +20,7 @@ AppendDefaultDirName=no
 DisableProgramGroupPage=yes
 UsePreviousAppDir=no
 PrivilegesRequired=admin
+PrivilegesRequiredOverridesAllowed=dialog
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
@@ -230,8 +231,9 @@ begin
     'if exist "%BACKUP_DIR%\visual_editor" xcopy /E /I /Y /Q "%BACKUP_DIR%\visual_editor" "%RENPY_DIR%\visual_editor" >nul' + #13#10 +
     'if exist "%RENPY_DIR%\launcher\game\project.rpyc" del /F /Q "%RENPY_DIR%\launcher\game\project.rpyc"' + #13#10 +
     'if exist "%RENPY_DIR%\launcher\game\front_page.rpyc" del /F /Q "%RENPY_DIR%\launcher\game\front_page.rpyc"' + #13#10 +
+    'if exist "%RENPY_DIR%\launcher\game\__pycache__" rmdir /S /Q "%RENPY_DIR%\launcher\game\__pycache__"' + #13#10 +
     'echo Restore complete. You can now launch renpy.exe cleanly.' + #13#10 +
-    'pause' + #13#10;
+    'if /I not "%~1"=="--no-pause" pause' + #13#10;
 
   SaveStringToFile(ScriptPath, Bat, False);
   ForceDirectories(ExtractFileDir(LatestScriptPath));

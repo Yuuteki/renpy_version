@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ren'Py Visual Editor v1.0 Official Manual</title>
+  <meta name="description" content="Official user manual for Ren'Py Visual Editor v1.0: Node Graph Workbench, 16:9 Stage Director, Unified GUI Studio, and Ren'Py 8.5.2 workflow." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e55442'/%3E%3Cpath d='M9.5 8h8.2a5.2 5.2 0 0 1 2.5 9.8L23.6 24h-4.6l-3-5.4h-2.4V24H9.5V8zm4.1 3.5v3.5h3.7a1.75 1.75 0 0 0 0-3.5h-3.7z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      var VALID = { light: true, dark: true };
+      var theme = "light";
+      try {
+        var q = new URLSearchParams(window.location.search || "").get("theme");
+        if (VALID[q]) theme = q;
+        else {
+          var s = window.localStorage.getItem("renpy-visual-editor:theme");
+          if (VALID[s]) theme = s;
+        }
+      } catch (e) {}
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="stylesheet" href="./manual.css" />
+</head>
+<body>
+  <a class="skip-link" href="#mainContent" id="skipLink">Skip to manual content</a>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <button
+          type="button"
+          class="icon-btn mobile-menu-btn"
+          id="mobileMenuBtn"
+          aria-label="Toggle navigation menu"
+          aria-expanded="false"
+          aria-controls="sidebarNav"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7"></line>
+            <line x1="4" y1="12" x2="20" y2="12"></line>
+            <line x1="4" y1="17" x2="20" y2="17"></line>
+          </svg>
+        </button>
+
+        <a href="#overview" class="brand" id="brandLink">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="26" height="26" fill="none">
+              <rect width="28" height="28" rx="7" fill="currentColor" />
+              <path d="M8.5 7h7.2a4.6 4.6 0 0 1 2.2 8.6L21 21h-4.1l-2.7-4.8h-2.1V21H8.5V7zm3.6 3.1v3.1h3.3a1.55 1.55 0 0 0 0-3.1h-3.3z" fill="#ffffff" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <span class="brand-title">Ren'Py Visual Editor</span>
+            <span class="brand-version">v1.0.0</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="search-trigger" id="searchTrigger" aria-label="Search documentation">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+          </svg>
+          <span class="search-trigger-label" id="searchTriggerLabel">Search manual...</span>
+          <kbd class="search-trigger-kbd">Ctrl K</kbd>
+        </button>
+
+        <div class="locale-switcher" role="group" aria-label="Language selector" id="localeSwitcher">
+          <button type="button" class="locale-btn" data-locale="en" aria-pressed="true">EN</button>
+          <button type="button" class="locale-btn" data-locale="zh-CN" aria-pressed="false">简中</button>
+          <button type="button" class="locale-btn" data-locale="zh-TW" aria-pressed="false">繁中</button>
+          <button type="button" class="locale-btn" data-locale="ja" aria-pressed="false">日本語</button>
+        </div>
+
+        <select class="locale-select-mobile" id="localeSelectMobile" aria-label="Language">
+          <option value="en">EN</option>
+          <option value="zh-CN">简中</option>
+          <option value="zh-TW">繁中</option>
+          <option value="ja">日本語</option>
+        </select>
+
+        <button type="button" class="icon-btn theme-btn" id="themeToggle" aria-label="Switch color theme" aria-pressed="false">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <a
+          class="icon-btn github-link"
+          href="https://github.com/Yuuteki/renpy_version"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open GitHub repository"
+          title="GitHub Repository"
+        >
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.36 1.12 2.94.85.09-.66.35-1.12.63-1.38-2.22-.26-4.55-1.14-4.55-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.35 9.35 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.25 10.25 0 0 0 22 12.26C22 6.58 17.52 2 12 2z" />
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+
+  <div class="layout-shell">
+    <aside class="sidebar" id="sidebarNav" aria-label="Manual chapters">
+      <div class="sidebar-scroll">
+        <div class="sidebar-mobile-header">
+          <span class="sidebar-mobile-title" id="sidebarMobileTitle">Manual</span>
+          <button type="button" class="icon-btn" id="mobileMenuClose" aria-label="Close menu">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <nav id="chapterNav"></nav>
+
+        <div class="sidebar-resources" id="sidebarResources"></div>
+      </div>
+    </aside>
+
+    <main class="content-column" id="mainContent" tabindex="-1">
+      <article class="doc-article" id="docArticle"></article>
+      <footer class="doc-footer" id="docFooter"></footer>
+    </main>
+
+    <aside class="toc-column" aria-label="On this page">
+      <div class="toc-sticky">
+        <div class="toc-heading" id="tocHeading">On this page</div>
+        <nav class="toc-list" id="tocList"></nav>
+        <button type="button" class="back-to-top" id="backToTop">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="18 15 12 9 6 15"></polyline>
+          </svg>
+          <span id="backToTopLabel">Back to top</span>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Search Dialog -->
+  <div class="modal-backdrop" id="searchModal" hidden role="dialog" aria-modal="true" aria-labelledby="searchInput">
+    <div class="search-dialog">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input type="search" id="searchInput" class="search-input" autocomplete="off" spellcheck="false" placeholder="Search chapters, controls, shortcuts..." />
+        <button type="button" class="search-esc" id="searchCloseBtn">Esc</button>
+      </div>
+      <div class="search-results" id="searchResults" role="listbox"></div>
+      <div class="search-footer" id="searchFooter"></div>
+    </div>
+  </div>
+
+  <!-- Screenshot Lightbox -->
+  <div class="modal-backdrop lightbox-backdrop" id="lightboxModal" hidden role="dialog" aria-modal="true" aria-label="Screenshot preview">
+    <div class="lightbox-dialog">
+      <div class="lightbox-bar">
+        <span class="lightbox-caption" id="lightboxCaption"></span>
+        <button type="button" class="icon-btn lightbox-close" id="lightboxClose" aria-label="Close preview">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightboxImg" alt="" />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.MANUAL_LOCALES = {};
+  </script>
+  <script src="./content/manual_en.js"></script>
+  <script src="./content/manual_zh_cn.js"></script>
+  <script src="./content/manual_zh_tw.js"></script>
+  <script src="./content/manual_ja.js"></script>
+  <script src="./manual.js"></script>
+</body>
+</html>

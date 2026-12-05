@@ -1,77 +1,51 @@
-# Windows Patch Installer
+# Windows Overlay Patch Installer
 
-这一套文件用于给“已经安装 Ren'Py 的用户”构建覆盖式补丁安装器。
+这一套文件用于给 **已经安装 Ren'Py 8.5.x 的开发者** 构建覆盖式补丁包与补丁安装器。
 
-补丁只包含当前分支真正改过的运行时文件：
+补丁只包含本分支新增或改动的运行时文件：
 
 - `visual_editor/**`
 - `launcher/game/project.rpy`
+- `launcher/game/visual_editor_bridge.py`
 - `launcher/game/front_page.rpy`
 
-## 目录说明
+## 构建入口
 
-- `visual_editor_patch.iss`
-  - Inno Setup 安装器脚本。
-- `../../scripts/build_visual_editor_patch.py`
-  - 生成补丁 payload、补丁 zip，并可选调用 Inno Setup 编译安装器。
+- [`../../scripts/build_visual_editor_patch.py`](../../scripts/build_visual_editor_patch.py)
+  - 生成补丁 payload、`patch_manifest.json`、补丁 ZIP 与 `SHA256SUMS.txt`；
+  - 可选调用 Inno Setup 6 编译补丁安装器 EXE。
+- [`visual_editor_patch.iss`](visual_editor_patch.iss)
+  - Inno Setup 补丁安装器脚本（覆盖前自动完整备份，并生成一键回滚脚本）。
 
 ## 推荐流程
 
-1. 先生成补丁 staging 目录：
+仅生成补丁 payload ZIP：
 
 ```powershell
-python scripts\build_visual_editor_patch.py --version 0.5-beta
+python scripts/build_visual_editor_patch.py --version 1.0.0 --base-version 8.5.2
 ```
 
-2. 如果已经安装了 Inno Setup 6，再直接编译安装器：
+如果本机已安装 Inno Setup 6，一并编译补丁安装器 EXE：
 
 ```powershell
-python scripts\build_visual_editor_patch.py --version 0.5-beta --compile-installer
+python scripts/build_visual_editor_patch.py --version 1.0.0 --base-version 8.5.2 --compile-installer
 ```
-
-当前建议的发布标识：
-
-- `v0.5 Alpha`：完整便携版
-- `v0.5 Beta`：现有 Ren'Py 用户用的覆盖安装器
 
 ## 输出位置
 
-默认输出到：
+默认输出到 `build/visual_editor_patch/<version>/`：
 
-```text
-build/visual_editor_patch/<version>/
-```
+- `patch_payload/` — 补丁载荷（含 `_visual_editor_patch/patch_manifest.json`）
+- `renpy-visual-editor-patch-<version>-payload.zip` — 手动覆盖用补丁包
+- `installer/renpy-visual-editor-patch-<version>-setup.exe` — 带自动备份与一键回滚的安装程序
+- `SHA256SUMS.txt` — 产物校验和清单
 
-其中会包含：
+## 安装器与一键回滚行为
 
-- `patch_payload/`
-- `renpy-visual-editor-patch-<version>-payload.zip`
-- `installer/renpy-visual-editor-patch-<version>-setup.exe`（如果编译成功）
-
-## 安装器行为
-
-安装器会：
-
-1. 让用户选择现有的 Ren'Py 根目录。
-2. 校验该目录是否包含：
-   - `renpy.exe`
-   - `launcher/game/project.rpy`
-   - `launcher/game/front_page.rpy`
-3. 在覆盖前备份现有文件到：
-
-```text
-<RenPyRoot>/_visual_editor_backup/<version>-<timestamp>/
-```
-
-4. 覆盖 `visual_editor/` 和两个 launcher 文件。
-5. 写入：
-
-```text
-<RenPyRoot>/_visual_editor_patch/last_install.txt
-```
-
-## 备注
-
-- 这是补丁安装器，不是完整 Ren'Py 安装器。
-- 它假设用户已经有一份可运行的 Ren'Py。
-- 如果你要发“解压即用”的完整版本，建议单独使用 `renpy_test_runtime` 做便携包。
+1. 让用户选择现有的 Ren'Py SDK 根目录，并校验是否存在 `renpy.exe`、`launcher/game/project.rpy` 与 `launcher/game/front_page.rpy`。
+2. 覆盖前自动将原文件与已有 `visual_editor/` 备份至：
+   `<RenPyRoot>/_visual_editor_backup/<version>-<timestamp>/`
+3. 安装完成后写入安装回执 `<RenPyRoot>/_visual_editor_patch/last_install.txt`，并生成一键回滚脚本：
+   - `<RenPyRoot>/_visual_editor_backup/<version>-<timestamp>/restore_backup.bat`
+   - `<RenPyRoot>/_visual_editor_patch/restore_latest_backup.bat`
+4. 双击上述任意 `.bat` 脚本（或命令行加 `--no-pause` 参数静默执行）即可完整还原原版 Ren'Py 启动器并清理旧 `.rpyc` 缓存。
