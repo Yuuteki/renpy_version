@@ -22,6 +22,64 @@
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
+.ve-stage-frame.is-interactive {
+  background:
+    radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    #0b0e14;
+  background-size: 20px 20px;
+}
+
+.ve-stage-frame.is-panning {
+  cursor: grabbing;
+}
+
+.ve-stage-frame.is-interactive .ve-stage-canvas {
+  overflow: visible;
+  box-shadow: none;
+}
+
+.ve-stage-pasteboard-mask {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+  box-shadow: 0 0 0 9999px rgba(7, 9, 14, 0.64);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+.ve-stage-handles-layer {
+  pointer-events: none;
+  z-index: 60;
+}
+
+.ve-stage-selection-box,
+.ve-stage-knot-handle {
+  pointer-events: auto;
+}
+
+.ve-stage-drag-hud {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(12, 16, 24, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.ve-stage-drag-hud.hidden {
+  display: none;
+}
+
 .ve-stage-camera,
 .ve-stage-bg-layer,
 .ve-stage-onion-layer,
@@ -2859,6 +2917,584 @@
   width: 14px;
   height: 14px;
   border-radius: 3px;
+}
+
+/* ==========================================================================
+   7. Unified NLE Timeline, Pasteboard Chrome & CapCut 画面/动画 Redesign
+   ========================================================================== */
+.ve-nle-topbar {
+  height: 46px;
+}
+
+.ve-nle-undo-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ve-nle-undo-group .ve-cc-icon-btn {
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
+}
+
+.ve-nle-undo-group .ve-cc-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ve-nle-zoom-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 7px;
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
+}
+
+.ve-nle-zoom-val {
+  min-width: 40px;
+  height: 22px;
+  padding: 0 5px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.ve-nle-zoom-val:hover {
+  background: var(--control-bg-hover);
+}
+
+.ve-nle-stage-area {
+  padding: 0;
+}
+
+.ve-stage-float-bar {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 85;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  background: rgba(15, 20, 30, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+}
+
+.ve-float-pill {
+  height: 25px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.ve-float-pill:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ve-float-pill.is-active {
+  background: rgba(229, 84, 66, 0.24);
+  border-color: rgba(242, 109, 91, 0.55);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* CapCut Top Main Tabs: 画面 | 动画 */
+.ve-cc-main-tabs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 4px 6px;
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.ve-cc-main-tab {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 4px 2px 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.ve-cc-main-tab:hover {
+  color: var(--text);
+}
+
+.ve-cc-main-tab.is-active {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.ve-cc-main-tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.ve-cc-main-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ve-cc-main-panel.hidden {
+  display: none;
+}
+
+.ve-cc-group-title-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ve-dir-seg-mini .ve-dir-seg-btn {
+  padding: 1px 6px;
+  font-size: 10px;
+}
+
+.ve-scrub-handle {
+  cursor: ew-resize;
+  user-select: none;
+  border-bottom: 1px dashed transparent;
+  transition: color 120ms ease, border-color 120ms ease;
+}
+
+.ve-scrub-handle:hover {
+  color: var(--accent-strong);
+  border-bottom-color: var(--accent-border);
+}
+
+.ve-cc-adv-box {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.03));
+  border: 1px solid var(--panel-border);
+}
+
+.ve-cc-adv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+/* CapCut Animation Preset Gallery (`动画` Main Tab) */
+.ve-nle-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ve-nle-preset-card {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border);
+  background: var(--card);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 100ms ease;
+}
+
+.ve-nle-preset-card:hover {
+  background: var(--card-hover);
+  border-color: var(--accent-border);
+  color: var(--text);
+}
+
+.ve-nle-preset-card:active {
+  transform: scale(0.97);
+}
+
+.ve-nle-preset-card.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.ve-nle-preset-glyph {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--control-bg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.ve-nle-preset-card.is-active .ve-nle-preset-glyph {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* Unified Fixed-Scale NLE Timeline Dock */
+.ve-nle-dock {
+  height: 242px;
+  min-height: 208px;
+}
+
+.ve-nle-tl-bar {
+  height: 38px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ve-nle-tl-bar-left,
+.ve-nle-tl-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ve-nle-autokey-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ve-nle-rec-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.ve-nle-autokey-btn.is-active {
+  background: rgba(220, 38, 38, 0.13);
+  border-color: rgba(220, 38, 38, 0.42);
+  color: var(--bad, #dc2626);
+  font-weight: 600;
+}
+
+.ve-nle-autokey-btn.is-active .ve-nle-rec-dot {
+  background: #ef4444;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25);
+}
+
+.ve-nle-inline-kf {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ve-nle-inline-hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ve-nle-tl-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ve-nle-tl-zoom input[type="range"] {
+  width: 74px;
+  accent-color: var(--accent);
+}
+
+.ve-dir-popover-right {
+  left: auto;
+  right: 0;
+  min-width: 224px;
+  padding: 10px;
+  gap: 8px;
+}
+
+/* Fixed-Scale Split Grid (Left Actor Tree + Right Scrollable Tracks) */
+.ve-nle-tl-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  background: var(--panel-solid);
+  overflow: hidden;
+}
+
+.ve-nle-tree-col {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--panel-border);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ve-nle-tree-head {
+  height: 26px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--panel-border);
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.04));
+  display: flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ve-nle-tree-rows {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ve-nle-tree-row {
+  height: 34px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  box-sizing: border-box;
+}
+
+.ve-nle-tree-row.is-sub {
+  height: 30px;
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.02));
+}
+
+.ve-nle-tree-row.is-active-lane {
+  background: var(--accent-soft);
+}
+
+.ve-nle-tree-row.is-muted {
+  opacity: 0.5;
+}
+
+.ve-nle-caret {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ve-nle-caret.is-empty {
+  opacity: 0.35;
+}
+
+.ve-nle-sub-indent {
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.ve-nle-scroll-tracks {
+  position: relative;
+  overflow: auto;
+  min-height: 0;
+}
+
+.ve-nle-track-canvas {
+  position: relative;
+  min-width: 100%;
+  min-height: 100%;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.ve-nle-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  height: 26px;
+  border-bottom: 1px solid var(--panel-border);
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.05));
+  cursor: ew-resize;
+}
+
+.ve-nle-tick {
+  position: absolute;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.ve-nle-tick.is-major {
+  top: 3px;
+  padding-left: 4px;
+  border-left: 1px solid var(--panel-border-strong);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.ve-nle-tick.is-minor {
+  height: 5px;
+  border-left: 1px solid var(--panel-border);
+}
+
+.ve-nle-track-rows {
+  position: relative;
+}
+
+.ve-nle-track-row {
+  position: relative;
+  height: 34px;
+  border-bottom: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
+.ve-nle-track-row.is-sub {
+  height: 30px;
+}
+
+.ve-nle-track-row.is-active-lane {
+  background: var(--accent-soft);
+}
+
+.ve-nle-track-row.is-muted {
+  opacity: 0.5;
+}
+
+/* Tangible NLE Clip Duration Bar */
+.ve-nle-clip-bar {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 6px;
+  background: var(--control-bg-hover);
+  border: 1px solid var(--panel-border-strong);
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  overflow: visible;
+  cursor: pointer;
+}
+
+.ve-nle-clip-bar.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+}
+
+.ve-nle-clip-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.ve-nle-summary-dot {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 1.5px;
+  background: var(--accent);
+  border: 1px solid var(--panel-solid);
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
+}
+
+.ve-nle-clip-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+  border-radius: 0 5px 5px 0;
+}
+
+.ve-nle-clip-resize:hover {
+  background: var(--accent);
+}
+
+.ve-nle-loop-strip {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  border-radius: 5px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: var(--accent-strong);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent-soft),
+    var(--accent-soft) 8px,
+    transparent 8px,
+    transparent 16px
+  );
+  border: 1px dashed var(--accent-border);
+}
+
+.ve-tl-seg-bar.is-clickable {
+  pointer-events: auto;
+  cursor: pointer;
+  height: 8px;
+}
+
+.ve-tl-seg-bar.is-clickable:hover {
+  background: var(--accent);
+}
+
+.ve-nle-playhead {
+  z-index: 25;
 }
 
 .ve-dir-field-inline {

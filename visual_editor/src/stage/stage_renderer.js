@@ -67,12 +67,18 @@ export class StageViewport {
     this.onPlaybackTick = options.onPlaybackTick || null;
     this.onPlaybackEnd = options.onPlaybackEnd || null;
     this.onNaturalDimensionsUpdated = options.onNaturalDimensionsUpdated || null;
+    this.onViewportZoomChange = options.onViewportZoomChange || null;
 
     this.snapshot = null;
     this.guiTheme = null;
     this.stageW = 1920;
     this.stageH = 1080;
+    this.baseFitScale = 0.25;
+    this.userZoom = 1.0;
+    this.panX = 0;
+    this.panY = 0;
     this.fitScale = 0.25;
+    this.panState = null;
     this.activeOverrides = new Map();
     this.snapGuides = [];
     this.dragState = null;
@@ -94,7 +100,7 @@ export class StageViewport {
   _buildDom() {
     this.mountEl.innerHTML = "";
     this.frameEl = document.createElement("div");
-    this.frameEl.className = "ve-stage-frame";
+    this.frameEl.className = `ve-stage-frame${this.interactive ? " is-interactive" : ""}`;
 
     this.stageEl = document.createElement("div");
     this.stageEl.className = "ve-stage-canvas";
@@ -132,6 +138,9 @@ export class StageViewport {
     this.safeZoneEl = document.createElement("div");
     this.safeZoneEl.className = "ve-stage-safezone";
 
+    this.pasteboardMaskEl = document.createElement("div");
+    this.pasteboardMaskEl.className = "ve-stage-pasteboard-mask";
+
     this.overlaySvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     this.overlaySvg.setAttribute("class", "ve-stage-overlay-svg");
 
@@ -141,15 +150,24 @@ export class StageViewport {
     this.transitionCurtainEl = document.createElement("div");
     this.transitionCurtainEl.className = "ve-stage-transition-curtain";
 
+    this.dragHudEl = document.createElement("div");
+    this.dragHudEl.className = "ve-stage-drag-hud hidden";
+
     this.stageEl.appendChild(this.cameraEl);
     this.stageEl.appendChild(this.gridLayerEl);
     this.stageEl.appendChild(this.menuLayerEl);
     this.stageEl.appendChild(this.safeZoneEl);
+    if (this.interactive) {
+      this.stageEl.appendChild(this.pasteboardMaskEl);
+    }
     this.stageEl.appendChild(this.overlaySvg);
     this.stageEl.appendChild(this.handlesLayerEl);
     this.stageEl.appendChild(this.transitionCurtainEl);
 
     this.frameEl.appendChild(this.stageEl);
+    if (this.interactive) {
+      this.frameEl.appendChild(this.dragHudEl);
+    }
     this.mountEl.appendChild(this.frameEl);
   }
 
@@ -163,6 +181,28 @@ export class StageViewport {
     window.addEventListener("pointerup", this._onWindowPointerUp);
     window.addEventListener("pointercancel", this._onWindowPointerUp);
     window.addEventListener("visual-editor-stage-font-loaded", this._onFontLoaded);
+
+    if (this.interactive) {
+      this.frameEl.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        this.setViewportZoom(this.userZoom * factor);
+      }, { passive: false });
+
+      this.frameEl.addEventListener("pointerdown", (e) => {
+        // Middle-click or Alt+drag on frame pans the canvas pasteboard
+        if (e.button === 1 || (e.button === 0 && e.altKey && e.target === this.frameEl)) {
+          e.preventDefault();
+          this.panState = {
+            startX: e.clientX,
+            startY: e.clientY,
+            origPanX: this.panX,
+            origPanY: this.panY,
+          };
+          this.frameEl.classList.add("is-panning");
+        }
+      });
+    }
   }
 
   destroy() {
@@ -194,15 +234,37 @@ export class StageViewport {
     this._renderOnionSkin();
   }
 
+  setViewportZoom(nextZoom) {
+    this.userZoom = roundFloat(clamp(Number(nextZoom) || 1, 0.35, 2.5), 3);
+    this.updateScale();
+    this._renderHandles();
+    this._renderOverlays();
+    this.onViewportZoomChange?.(this.userZoom);
+  }
+
+  resetViewportView() {
+    this.userZoom = 1.0;
+    this.panX = 0;
+    this.panY = 0;
+    this.updateScale();
+    this._renderHandles();
+    this._renderOverlays();
+    this.onViewportZoomChange?.(this.userZoom);
+  }
+
   updateScale() {
     const rect = this.frameEl.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const scaleX = rect.width / this.stageW;
-    const scaleY = rect.height / this.stageH;
-    this.fitScale = Math.max(0.05, Math.min(scaleX, scaleY));
+    const padFactor = this.interactive ? 0.88 : 1.0;
+    const scaleX = (rect.width * padFactor) / this.stageW;
+    const scaleY = (rect.height * padFactor) / this.stageH;
+    this.baseFitScale = Math.max(0.05, Math.min(scaleX, scaleY));
+    this.fitScale = Math.max(0.04, this.baseFitScale * (this.interactive ? this.userZoom : 1.0));
     this.stageEl.style.width = `${this.stageW}px`;
     this.stageEl.style.height = `${this.stageH}px`;
-    this.stageEl.style.transform = `translate(-50%, -50%) scale(${this.fitScale})`;
+    const tx = this.interactive ? this.panX : 0;
+    const ty = this.interactive ? this.panY : 0;
+    this.stageEl.style.transform = `translate(calc(-50% + ${tx}px), calc(-50% + ${ty}px)) scale(${this.fitScale})`;
     this.overlaySvg.setAttribute("viewBox", `0 0 ${this.stageW} ${this.stageH}`);
   }
 
@@ -934,6 +996,13 @@ export class StageViewport {
   }
 
   _handlePointerMove(event) {
+    if (this.panState) {
+      this.panX = Math.round(this.panState.origPanX + (event.clientX - this.panState.startX));
+      this.panY = Math.round(this.panState.origPanY + (event.clientY - this.panState.startY));
+      this.updateScale();
+      return;
+    }
+
     const drag = this.dragState;
     if (!drag) return;
 
@@ -986,14 +1055,33 @@ export class StageViewport {
     this._applyLiveTransforms();
     this._renderHandles();
     this._renderOverlays();
+    if (this.dragHudEl) {
+      if (drag.mode === "move") {
+        const isPx = nextTransform.coordMode === "pixel";
+        const xStr = isPx ? `${Math.round(nextTransform.xpos)}px` : `${roundFloat(nextTransform.xpos, 2)}`;
+        const yStr = isPx ? `${Math.round(nextTransform.ypos)}px` : `${roundFloat(nextTransform.ypos, 2)}`;
+        this.dragHudEl.textContent = `X: ${xStr}  Y: ${yStr}`;
+      } else if (drag.mode.startsWith("scale-")) {
+        this.dragHudEl.textContent = `${Math.round(nextTransform.zoom * 100)}%`;
+      } else if (drag.mode === "rotate") {
+        this.dragHudEl.textContent = `${roundFloat(nextTransform.rotate, 1)}°`;
+      }
+      this.dragHudEl.classList.remove("hidden");
+    }
     this.onTransformChange?.(nextTransform, drag.sprite);
   }
 
   _handlePointerUp() {
+    if (this.panState) {
+      this.panState = null;
+      this.frameEl.classList.remove("is-panning");
+      return;
+    }
     const drag = this.dragState;
     if (!drag) return;
     this.dragState = null;
     this.snapGuides = [];
+    this.dragHudEl?.classList.add("hidden");
     this._renderOverlays();
     this.onTransformCommit?.(drag.lastTransform, drag.sprite);
   }

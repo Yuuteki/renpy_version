@@ -288,99 +288,85 @@ while True:
     `);
     assert.equal(ctaVisible, true, "Prominent 16:9 Stage CTA button must be visible in Image Inspector");
 
-    // 2. Click prominent CTA button -> opens Stage Director in CapCut Per-Property Channels mode!
+    // 2. Click prominent CTA button -> opens Unified NLE + CapCut Stage Director!
     await cdp.eval(`document.getElementById("imageOpenStageDirectorBtn").click()`);
     await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`), 5000);
     await new Promise((r) => setTimeout(r, 250));
 
-    // 2b. Test CapCut-style Per-Property `< ◇ >` Keyframing, Auto-Key, Blend Mode, Uniform Scale Toggle, 6-Way Align & Rotation Dial!
-    await cdp.eval(`
-      // 1) Click ◇ on Scale at 0.00s
-      document.querySelector('[data-kf-channel="scale"] [data-kf-nav="toggle"]').click();
-      // 2) Click ◇ on Opacity at 0.00s and set opacity to 20%
-      document.querySelector('[data-kf-channel="opacity"] [data-kf-nav="toggle"]').click();
-      const aPct = document.getElementById("dirAlphaPct");
-      aPct.value = "20";
-      aPct.dispatchEvent(new Event("input", { bubbles: true }));
-      // 3) Move playhead to 0.80s via scrubber
-      const sc = document.getElementById("dirKfScrubber");
-      sc.value = "0.8";
-      sc.dispatchEvent(new Event("input", { bubbles: true }));
-      // 4) Auto-keyframe Scale to 130% and Opacity to 100% at 0.80s!
+    // 2a. Verify Pasteboard mask, Multi-Actor Tree visible immediately, and BOTH Position+Size AND Blend visible above the fold!
+    const layoutCheck = await cdp.eval(`(() => {
+      const insp = document.getElementById("directorInspector").getBoundingClientRect();
+      const blendBox = document.getElementById("dirAlphaSlider").getBoundingClientRect();
+      return {
+        hasPasteboard: Boolean(document.querySelector(".ve-stage-pasteboard-mask")),
+        actorRows: document.querySelectorAll("[data-actor-row]").length,
+        blendAboveFold: blendBox.bottom <= insp.bottom + 8,
+        autoKeyOn: document.getElementById("dirAutoKeyBtn").classList.contains("is-active"),
+      };
+    })()`);
+    assert.equal(layoutCheck.hasPasteboard, true, "Zoomable Pasteboard mask must be present");
+    assert.ok(layoutCheck.actorRows >= 3, `Expected BG + Eileen + Lucy rows in unified timeline, got ${layoutCheck.actorRows}`);
+    assert.equal(layoutCheck.blendAboveFold, true, "Blend & Opacity must fit above the fold in Basic tab without scrolling");
+    assert.equal(layoutCheck.autoKeyOn, true, "Auto-Key should default to active");
+
+    // 3. Click timeline track area at x = 120px (0.80s) -> Auto-Key creates 0.00s anchor + 0.80s keyframe automatically!
+    await cdp.eval(`(() => {
+      const canvas = document.querySelector(".ve-nle-track-canvas");
+      const r = canvas.getBoundingClientRect();
+      canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: r.left + 120, clientY: r.top + 12 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+
+    await cdp.eval(`(() => {
+      // Auto-Key Scale to 130%, Opacity to 40%, Rotate to 12deg at 0.80s (auto-seeds 0.00s anchors!)
       const zPct = document.getElementById("dirZoomPct");
       zPct.value = "130";
-      zPct.dispatchEvent(new Event("input", { bubbles: true }));
-      aPct.value = "100";
-      aPct.dispatchEvent(new Event("input", { bubbles: true }));
-      // 5) Toggle Uniform Scale OFF to verify X/Y scale rows appear, then back ON
-      const uni = document.getElementById("dirUniformScaleToggle");
-      uni.click();
-      // 6) Change Blend Mode to "add"
+      zPct.dispatchEvent(new Event("change", { bubbles: true }));
+      const aPct = document.getElementById("dirAlphaPct");
+      aPct.value = "40";
+      aPct.dispatchEvent(new Event("change", { bubbles: true }));
+      const rot = document.getElementById("dirRotate");
+      rot.value = "12";
+      rot.dispatchEvent(new Event("change", { bubbles: true }));
+      // Set Blend Mode to "add"
       const bm = document.getElementById("dirBlendMode");
       bm.value = "add";
       bm.dispatchEvent(new Event("change", { bubbles: true }));
-      // 7) Click Align Center-H icon
+      // Click Align Center-H
       document.querySelector('[data-align="center-h"]').click();
-    `);
-    await new Promise((r) => setTimeout(r, 220));
-    const capcutCheck = await cdp.eval(`({
-      scaleOnKf: document.querySelector('[data-kf-channel="scale"] [data-kf-nav="toggle"]').classList.contains("is-on-kf"),
-      opacityOnKf: document.querySelector('[data-kf-channel="opacity"] [data-kf-nav="toggle"]').classList.contains("is-on-kf"),
-      nonUniformVisible: !document.getElementById("dirNonUniformScaleWrap").classList.contains("hidden"),
-      channelLanes: document.querySelectorAll("[data-ch-lane-track]").length,
-      channelDiamonds: document.querySelectorAll(".ve-kf-ch-diamond").length,
-      blendVal: document.getElementById("dirBlendMode").value,
-    })`);
-    assert.equal(capcutCheck.scaleOnKf, true, "Scale ◇ must light up solid ◆ at 0.80s");
-    assert.equal(capcutCheck.opacityOnKf, true, "Opacity ◇ must light up solid ◆ at 0.80s");
-    assert.equal(capcutCheck.nonUniformVisible, true, "Unchecking Uniform Scale must reveal X/Y scale sliders");
-    assert.equal(capcutCheck.channelLanes, 2, "Scale + Opacity channel lanes must appear automatically");
-    assert.equal(capcutCheck.channelDiamonds, 4, "2 keyframes x 2 channels = 4 diamonds");
-    assert.equal(capcutCheck.blendVal, "add");
+    })()`);
+    await new Promise((r) => setTimeout(r, 200));
 
+    // Verify Undo & Redo work cleanly!
+    const beforeUndo = await cdp.eval(`document.getElementById("dirRotate").value`);
+    assert.equal(Number(beforeUndo), 12);
+    await cdp.eval(`document.getElementById("directorUndoBtn").click(); document.getElementById("directorUndoBtn").click(); document.getElementById("directorUndoBtn").click();`);
+    await new Promise((r) => setTimeout(r, 120));
+    const afterUndo = await cdp.eval(`Number(document.getElementById("dirRotate").value)`);
+    assert.equal(afterUndo, 0, "Undo must revert rotation back to 0");
+    await cdp.eval(`document.getElementById("directorRedoBtn").click(); document.getElementById("directorRedoBtn").click(); document.getElementById("directorRedoBtn").click();`);
+    await new Promise((r) => setTimeout(r, 120));
+    const afterRedo = await cdp.eval(`Number(document.getElementById("dirRotate").value)`);
+    assert.equal(afterRedo, 12, "Redo must restore rotation back to 12");
+
+    // Capture above-the-fold Dark & Light screenshots matching CapCut reference!
     if (captureDir) {
-      // Capture both with Uniform Scale ON (default CapCut above-the-fold view showing Position+Size+Align+Blend+Opacity)
-      await cdp.eval(`document.getElementById("dirUniformScaleToggle").click()`);
-      await new Promise((r) => setTimeout(r, 100));
-      await cdp.screenshot(path.join(captureDir, "00_capcut_light_property_keyframes.png"));
       await cdp.eval(`document.documentElement.dataset.theme = "dark"`);
       await new Promise((r) => setTimeout(r, 120));
-      await cdp.screenshot(path.join(captureDir, "00b_capcut_dark_property_keyframes.png"));
+      await cdp.screenshot(path.join(captureDir, "01_nle_dark_basic_above_fold.png"));
       await cdp.eval(`document.documentElement.dataset.theme = "light"`);
-      await new Promise((r) => setTimeout(r, 100));
+      await new Promise((r) => setTimeout(r, 120));
+      await cdp.screenshot(path.join(captureDir, "02_nle_light_basic_above_fold.png"));
     }
 
-    // Verify generated ATL in CapCut Channels mode emits blend "add" + parallel channel tracks!
-    await cdp.eval(`document.getElementById("directorAtlToggleBtn").click()`);
-    await new Promise((r) => setTimeout(r, 120));
-    const chAtlText = await cdp.eval(`document.getElementById("directorAtlCode").textContent`);
-    assert.ok(chAtlText.includes('blend "add"'), `Expected blend "add" in channels ATL:\n${chAtlText}`);
-    assert.ok(chAtlText.includes("parallel:"), `Expected parallel: for independent scale+opacity channels:\n${chAtlText}`);
-    assert.ok(chAtlText.includes("zoom 1.3"), `Expected zoom 1.3 in channels ATL:\n${chAtlText}`);
-    assert.ok(chAtlText.includes("alpha 0.2"), `Expected alpha 0.2 in channels ATL:\n${chAtlText}`);
-    await cdp.eval(`document.getElementById("directorAtlToggleBtn").click()`);
-
-    // 3. Switch to Whole-Frame Keyframes tab -> check 0.00s Start Pose, Time Ruler, Playhead
-    await cdp.eval(`document.querySelector('[data-motion-mode="keyframes"]').click()`);
-    await new Promise((r) => setTimeout(r, 200));
-    const tlInit = await cdp.eval(`({
-      hasStart: Boolean(document.getElementById("dirKfStartBtn")),
-      hasRuler: Boolean(document.getElementById("dirTimelineRuler")),
-      hasPlayhead: Boolean(document.getElementById("dirPlayhead")),
-      diamonds: document.querySelectorAll(".ve-kf-diamond").length,
-    })`);
-    assert.equal(tlInit.hasStart, true, "0.00s Start Pose diamond missing");
-    assert.equal(tlInit.hasRuler, true, "Time ruler missing");
-    assert.equal(tlInit.hasPlayhead, true, "Playhead missing");
-    assert.ok(tlInit.diamonds >= 2, `Expected start + kf1 diamonds, got ${tlInit.diamonds}`);
-
-    // 4. Add a 2nd keyframe, adjust blur & cut-in crop, add a parallel track (hover_bob), pick easeout_back via SVG Curve Picker, set repeat N = 3, enable Onion Skin
-    await cdp.eval(`
-      document.getElementById("dirKfAddBtn").click();
+    // 4. Test Blur & Cut-in Crop in Mask/Blur sub-tab + Segment Click -> 12-Curve SVG Warper Picker + Loop Repeat N = 3
+    await cdp.eval(`(() => {
+      document.querySelector('[data-insp-tab="fx"]').click();
       document.getElementById("dirCropCutinBtn").click();
       const blur = document.getElementById("dirBlur");
       blur.value = "5.5";
-      blur.dispatchEvent(new Event("input", { bubbles: true }));
+      blur.dispatchEvent(new Event("change", { bubbles: true }));
       const loopSel = document.getElementById("dirLoopModeSelect");
       loopSel.value = "count";
       loopSel.dispatchEvent(new Event("change", { bubbles: true }));
@@ -388,71 +374,66 @@ while True:
       cnt.value = "3";
       cnt.dispatchEvent(new Event("change", { bubbles: true }));
       document.getElementById("directorOnionBtn").click();
-      document.getElementById("dirWarperCurveBtn").click();
-    `);
-    await new Promise((r) => setTimeout(r, 200));
+      // Click segment bar on scale channel -> opens 12-card SVG Warper popover!
+      document.querySelector('[data-seg-ch="scale"]').click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 180));
     const curveCardsCount = await cdp.eval(`document.querySelectorAll("#dirWarperPopover .ve-curve-card").length`);
     assert.equal(curveCardsCount, 12, "Visual SVG curve picker must render all 12 warpers");
+    await cdp.eval(`document.querySelector('#dirWarperPopover [data-pick-ch-warper="easeout_back"]').click()`);
 
-    if (captureDir) {
-      await cdp.screenshot(path.join(captureDir, "01_director_timeline_and_curve_picker.png"));
-    }
-
-    // Pick easeout_back from curve popover & add parallel track hover_bob + open ATL preview drawer
-    await cdp.eval(`
-      document.querySelector('#dirWarperPopover [data-pick-warper="easeout_back"]').click();
-      document.getElementById("dirAddParallelBtn").click();
-      document.querySelector('#dirParallelMenu [data-add-parallel="hover_bob"]').click();
+    // 5. Switch to CapCut "动画" Main Tab -> Loop sub-tab -> add Hover Bob -> inspect generated ATL!
+    await cdp.eval(`(() => {
+      document.querySelector('[data-main-tab="anim"]').click();
+      document.querySelector('[data-anim-sub="loop"]').click();
+      document.querySelector('[data-loop-tpl="hover_bob"]').click();
       document.getElementById("directorAtlToggleBtn").click();
-    `);
-    await new Promise((r) => setTimeout(r, 220));
+    })()`);
+    await new Promise((r) => setTimeout(r, 200));
+
     const atlText = await cdp.eval(`document.getElementById("directorAtlCode").textContent`);
-    assert.ok(atlText.includes("parallel:"), `Expected parallel: in ATL preview:\n${atlText}`);
-    assert.ok(atlText.includes("easeout_back"), `Expected easeout_back in ATL preview:\n${atlText}`);
-    assert.ok(atlText.includes("blur 5.5"), `Expected blur 5.5 in ATL preview:\n${atlText}`);
-    assert.ok(atlText.includes("crop (0.0, 0.14, 1.0, 0.42)"), `Expected cut-in crop in ATL preview:\n${atlText}`);
-    assert.ok(atlText.includes("repeat 3"), `Expected repeat 3 in ATL preview:\n${atlText}`);
+    assert.ok(atlText.includes('blend "add"'), `Expected blend "add" in ATL:\n${atlText}`);
+    assert.ok(atlText.includes("parallel:"), `Expected parallel: in ATL:\n${atlText}`);
+    assert.ok(atlText.includes("easeout_back"), `Expected easeout_back in ATL:\n${atlText}`);
+    assert.ok(atlText.includes("blur 5.5"), `Expected blur 5.5 in ATL:\n${atlText}`);
+    assert.ok(atlText.includes("crop (0.0, 0.14, 1.0, 0.42)"), `Expected cut-in crop in ATL:\n${atlText}`);
+    assert.ok(atlText.includes("repeat 3"), `Expected repeat 3 in ATL:\n${atlText}`);
 
     if (captureDir) {
-      await cdp.screenshot(path.join(captureDir, "02_director_parallel_tracks_and_atl.png"));
+      await cdp.eval(`document.getElementById("directorAtlToggleBtn").click(); document.querySelector('[data-anim-sub="in"]').click(); document.documentElement.dataset.theme = "dark";`);
+      await new Promise((r) => setTimeout(r, 150));
+      await cdp.screenshot(path.join(captureDir, "03_nle_dark_anim_presets_tab.png"));
+      await cdp.eval(`document.documentElement.dataset.theme = "light"`);
     }
 
-    // 5. Module D: Enable Multi-Actor Choreography, switch to Eileen inside Director, add a preset motion on Eileen, Apply & verify BOTH nodes saved atomically!
-    await cdp.eval(`
-      document.getElementById("directorAtlToggleBtn").click();
-      document.getElementById("directorChoreoBtn").click();
-    `);
-    await new Promise((r) => setTimeout(r, 200));
-    const choreoLanes = await cdp.eval(`document.querySelectorAll("[data-choreo-node]").length`);
-    assert.ok(choreoLanes >= 3, `Expected BG + Eileen + Lucy choreography lanes, got ${choreoLanes}`);
-
-    // Switch to Eileen via choreography lane button and give her a keyframe
-    await cdp.eval(`
-      document.querySelector('[data-choreo-select="node_show_e"]').click();
-      document.getElementById("dirKfAddBtn").click();
-    `);
-    await new Promise((r) => setTimeout(r, 200));
-    if (captureDir) {
-      await cdp.screenshot(path.join(captureDir, "03_director_multi_actor_choreography.png"));
-    }
+    // 6. Multi-Actor Seamless Editing in Unified Timeline: click Eileen row -> apply Entrance preset "slide_left_in" -> Apply!
+    await cdp.eval(`(() => {
+      document.querySelector('[data-select-actor="node_show_e"]').click();
+      document.querySelector('[data-main-tab="anim"]').click();
+      document.querySelector('[data-anim-sub="in"]').click();
+      document.querySelector('[data-apply-preset="slide_left_in"]').click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 180));
     await cdp.eval(`document.getElementById("directorApplyBtn").click()`);
     await waitFor(() => cdp.eval(`!window.__renpyStageController.isDirectorOpen()`), 5000);
 
-    const committedBoth = await cdp.eval(`
-      (() => {
-        const g = window.__renpyStudio.getActiveGraph();
-        const l = g.nodes.find((n) => n.id === "node_show_l");
-        const e = g.nodes.find((n) => n.id === "node_show_e");
-        return {
-          lucyParallel: l?.stageMotion?.parallelTracks?.length || 0,
-          lucyRepeatCount: l?.stageMotion?.repeatCount || 0,
-          eileenKfs: e?.stageMotion?.keyframes?.length || 0,
-        };
-      })()
-    `);
-    assert.equal(committedBoth.lucyParallel, 1, "Lucy parallel track must persist after Apply");
-    assert.equal(committedBoth.lucyRepeatCount, 3, "Lucy repeat 3 must persist after Apply");
-    assert.ok(committedBoth.eileenKfs >= 1, "Eileen multi-actor edit must persist atomically on Apply");
+    const committedBoth = await cdp.eval(`(() => {
+      const g = window.__renpyStudio.getActiveGraph();
+      const l = g.nodes.find((n) => n.id === "node_show_l");
+      const e = g.nodes.find((n) => n.id === "node_show_e");
+      return {
+        lucyBlend: l?.stageTransform?.blend,
+        lucyParallel: l?.stageMotion?.parallelTracks?.length || 0,
+        lucyRepeatCount: l?.stageMotion?.repeatCount || 0,
+        lucyScaleKfs: l?.stageMotion?.channels?.scale?.length || 0,
+        eileenPosKfs: e?.stageMotion?.channels?.position?.length || 0,
+      };
+    })()`);
+    assert.equal(committedBoth.lucyBlend, "add");
+    assert.equal(committedBoth.lucyParallel, 1, "Lucy Hover Bob loop track must persist");
+    assert.equal(committedBoth.lucyRepeatCount, 3, "Lucy repeat 3 must persist");
+    assert.equal(committedBoth.lucyScaleKfs, 2, "Lucy auto-keyframed scale channel (0.00s + 0.80s) must persist");
+    assert.ok(committedBoth.eileenPosKfs >= 2, "Eileen slide_left_in preset channels must persist atomically");
 
     // 6. Module B: Custom Transition & Screen VFX Studio
     await cdp.eval(`

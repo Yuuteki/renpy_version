@@ -386,16 +386,18 @@ while True:
     })()`);
     assert.equal(dirLaunchReady, true, "Director Run-in-Ren'Py button must be visible & enabled");
 
-    // Switch to Presets tab -> click dim_inactive (matrixcolor!) -> Convert to Keyframes -> Save reusable Transform -> Apply
+    // Switch to CapCut Animation tab -> Reaction -> click dim_inactive (matrixcolor!) -> edit position & tint -> Save reusable Transform -> Back
     await cdp.eval(`(() => {
-      document.querySelector('[data-motion-mode="preset"]').click();
-      document.querySelector('[data-preset-id="dim_inactive"]').click();
-      document.getElementById('dirConvertKfBtn').click();
-      document.getElementById('dirKfAddBtn').click();
+      document.querySelector('[data-main-tab="anim"]').click();
+      document.querySelector('[data-anim-sub="react"]').click();
+      document.querySelector('[data-apply-preset="dim_inactive"]').click();
+      document.querySelector('[data-main-tab="visual"]').click();
       document.getElementById('dirXpos').value = '0.62';
-      document.getElementById('dirXpos').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('dirXpos').dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('[data-insp-tab="color"]').click();
       document.getElementById('dirMcTint').value = '#ffeed4';
-      document.getElementById('dirMcTint').dispatchEvent(new Event('input', { bubbles: true }));
+      document.getElementById('dirMcTint').dispatchEvent(new Event('change', { bubbles: true }));
+      document.getElementById('dirTransformMenuBtn').click();
       document.getElementById('directorSaveTransformName').value = 'hero_stage_demo';
       document.getElementById('directorSaveTransformBtn').click();
       // Clicking Back to Graph should preserve changes automatically (not discard!)
@@ -408,7 +410,7 @@ while True:
       return { enabled: n?.stageTransform?.enabled, mode: n?.stageMotion?.mode, ref: n?.stageMotion?.transformRef };
     })()`);
     assert.equal(savedNodeCheck.enabled, true, "Back button must persist stageTransform");
-    assert.equal(savedNodeCheck.mode, "keyframes", "Back button must persist stageMotion");
+    assert.equal(savedNodeCheck.mode, "channels", "Back button must persist unified channels stageMotion");
     assert.equal(savedNodeCheck.ref, "hero_stage_demo", "Back button must persist transformRef");
 
     // Add Camera & Pause nodes and connect them at end of graph
