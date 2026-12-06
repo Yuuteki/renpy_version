@@ -7,7 +7,7 @@ import { StageAssetLoader } from "./asset_loader.js";
 import { PipStageController } from "./pip_stage.js";
 import { StageDirectorModal } from "./director_modal.js";
 import { StageSidebarPanels } from "./panels.js";
-import { registerStageI18n, st } from "./stage_i18n.js";
+import { registerStageI18n } from "./stage_i18n.js";
 import { registerV09I18n } from "../core/v09_features.js";
 
 // 1. Register synchronous ATL & Transition codegen bridge immediately for app.js
@@ -20,34 +20,6 @@ window.__renpyStageEngine = {
 // 2. Register pure-UTF-8 translations for stage, timeline, transition VFX, and frame studio keys
 registerStageI18n();
 registerV09I18n();
-
-function summarizeStageMotionBadge(node) {
-  if (!node) return st("stage.cta.static");
-  const m = node.stageMotion;
-  if (m?.mode === "preset" && m.presetId) {
-    return `${st("stage.cta.preset_prefix")} ${m.presetId}`;
-  }
-  if (m?.mode === "channels") {
-    const chEntries = Object.values(m.channels || {}).filter((arr) => Array.isArray(arr) && arr.length > 0);
-    const totalKfs = chEntries.reduce((sum, arr) => sum + arr.length, 0);
-    if (totalKfs > 0) {
-      return `${chEntries.length}ch · ${totalKfs}kf`;
-    }
-  }
-  if (m?.mode === "keyframes") {
-    const kfCount = Array.isArray(m.keyframes) ? m.keyframes.length : 0;
-    const pCount = Array.isArray(m.parallelTracks)
-      ? m.parallelTracks.filter((t) => t?.enabled !== false && (t?.keyframes?.length || 0) > 0).length
-      : 0;
-    if (kfCount > 0 || pCount > 0) {
-      return pCount > 0 ? `${kfCount} kf · ${pCount} parallel` : `${kfCount} kf`;
-    }
-  }
-  if (node.stageTransform?.enabled) {
-    return st("stage.cta.positioned");
-  }
-  return st("stage.cta.static");
-}
 
 function bootStageWorkspace() {
   const studio = window.__renpyStudio;
@@ -69,37 +41,15 @@ function bootStageWorkspace() {
   let transitionStudio = null;
   let frameAnimStudio = null;
 
-  const imageStageCtaEl = document.getElementById("imageStageDirectorCta");
-  const imageStageBadgeEl = document.getElementById("imageStageDirectorBadge");
-  const imageOpenStageBtn = document.getElementById("imageOpenStageDirectorBtn");
-  const cameraStageBadgeEl = document.getElementById("cameraStageDirectorBadge");
-  const cameraOpenStageBtn = document.getElementById("cameraOpenStageDirectorBtn");
-
   const getSelectedNode = () => {
     const graph = studio.getActiveGraph?.();
     if (!graph?.selectedNodeId) return null;
     return graph.nodes.find((n) => n.id === graph.selectedNodeId) || null;
   };
 
-  const syncInspectorStageCta = (node) => {
-    if (!node) return;
-    if (node.type === "image") {
-      const mode = node.imageMode || "show";
-      imageStageCtaEl?.classList.toggle("hidden", mode === "hide");
-      if (imageStageBadgeEl) {
-        imageStageBadgeEl.textContent = summarizeStageMotionBadge(node);
-      }
-    } else if (node.type === "camera") {
-      if (cameraStageBadgeEl) {
-        cameraStageBadgeEl.textContent = summarizeStageMotionBadge(node);
-      }
-    }
-  };
-
   const syncInspectorStudios = (node) => {
     const target = node || getSelectedNode();
     if (!target) return;
-    syncInspectorStageCta(target);
     if (target.type === "animation") {
       transitionStudio?.sync(target);
     }
@@ -141,20 +91,6 @@ function bootStageWorkspace() {
   frameAnimStudio = new FrameAnimStudioController({
     studio,
     assetLoader,
-  });
-
-  imageOpenStageBtn?.addEventListener("click", () => {
-    const node = getSelectedNode();
-    if (node && node.type === "image" && (node.imageMode || "show") !== "hide") {
-      directorModal.openForNode(node.id);
-    }
-  });
-
-  cameraOpenStageBtn?.addEventListener("click", () => {
-    const node = getSelectedNode();
-    if (node && node.type === "camera") {
-      directorModal.openForNode(node.id);
-    }
   });
 
   // Chain cleanly onto existing studio_ux.js hooks without clobbering them

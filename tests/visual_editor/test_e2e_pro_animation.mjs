@@ -269,27 +269,21 @@ while True:
     const url = `${bridgeInfo.url}editor/index.html?project=${encodeURIComponent(tmpDir)}&bridge=${encodeURIComponent(bridgeInfo.url)}&token=${encodeURIComponent(bridgeInfo.token)}&lang=zh-CN`;
     await cdp.send("Page.navigate", { url });
     await waitFor(
-      () => cdp.eval(`Boolean(window.__renpyStudio && window.__renpyStageController && document.getElementById("imageOpenStageDirectorBtn"))`),
+      () => cdp.eval(`Boolean(window.__renpyStudio && window.__renpyStageController && document.getElementById("stagePipExpandBtn"))`),
       12000,
     );
 
-    // 1. Open Inspector on node_show_l (so BOTH Eileen and Lucy are on stage!) and verify prominent Stage CTA button
+    // 1. Open Inspector on node_show_l (so BOTH Eileen and Lucy are on stage!) and confirm redundant CTA card is removed
     await cdp.eval(`
       window.__renpyStudio.selectNode("node_show_l");
       window.__renpyStudio.setInspectorState(true);
     `);
     await new Promise((r) => setTimeout(r, 250));
-    const ctaVisible = await cdp.eval(`
-      (() => {
-        const cta = document.getElementById("imageStageDirectorCta");
-        const btn = document.getElementById("imageOpenStageDirectorBtn");
-        return Boolean(cta && !cta.classList.contains("hidden") && btn && btn.offsetHeight > 20);
-      })()
-    `);
-    assert.equal(ctaVisible, true, "Prominent 16:9 Stage CTA button must be visible in Image Inspector");
+    const ctaRemoved = await cdp.eval(`!document.getElementById("imageStageDirectorCta") && !document.getElementById("cameraStageDirectorCta")`);
+    assert.equal(ctaRemoved, true, "Redundant inspector stage CTA cards must be removed");
 
-    // 2. Click prominent CTA button -> opens Unified NLE + CapCut Stage Director!
-    await cdp.eval(`document.getElementById("imageOpenStageDirectorBtn").click()`);
+    // 2. Click PiP Stage Expand button -> opens Unified NLE + CapCut Stage Director!
+    await cdp.eval(`document.getElementById("stagePipExpandBtn").click()`);
     await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`), 5000);
     await new Promise((r) => setTimeout(r, 250));
 
@@ -484,7 +478,7 @@ while True:
     assert.ok(committedBoth.eileenPosKfs >= 2, "Eileen slide_left_in preset channels must persist atomically");
 
     // 5b. Re-opening an already-animated node must automatically open in Animate mode!
-    await cdp.eval(`document.getElementById("imageOpenStageDirectorBtn").click()`);
+    await cdp.eval(`document.getElementById("stagePipExpandBtn").click()`);
     await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`), 5000);
     await new Promise((r) => setTimeout(r, 160));
     const reopenAnimCheck = await cdp.eval(`!document.querySelector(".ve-director-shell").classList.contains("is-static-mode")`);
