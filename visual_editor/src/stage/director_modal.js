@@ -139,8 +139,9 @@ export class StageDirectorModal {
     this.uniformScale = true;
     this.blendSectionEnabled = true;
 
-    // Unified NLE Timeline state
-    this.autoKeyEnabled = true;
+    // Static vs Animation mode (default Static; switching to Animate silently enables Auto-Key with no toggle clutter)
+    this.editorMode = "static"; // "static" | "animate"
+    this.stashedMotionByActor = new Map(); // actorKey -> stashed stageMotion when temporarily switched to Static
     this.pxPerSec = 150;
     this.timelineHorizonSec = 4.0;
     this.clipDurationByActor = new Map(); // nodeId -> seconds
@@ -243,11 +244,16 @@ export class StageDirectorModal {
           </div>
 
           <div class="ve-director-topbar-center">
-            <button id="directorPlayBtn" class="ve-dir-play-btn" type="button">
+            <div class="ve-nle-mode-switch" id="directorModeSwitch" role="tablist">
+              <button id="directorModeStaticBtn" type="button" class="ve-nle-mode-btn is-active" data-editor-mode="static" data-dir-i18n="stage.nle.mode_static">${st("stage.nle.mode_static")}</button>
+              <button id="directorModeAnimBtn" type="button" class="ve-nle-mode-btn" data-editor-mode="animate" data-dir-i18n="stage.nle.mode_animate">${st("stage.nle.mode_animate")}</button>
+            </div>
+            <div class="ve-dir-sep ve-anim-only-ctrl"></div>
+            <button id="directorPlayBtn" class="ve-dir-play-btn ve-anim-only-ctrl" type="button">
               <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
               <span id="directorPlayLabel">${st("stage.director.play")}</span>
             </button>
-            <span id="directorTimeReadout" class="ve-dir-time-readout">0.00s / 2.00s</span>
+            <span id="directorTimeReadout" class="ve-dir-time-readout ve-anim-only-ctrl">0.00s / 2.00s</span>
             <div class="ve-dir-sep"></div>
             <div class="ve-nle-zoom-pill">
               <button id="directorCanvasZoomOutBtn" type="button" class="ve-cc-icon-btn" title="Zoom Out">−</button>
@@ -276,8 +282,8 @@ export class StageDirectorModal {
             <div class="ve-stage-float-bar">
               <button id="directorSafeZoneBtn" class="ve-float-pill is-active" type="button" data-dir-i18n="stage.director.safezone">${st("stage.director.safezone")}</button>
               <button id="directorGridBtn" class="ve-float-pill is-active" type="button" data-dir-i18n="stage.director.grid">${st("stage.director.grid")}</button>
-              <button id="directorPathBtn" class="ve-float-pill is-active" type="button" data-dir-i18n="stage.director.path">${st("stage.director.path")}</button>
-              <button id="directorOnionBtn" class="ve-float-pill" type="button" data-dir-i18n="stage.director.onion">${st("stage.director.onion")}</button>
+              <button id="directorPathBtn" class="ve-float-pill is-active ve-anim-only-ctrl" type="button" data-dir-i18n="stage.director.path">${st("stage.director.path")}</button>
+              <button id="directorOnionBtn" class="ve-float-pill ve-anim-only-ctrl" type="button" data-dir-i18n="stage.director.onion">${st("stage.director.onion")}</button>
             </div>
 
             <div id="directorAtlDrawer" class="ve-director-atl-drawer hidden">
@@ -566,10 +572,6 @@ export class StageDirectorModal {
         <footer class="ve-director-dock ve-nle-dock">
           <div class="ve-nle-tl-bar">
             <div class="ve-nle-tl-bar-left">
-              <button id="dirAutoKeyBtn" class="ve-nle-autokey-btn is-active" type="button" title="${esc(st("stage.cc.auto_kf_tip"))}">
-                <span class="ve-nle-rec-dot"></span>
-                <span data-dir-i18n="stage.cc.auto_kf">${st("stage.cc.auto_kf")}</span>
-              </button>
               <button id="dirChKeyAllBtn" class="secondary ve-dir-mini-btn" type="button" data-dir-i18n="stage.cc.key_all_now">${st("stage.cc.key_all_now")}</button>
               <div class="ve-dir-sep"></div>
 
@@ -625,11 +627,14 @@ export class StageDirectorModal {
 
     this.hostEl.appendChild(this.backdropEl);
 
+    this.shellEl = this.backdropEl.querySelector(".ve-director-shell");
     this.stageMountEl = this.backdropEl.querySelector("#directorStageMount");
     this.targetTitleEl = this.backdropEl.querySelector("#directorTargetTitle");
     this.targetSubEl = this.backdropEl.querySelector("#directorTargetSub");
     this.undoBtn = this.backdropEl.querySelector("#directorUndoBtn");
     this.redoBtn = this.backdropEl.querySelector("#directorRedoBtn");
+    this.modeStaticBtn = this.backdropEl.querySelector("#directorModeStaticBtn");
+    this.modeAnimBtn = this.backdropEl.querySelector("#directorModeAnimBtn");
     this.canvasZoomResetBtn = this.backdropEl.querySelector("#directorCanvasZoomResetBtn");
     this.transformNameRowEl = this.backdropEl.querySelector("#directorTransformNameRow");
     this.transformNameInput = this.backdropEl.querySelector("#directorTransformNameInput");
@@ -641,7 +646,6 @@ export class StageDirectorModal {
     this.timeReadoutEl = this.backdropEl.querySelector("#directorTimeReadout");
     this.timelineBodyEl = this.backdropEl.querySelector("#directorTimelineBody");
     this.inlineKfBarEl = this.backdropEl.querySelector("#dirInlineKfBar");
-    this.autoKeyBtn = this.backdropEl.querySelector("#dirAutoKeyBtn");
     this.loopModeSelect = this.backdropEl.querySelector("#dirLoopModeSelect");
     this.repeatCountInput = this.backdropEl.querySelector("#dirRepeatCountInput");
     this.tlZoomSlider = this.backdropEl.querySelector("#dirTlZoomSlider");
@@ -709,6 +713,8 @@ export class StageDirectorModal {
   _captureHistorySnapshot() {
     this._saveActiveActorDraft();
     return {
+      editorMode: this.editorMode,
+      activeMainTab: this.activeMainTab,
       targetNodeId: this.targetNodeId,
       activeTargetKey: this.activeTargetKey,
       isCamera: this.isCamera,
@@ -716,6 +722,7 @@ export class StageDirectorModal {
       draftMotion: structuredClone(this.draftMotion),
       actorDrafts: Array.from(this.actorDrafts.entries()).map(([k, v]) => [k, structuredClone(v)]),
       clipDurations: Array.from(this.clipDurationByActor.entries()),
+      stashedMotionByActor: Array.from(this.stashedMotionByActor.entries()).map(([k, v]) => [k, structuredClone(v)]),
     };
   }
 
@@ -740,8 +747,11 @@ export class StageDirectorModal {
 
   _applyHistorySnapshot(snap) {
     if (!snap) return;
+    const prevMode = this.editorMode;
     this.viewport.stopPlayback();
     this.isPlaying = false;
+    this.editorMode = snap.editorMode === "animate" ? "animate" : "static";
+    this.activeMainTab = snap.activeMainTab || "visual";
     this.targetNodeId = snap.targetNodeId;
     this.activeTargetKey = snap.activeTargetKey;
     this.isCamera = snap.isCamera;
@@ -749,12 +759,17 @@ export class StageDirectorModal {
     this.draftMotion = structuredClone(snap.draftMotion);
     this.actorDrafts = new Map(snap.actorDrafts.map(([k, v]) => [k, structuredClone(v)]));
     this.clipDurationByActor = new Map(snap.clipDurations);
+    this.stashedMotionByActor = new Map((snap.stashedMotionByActor || []).map(([k, v]) => [k, structuredClone(v)]));
     if (this.snapshot) {
       this.snapshot.activeSpriteKey = this.activeTargetKey;
     }
+    this._syncEditorModeUi();
     this.viewport.render();
     this._syncAllUi();
     this._syncUndoRedoButtons();
+    if (prevMode !== this.editorMode) {
+      requestAnimationFrame(() => this.viewport.updateScale());
+    }
   }
 
   undo() {
@@ -793,13 +808,25 @@ export class StageDirectorModal {
       this.viewport.resetViewportView();
     });
 
-    // Main CapCut tabs: 画面 | 动画
+    // Static vs Animation mode switch in topbar
+    this.modeStaticBtn.addEventListener("click", () => {
+      this._setEditorMode("static", { pushUndo: true });
+    });
+    this.modeAnimBtn.addEventListener("click", () => {
+      this._setEditorMode("animate", { pushUndo: true });
+    });
+
+    // Main CapCut tabs: 画面 | 动画 (clicking 动画 tab automatically enters Animation mode!)
     this.backdropEl.querySelectorAll("[data-main-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this.activeMainTab = btn.dataset.mainTab;
-        this._syncInspectorTabs();
-        if (this.activeMainTab === "anim") {
-          this._renderAnimPresetGallery();
+        if (this.activeMainTab === "anim" && this.editorMode !== "animate") {
+          this._setEditorMode("animate", { pushUndo: false, keepMainTab: true });
+        } else {
+          this._syncInspectorTabs();
+          if (this.activeMainTab === "anim") {
+            this._renderAnimPresetGallery();
+          }
         }
       });
     });
@@ -876,11 +903,7 @@ export class StageDirectorModal {
       this._syncAtlPreview();
     });
 
-    // Auto-key toggle & Key All button
-    this.autoKeyBtn.addEventListener("click", () => {
-      this.autoKeyEnabled = !this.autoKeyEnabled;
-      this.autoKeyBtn.classList.toggle("is-active", this.autoKeyEnabled);
-    });
+    // Key All button (Auto-Key is silently active in Animate mode — no toggle button!)
     this.backdropEl.querySelector("#dirChKeyAllBtn").addEventListener("click", () => {
       this._toggleGroupKfAtPlayhead(["position", "scale", "rotate", "opacity"]);
     });
@@ -1347,11 +1370,12 @@ export class StageDirectorModal {
       if (isTyping) return;
 
       if (event.key === " ") {
+        if (this.editorMode !== "animate") return;
         event.preventDefault();
         this.togglePlayback();
         return;
       }
-      if ((event.key === "Delete" || event.key === "Backspace") && this.selectedChannelId && this.selectedChannelKfId) {
+      if ((event.key === "Delete" || event.key === "Backspace") && this.editorMode === "animate" && this.selectedChannelId && this.selectedChannelKfId) {
         event.preventDefault();
         removeChannelKeyframe(this.draftMotion, this.selectedChannelId, this.selectedChannelKfId);
         this.selectedChannelKfId = null;
@@ -1360,7 +1384,7 @@ export class StageDirectorModal {
         this._syncAllUi();
         return;
       }
-      if (mod && event.key.toLowerCase() === "c" && this.selectedChannelId && this.selectedChannelKfId) {
+      if (mod && event.key.toLowerCase() === "c" && this.editorMode === "animate" && this.selectedChannelId && this.selectedChannelKfId) {
         const kf = (this.draftMotion.channels?.[this.selectedChannelId] || []).find((k) => k.id === this.selectedChannelKfId);
         if (kf) {
           this.copiedKeyframe = {
@@ -1373,7 +1397,7 @@ export class StageDirectorModal {
         }
         return;
       }
-      if (mod && event.key.toLowerCase() === "v" && this.copiedKeyframe) {
+      if (mod && event.key.toLowerCase() === "v" && this.editorMode === "animate" && this.copiedKeyframe) {
         event.preventDefault();
         const created = upsertChannelKeyframe(
           this.draftMotion,
@@ -1391,7 +1415,7 @@ export class StageDirectorModal {
         this._syncAllUi();
         return;
       }
-      if (event.key === "," || event.key === ".") {
+      if ((event.key === "," || event.key === ".") && this.editorMode === "animate") {
         event.preventDefault();
         const delta = event.key === "." ? 0.05 : -0.05;
         this._scrubToTime(Math.max(0, roundFloat(this.playheadTime + delta, 2)));
@@ -1583,6 +1607,9 @@ export class StageDirectorModal {
     this.presetWarper = this.draftMotion.presetWarper || "easeout_quad";
     this.uniformScale = Math.abs(Math.abs(this.draftTransform.xzoom) - Math.abs(this.draftTransform.yzoom)) < 0.005;
     this.expandedActors.add(target.id);
+    this.stashedMotionByActor.clear();
+    this.editorMode = this._actorHasMotion(this.draftMotion) ? "animate" : "static";
+    this._syncEditorModeUi();
 
     const display = this.studio.getNodeDisplay?.(target);
     this.targetTitleEl.textContent = display?.title || "Stage Director";
@@ -1623,6 +1650,9 @@ export class StageDirectorModal {
     this.uniformScale = Math.abs(Math.abs(this.draftTransform.xzoom) - Math.abs(this.draftTransform.yzoom)) < 0.005;
     this.clipDurationByActor.set("__transform__", 2.0);
     this.expandedActors.add("__transform__");
+    this.stashedMotionByActor.clear();
+    this.editorMode = this._actorHasMotion(this.draftMotion) ? "animate" : "static";
+    this._syncEditorModeUi();
 
     const isStaticDef = (img) => !img.definitionType || img.definitionType === "static" || img.type === "static";
     const isBgDef = (img) => img.category === "bg" || /^bg\b/i.test(`${img.name || ""}`.trim());
@@ -1756,6 +1786,73 @@ export class StageDirectorModal {
     }
   }
 
+  _actorHasMotion(m) {
+    if (!m) return false;
+    return hasAnyChannelKeyframes(m) || (m.parallelTracks?.length || 0) > 0 || (m.mode === "preset" && Boolean(m.presetId));
+  }
+
+  _getCurrentStashKey() {
+    return this.mode === "transform" ? "__transform__" : (this.targetNodeId || "__active__");
+  }
+
+  _syncEditorModeUi() {
+    const isStatic = this.editorMode !== "animate";
+    this.shellEl?.classList.toggle("is-static-mode", isStatic);
+    this.modeStaticBtn?.classList.toggle("is-active", isStatic);
+    this.modeAnimBtn?.classList.toggle("is-active", !isStatic);
+    const hasStashed = this.stashedMotionByActor.has(this._getCurrentStashKey());
+    this.modeAnimBtn?.classList.toggle("has-stashed-anim", isStatic && hasStashed);
+  }
+
+  _setEditorMode(nextMode, { pushUndo = true, keepMainTab = false } = {}) {
+    const normalized = nextMode === "animate" ? "animate" : "static";
+    if (this.editorMode === normalized) {
+      this._syncEditorModeUi();
+      return;
+    }
+    this.viewport.stopPlayback();
+    this.isPlaying = false;
+    this._syncPlayButton();
+
+    const stashKey = this._getCurrentStashKey();
+    if (normalized === "static") {
+      if (this._actorHasMotion(this.draftMotion)) {
+        this.stashedMotionByActor.set(stashKey, structuredClone(this.draftMotion));
+      }
+      this.draftMotion = normalizeStageMotion({
+        mode: "none",
+        exportMode: this.draftMotion.exportMode,
+        transformRef: this.draftMotion.transformRef,
+      });
+      this.activePresetId = "";
+      this.selectedChannelId = null;
+      this.selectedChannelKfId = null;
+      this.playheadTime = 0;
+      if (!keepMainTab) this.activeMainTab = "visual";
+      this.editorMode = "static";
+      this._markActiveActorDirty();
+    } else {
+      this.editorMode = "animate";
+      const stashed = this.stashedMotionByActor.get(stashKey);
+      if (stashed && !this._actorHasMotion(this.draftMotion)) {
+        this.draftMotion = structuredClone(stashed);
+        this.stashedMotionByActor.delete(stashKey);
+        this.activePresetId = this.draftMotion.presetId || "";
+        this._markActiveActorDirty();
+      } else {
+        this.draftMotion.mode = "channels";
+      }
+      this._ensureActiveActorExpanded();
+    }
+
+    this._syncEditorModeUi();
+    if (pushUndo) this._pushHistory();
+    this._syncAllUi();
+    requestAnimationFrame(() => {
+      this.viewport.updateScale();
+    });
+  }
+
   _getDefaultPresetName() {
     if (this.isCamera) return "truecenter";
     if (this.activeTargetKey === "__background__") return "topleft";
@@ -1796,8 +1893,17 @@ export class StageDirectorModal {
       this.targetSubEl.textContent = display?.content || "";
       this.exportModeSelect.value = this.draftMotion.exportMode || "inline";
       this.saveTransformNameInput.value = this.draftMotion.transformRef || "";
+      let modeChanged = false;
+      if (this.editorMode !== "animate" && this._actorHasMotion(this.draftMotion)) {
+        this.editorMode = "animate";
+        modeChanged = true;
+      }
+      this._syncEditorModeUi();
       this.viewport.render();
       this._syncAllUi();
+      if (modeChanged) {
+        requestAnimationFrame(() => this.viewport.updateScale());
+      }
       return;
     }
 
@@ -1828,7 +1934,7 @@ export class StageDirectorModal {
   }
 
   _getActiveEditablePose() {
-    if (hasAnyChannelKeyframes(this.draftMotion) || (this.draftMotion.parallelTracks?.length || 0) > 0) {
+    if (this.editorMode === "animate" && (hasAnyChannelKeyframes(this.draftMotion) || (this.draftMotion.parallelTracks?.length || 0) > 0)) {
       const compiled = compileStageMotion(this.draftMotion, this.draftTransform);
       return normalizeStageTransform(
         evaluateMotionAtTime(compiled, this.draftTransform, this.playheadTime),
@@ -1939,6 +2045,24 @@ export class StageDirectorModal {
   _patchActivePose(patch, { commit = false } = {}) {
     this.viewport.stopPlayback();
     this.isPlaying = false;
+
+    const isAnimMode = this.editorMode === "animate";
+    if (!isAnimMode) {
+      this.draftTransform = normalizeStageTransform({
+        ...this.draftTransform,
+        ...patch,
+        enabled: true,
+        crop: patch.crop !== undefined ? (patch.crop === null ? null : normalizeStageCrop(patch.crop)) : this.draftTransform.crop,
+        matrixcolor: patch.matrixcolor ? normalizeMatrixColor(patch.matrixcolor) : this.draftTransform.matrixcolor,
+      }, this._getDefaultPresetName());
+      this._markActiveActorDirty();
+      this._syncStagePreview();
+      this._syncInspectorFields();
+      this._syncAtlPreview();
+      if (commit) this._pushHistory();
+      return;
+    }
+
     this.draftMotion.mode = "channels";
 
     const touchedChannels = new Set();
@@ -1958,9 +2082,9 @@ export class StageDirectorModal {
     touchedChannels.forEach((cid) => {
       const list = this.draftMotion.channels?.[cid] || [];
       const hadCount = list.length;
-      const shouldAutoKey = list.length > 0 || (this.autoKeyEnabled && this.playheadTime > 0.03);
+      // Silent Auto-Key is always active in Animate mode: moving playhead to t > 0 and editing auto-anchors 0.00s + creates KF at t!
+      const shouldAutoKey = list.length > 0 || this.playheadTime > 0.03;
       if (shouldAutoKey) {
-        // Auto-anchor 0.00s when Auto-Key creates the very first keyframe at t > 0!
         if (list.length === 0 && this.playheadTime > 0.03) {
           upsertChannelKeyframe(this.draftMotion, cid, 0, this.draftTransform, { warper: "linear" });
         }
@@ -2020,13 +2144,24 @@ export class StageDirectorModal {
       patch.rotate = nextTransform.rotate;
     }
 
+    if (this.editorMode !== "animate") {
+      this.draftTransform = normalizeStageTransform({ ...this.draftTransform, ...patch, enabled: true }, this._getDefaultPresetName());
+      this._markActiveActorDirty();
+      this._syncInspectorFields();
+      if (isCommit) {
+        this._syncAtlPreview();
+        this._pushHistory();
+      }
+      return;
+    }
+
     let structureChanged = false;
     Object.keys(patch).forEach((k) => {
       const cid = PROP_TO_CHANNEL[k];
       if (!cid) return;
       const list = this.draftMotion.channels?.[cid] || [];
       const hadCount = list.length;
-      if (list.length > 0 || (this.autoKeyEnabled && this.playheadTime > 0.03)) {
+      if (list.length > 0 || this.playheadTime > 0.03) {
         if (list.length === 0 && this.playheadTime > 0.03) {
           upsertChannelKeyframe(this.draftMotion, cid, 0, this.draftTransform, { warper: "linear" });
         }
@@ -2140,6 +2275,7 @@ export class StageDirectorModal {
       this.draftMotion.repeatCount = 0;
       this.selectedChannelId = null;
       this.selectedChannelKfId = null;
+      this.stashedMotionByActor.delete(this._getCurrentStashKey());
       this._markActiveActorDirty();
       this._pushHistory();
       this._syncAllUi();
@@ -2203,12 +2339,15 @@ export class StageDirectorModal {
 
   // ==================== UI SYNC ====================
   _syncAllUi() {
+    this._syncEditorModeUi();
     this._syncInspectorTabs();
     this._syncStagePreview();
     this._syncInspectorFields();
     this._syncLoopUi();
-    this._renderUnifiedTimeline();
-    this._syncInlineKfBar();
+    if (this.editorMode === "animate") {
+      this._renderUnifiedTimeline();
+      this._syncInlineKfBar();
+    }
     this._syncMotionPathOverlay();
     this._syncOnionSkin();
     this._syncAtlPreview();
@@ -2244,13 +2383,17 @@ export class StageDirectorModal {
 
   _syncStagePreview() {
     if (!this.activeTargetKey) return;
-    // Always keep ALL stage actors synced at playheadTime (Unified Multi-Actor Stage!)
+    // Always keep ALL stage actors synced cleanly (static pose in Static mode, evaluated at playheadTime in Animate mode)
     if (this.mode === "node") {
       this.actorDrafts.forEach((actor) => {
         if (actor.nodeId === this.targetNodeId) return;
-        const comp = compileStageMotion(actor.stageMotion, actor.stageTransform);
-        const pose = evaluateMotionAtTime(comp, actor.stageTransform, this.playheadTime);
-        this.viewport.activeOverrides.set(actor.targetKey, pose);
+        if (this.editorMode !== "animate") {
+          this.viewport.activeOverrides.set(actor.targetKey, actor.stageTransform);
+        } else {
+          const comp = compileStageMotion(actor.stageMotion, actor.stageTransform);
+          const pose = evaluateMotionAtTime(comp, actor.stageTransform, this.playheadTime);
+          this.viewport.activeOverrides.set(actor.targetKey, pose);
+        }
       });
     }
     const pose = this._getActiveEditablePose();
@@ -2373,7 +2516,7 @@ export class StageDirectorModal {
   }
 
   _syncOnionSkin() {
-    if (!this.showOnionSkin || this.isCamera) {
+    if (this.editorMode !== "animate" || !this.showOnionSkin || this.isCamera) {
       this.viewport.setOnionSkin(null);
       return;
     }
@@ -2396,7 +2539,7 @@ export class StageDirectorModal {
   }
 
   _syncMotionPathOverlay() {
-    if (this.isCamera) {
+    if (this.editorMode !== "animate" || this.isCamera) {
       this.viewport.setMotionPath(null);
       return;
     }

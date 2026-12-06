@@ -3157,6 +3157,60 @@
   color: var(--accent-ink);
 }
 
+/* Topbar Static | Animate Mode Segmented Switch & Static Mode Clean Layout */
+.ve-nle-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--panel-border-strong);
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.06));
+}
+
+.ve-nle-mode-btn {
+  position: relative;
+  height: 24px;
+  padding: 0 11px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.ve-nle-mode-btn:hover {
+  color: var(--text);
+}
+
+.ve-nle-mode-btn.is-active {
+  background: var(--accent);
+  border-color: var(--accent-strong);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.ve-nle-mode-btn.has-stashed-anim::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.ve-director-shell.is-static-mode .ve-nle-dock,
+.ve-director-shell.is-static-mode .ve-kf-ctrl,
+.ve-director-shell.is-static-mode .ve-anim-only-ctrl {
+  display: none !important;
+}
+
 /* Unified Fixed-Scale NLE Timeline Dock */
 .ve-nle-dock {
   height: 242px;

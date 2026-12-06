@@ -293,23 +293,51 @@ while True:
     await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`), 5000);
     await new Promise((r) => setTimeout(r, 250));
 
-    // 2a. Verify Pasteboard mask, Multi-Actor Tree visible immediately, and BOTH Position+Size AND Blend visible above the fold!
-    const layoutCheck = await cdp.eval(`(() => {
+    // 2a. Verify default STATIC mode on a fresh static node: clean full-height stage, hidden timeline, NO Auto-Key button!
+    const staticCheck = await cdp.eval(`(() => {
+      const shell = document.querySelector(".ve-director-shell");
+      const dock = document.querySelector(".ve-nle-dock");
       const insp = document.getElementById("directorInspector").getBoundingClientRect();
       const blendBox = document.getElementById("dirAlphaSlider").getBoundingClientRect();
       return {
+        isStaticMode: shell.classList.contains("is-static-mode"),
+        dockHidden: dock.offsetHeight === 0,
+        playHidden: document.getElementById("directorPlayBtn").offsetHeight === 0,
+        hasAutoKeyBtn: Boolean(document.getElementById("dirAutoKeyBtn")),
         hasPasteboard: Boolean(document.querySelector(".ve-stage-pasteboard-mask")),
-        actorRows: document.querySelectorAll("[data-actor-row]").length,
         blendAboveFold: blendBox.bottom <= insp.bottom + 8,
-        autoKeyOn: document.getElementById("dirAutoKeyBtn").classList.contains("is-active"),
       };
     })()`);
-    assert.equal(layoutCheck.hasPasteboard, true, "Zoomable Pasteboard mask must be present");
-    assert.ok(layoutCheck.actorRows >= 3, `Expected BG + Eileen + Lucy rows in unified timeline, got ${layoutCheck.actorRows}`);
-    assert.equal(layoutCheck.blendAboveFold, true, "Blend & Opacity must fit above the fold in Basic tab without scrolling");
-    assert.equal(layoutCheck.autoKeyOn, true, "Auto-Key should default to active");
+    assert.equal(staticCheck.isStaticMode, true, "Fresh static node must default to Static mode");
+    assert.equal(staticCheck.dockHidden, true, "Timeline dock must be hidden in Static mode");
+    assert.equal(staticCheck.playHidden, true, "Play button must be hidden in Static mode");
+    assert.equal(staticCheck.hasAutoKeyBtn, false, "Auto-Key toggle button must NOT exist in the UI");
+    assert.equal(staticCheck.hasPasteboard, true, "Zoomable Pasteboard mask must be present");
+    assert.equal(staticCheck.blendAboveFold, true, "Blend & Opacity must fit above the fold in Basic tab without scrolling");
 
-    // 3. Click timeline track area at x = 120px (0.80s) -> Auto-Key creates 0.00s anchor + 0.80s keyframe automatically!
+    if (captureDir) {
+      await cdp.eval(`document.documentElement.dataset.theme = "dark"`);
+      await new Promise((r) => setTimeout(r, 140));
+      await cdp.screenshot(path.join(captureDir, "00_static_mode_dark.png"));
+    }
+
+    // 2b. Switch to Animation mode via topbar toggle -> timeline expands, Auto-Key runs silently in background!
+    await cdp.eval(`document.getElementById("directorModeAnimBtn").click()`);
+    await new Promise((r) => setTimeout(r, 200));
+    const animModeCheck = await cdp.eval(`(() => {
+      const shell = document.querySelector(".ve-director-shell");
+      const dock = document.querySelector(".ve-nle-dock");
+      return {
+        isStaticMode: shell.classList.contains("is-static-mode"),
+        dockVisible: dock.offsetHeight > 150,
+        actorRows: document.querySelectorAll("[data-actor-row]").length,
+      };
+    })()`);
+    assert.equal(animModeCheck.isStaticMode, false, "Clicking Animate must exit Static mode");
+    assert.equal(animModeCheck.dockVisible, true, "Timeline dock must open in Animate mode");
+    assert.ok(animModeCheck.actorRows >= 3, `Expected BG + Eileen + Lucy rows in unified timeline, got ${animModeCheck.actorRows}`);
+
+    // 3. Click timeline track area at x = 120px (0.80s) -> Silent Auto-Key creates 0.00s anchor + 0.80s keyframe automatically!
     await cdp.eval(`(() => {
       const canvas = document.querySelector(".ve-nle-track-canvas");
       const r = canvas.getBoundingClientRect();
@@ -319,7 +347,7 @@ while True:
     await new Promise((r) => setTimeout(r, 120));
 
     await cdp.eval(`(() => {
-      // Auto-Key Scale to 130%, Opacity to 40%, Rotate to 12deg at 0.80s (auto-seeds 0.00s anchors!)
+      // Silent Auto-Key Scale to 130%, Opacity to 40%, Rotate to 12deg at 0.80s (auto-seeds 0.00s anchors!)
       const zPct = document.getElementById("dirZoomPct");
       zPct.value = "130";
       zPct.dispatchEvent(new Event("change", { bubbles: true }));
@@ -338,14 +366,34 @@ while True:
     })()`);
     await new Promise((r) => setTimeout(r, 200));
 
+    // Verify Static -> Animate stash recovery (zero accidental data loss!)
+    await cdp.eval(`document.getElementById("directorModeStaticBtn").click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const stashedCheck = await cdp.eval(`({
+      isStatic: document.querySelector(".ve-director-shell").classList.contains("is-static-mode"),
+      hasStashDot: document.getElementById("directorModeAnimBtn").classList.contains("has-stashed-anim"),
+    })`);
+    assert.equal(stashedCheck.isStatic, true, "Switching to Static must fold timeline");
+    assert.equal(stashedCheck.hasStashDot, true, "Switching to Static must stash existing animation safely");
+    await cdp.eval(`document.getElementById("directorModeAnimBtn").click()`);
+    await new Promise((r) => setTimeout(r, 160));
+    // Re-seek to 0.80s to verify recovered keyframes are intact!
+    await cdp.eval(`(() => {
+      const canvas = document.querySelector(".ve-nle-track-canvas");
+      const r = canvas.getBoundingClientRect();
+      canvas.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, button: 0, clientX: r.left + 120, clientY: r.top + 12 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 120));
+
     // Verify Undo & Redo work cleanly!
     const beforeUndo = await cdp.eval(`document.getElementById("dirRotate").value`);
     assert.equal(Number(beforeUndo), 12);
-    await cdp.eval(`document.getElementById("directorUndoBtn").click(); document.getElementById("directorUndoBtn").click(); document.getElementById("directorUndoBtn").click();`);
+    await cdp.eval(`document.getElementById("directorUndoBtn").click(); document.getElementById("directorUndoBtn").click(); document.getElementById("directorUndoBtn").click(); document.getElementById("directorUndoBtn").click(); document.getElementById("directorUndoBtn").click();`);
     await new Promise((r) => setTimeout(r, 120));
     const afterUndo = await cdp.eval(`Number(document.getElementById("dirRotate").value)`);
     assert.equal(afterUndo, 0, "Undo must revert rotation back to 0");
-    await cdp.eval(`document.getElementById("directorRedoBtn").click(); document.getElementById("directorRedoBtn").click(); document.getElementById("directorRedoBtn").click();`);
+    await cdp.eval(`document.getElementById("directorRedoBtn").click(); document.getElementById("directorRedoBtn").click(); document.getElementById("directorRedoBtn").click(); document.getElementById("directorRedoBtn").click(); document.getElementById("directorRedoBtn").click();`);
     await new Promise((r) => setTimeout(r, 120));
     const afterRedo = await cdp.eval(`Number(document.getElementById("dirRotate").value)`);
     assert.equal(afterRedo, 12, "Redo must restore rotation back to 12");
@@ -434,6 +482,15 @@ while True:
     assert.equal(committedBoth.lucyRepeatCount, 3, "Lucy repeat 3 must persist");
     assert.equal(committedBoth.lucyScaleKfs, 2, "Lucy auto-keyframed scale channel (0.00s + 0.80s) must persist");
     assert.ok(committedBoth.eileenPosKfs >= 2, "Eileen slide_left_in preset channels must persist atomically");
+
+    // 5b. Re-opening an already-animated node must automatically open in Animate mode!
+    await cdp.eval(`document.getElementById("imageOpenStageDirectorBtn").click()`);
+    await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`), 5000);
+    await new Promise((r) => setTimeout(r, 160));
+    const reopenAnimCheck = await cdp.eval(`!document.querySelector(".ve-director-shell").classList.contains("is-static-mode")`);
+    assert.equal(reopenAnimCheck, true, "Re-opening an already-animated node must automatically open in Animate mode");
+    await cdp.eval(`document.getElementById("directorDiscardBtn").click()`);
+    await waitFor(() => cdp.eval(`!window.__renpyStageController.isDirectorOpen()`), 5000);
 
     // 6. Module B: Custom Transition & Screen VFX Studio
     await cdp.eval(`
