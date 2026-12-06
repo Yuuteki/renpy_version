@@ -658,6 +658,7 @@ export class StageViewport {
     el.style.transform = transforms.join(" ");
     el.style.filter = rect.cssFilter;
     el.style.clipPath = rect.cssClipPath || "none";
+    el.style.mixBlendMode = rect.cssBlendMode || "normal";
 
     const tintOverlay = el.querySelector(".ve-stage-tint-overlay");
     if (tintOverlay) {

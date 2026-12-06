@@ -37,6 +37,34 @@ export const DEFAULT_MATRIX_COLOR = Object.freeze({
   tint: "#ffffff",
 });
 
+export const BLEND_MODES = Object.freeze([
+  "normal",
+  "add",
+  "multiply",
+  "min",
+  "max",
+]);
+
+export function normalizeBlendMode(raw) {
+  const val = `${raw || "normal"}`.trim().toLowerCase();
+  return BLEND_MODES.includes(val) ? val : "normal";
+}
+
+export function blendToCssMixBlendMode(blend) {
+  switch (normalizeBlendMode(blend)) {
+    case "add":
+      return "screen";
+    case "multiply":
+      return "multiply";
+    case "min":
+      return "darken";
+    case "max":
+      return "lighten";
+    default:
+      return "normal";
+  }
+}
+
 export const DEFAULT_STAGE_TRANSFORM = Object.freeze({
   enabled: false,
   coordMode: "relative",
@@ -51,6 +79,7 @@ export const DEFAULT_STAGE_TRANSFORM = Object.freeze({
   yzoom: 1.0,
   rotate: 0,
   alpha: 1.0,
+  blend: "normal",
   zpos: 0,
   blur: 0,
   crop: null,
@@ -191,6 +220,7 @@ export function normalizeStageTransform(raw = null, fallbackPreset = "center") {
     yzoom: roundFloat(clamp(toFiniteNumber(raw.yzoom, 1), -8, 8) || 1, 3),
     rotate: roundFloat(toFiniteNumber(raw.rotate, 0), 2),
     alpha: roundFloat(clamp(toFiniteNumber(raw.alpha, 1), 0, 1), 3),
+    blend: normalizeBlendMode(raw.blend),
     zpos: Math.round(toFiniteNumber(raw.zpos, 0)),
     blur: roundFloat(clamp(toFiniteNumber(raw.blur, 0), 0, 100), 1),
     crop: normalizeStageCrop(raw.crop),
@@ -269,6 +299,8 @@ export function computeSpriteRect(transform, naturalW, naturalH, stageW = 1920, 
     flipY: scaleY < 0,
     rotate: t.rotate,
     alpha: t.alpha,
+    blend: t.blend,
+    cssBlendMode: blendToCssMixBlendMode(t.blend),
     zpos: t.zpos,
     blur: t.blur,
     crop: t.crop,

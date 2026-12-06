@@ -9,6 +9,7 @@ import {
   hexToRgb,
   isNeutralCrop,
   isNeutralMatrixColor,
+  normalizeBlendMode,
   normalizeMatrixColor,
   normalizeStageCrop,
   normalizeStageTransform,
@@ -723,6 +724,254 @@ export function createParallelTrack(index = 0, overrides = {}) {
   };
 }
 
+export const CHANNEL_DEFS = Object.freeze([
+  { id: "position", keys: ["xpos", "ypos", "xoffset", "yoffset"], label: "Position", labelZh: "位置", labelZhTw: "位置", labelJa: "位置" },
+  { id: "scale", keys: ["zoom", "xzoom", "yzoom"], label: "Scale", labelZh: "缩放", labelZhTw: "縮放", labelJa: "拡大縮小" },
+  { id: "rotate", keys: ["rotate"], label: "Rotation", labelZh: "旋转", labelZhTw: "旋轉", labelJa: "回転" },
+  { id: "opacity", keys: ["alpha"], label: "Opacity", labelZh: "不透明度", labelZhTw: "不透明度", labelJa: "不透明度" },
+  { id: "blur", keys: ["blur"], label: "Blur", labelZh: "模糊", labelZhTw: "模糊", labelJa: "ぼかし" },
+  { id: "crop", keys: ["crop"], label: "Crop / Mask", labelZh: "裁剪蒙版", labelZhTw: "裁切遮罩", labelJa: "切り抜き" },
+  { id: "color", keys: ["matrixcolor"], label: "Color", labelZh: "调色", labelZhTw: "調色", labelJa: "色調補正" },
+]);
+
+export const CHANNEL_IDS = Object.freeze(CHANNEL_DEFS.map((c) => c.id));
+
+export function getChannelDef(channelId) {
+  return CHANNEL_DEFS.find((c) => c.id === channelId) || null;
+}
+
+export function extractChannelProps(pose, channelId) {
+  const def = getChannelDef(channelId);
+  if (!def || !pose) return {};
+  const t = normalizeStageTransform(pose);
+  const out = {};
+  def.keys.forEach((k) => {
+    if (k === "matrixcolor") {
+      out.matrixcolor = normalizeMatrixColor(t.matrixcolor);
+    } else if (k === "crop") {
+      out.crop = t.crop ? { ...t.crop } : null;
+    } else {
+      out[k] = t[k];
+    }
+  });
+  return out;
+}
+
+export function createChannelKeyframe(channelId, index = 0, overrides = {}) {
+  const def = getChannelDef(channelId);
+  const rawProps = normalizeKeyframeProps(overrides.props);
+  const filteredProps = {};
+  if (def) {
+    def.keys.forEach((k) => {
+      if (rawProps[k] !== undefined) {
+        filteredProps[k] = rawProps[k];
+      }
+    });
+  } else {
+    Object.assign(filteredProps, rawProps);
+  }
+  return {
+    id: overrides.id || `ckf_${channelId}_${Date.now()}_${index}`,
+    time: roundFloat(Math.max(0, toFiniteNumber(overrides.time, 0)), 2),
+    warper: WARPER_LIST.includes(overrides.warper) ? overrides.warper : "easeout_quad",
+    knot: channelId === "position" ? normalizeKnot(overrides.knot) : null,
+    props: filteredProps,
+  };
+}
+
+export function normalizeChannelsMap(rawChannels = null) {
+  const out = {};
+  CHANNEL_IDS.forEach((cid) => {
+    const arr = rawChannels && Array.isArray(rawChannels[cid]) ? rawChannels[cid] : [];
+    out[cid] = arr
+      .map((kf, idx) => createChannelKeyframe(cid, idx, kf))
+      .sort((a, b) => a.time - b.time);
+  });
+  return out;
+}
+
+export function hasAnyChannelKeyframes(motion) {
+  if (!motion?.channels) return false;
+  return CHANNEL_IDS.some((cid) => Array.isArray(motion.channels[cid]) && motion.channels[cid].length > 0);
+}
+
+export function findChannelKeyframeAtTime(motion, channelId, timeSec, tolerance = 0.03) {
+  const list = motion?.channels?.[channelId];
+  if (!Array.isArray(list) || !list.length) return null;
+  const t = roundFloat(Math.max(0, toFiniteNumber(timeSec, 0)), 2);
+  let bestIdx = -1;
+  let bestDist = Infinity;
+  list.forEach((kf, idx) => {
+    const d = Math.abs(kf.time - t);
+    if (d <= tolerance && d < bestDist) {
+      bestDist = d;
+      bestIdx = idx;
+    }
+  });
+  return bestIdx >= 0 ? { kf: list[bestIdx], index: bestIdx } : null;
+}
+
+export function getPrevNextChannelKeyframeTime(motion, channelId, timeSec, eps = 0.02) {
+  const list = motion?.channels?.[channelId];
+  if (!Array.isArray(list) || !list.length) return { prevTime: null, nextTime: null };
+  const t = roundFloat(Math.max(0, toFiniteNumber(timeSec, 0)), 2);
+  let prevTime = null;
+  let nextTime = null;
+  list.forEach((kf) => {
+    if (kf.time < t - eps) {
+      prevTime = kf.time;
+    } else if (kf.time > t + eps && nextTime === null) {
+      nextTime = kf.time;
+    }
+  });
+  return { prevTime, nextTime };
+}
+
+export function upsertChannelKeyframe(motion, channelId, timeSec, poseOrProps, { warper = null, knot = undefined } = {}) {
+  if (!motion || !CHANNEL_IDS.includes(channelId)) return null;
+  if (!motion.channels) {
+    motion.channels = normalizeChannelsMap(null);
+  }
+  const list = motion.channels[channelId] || (motion.channels[channelId] = []);
+  const t = roundFloat(Math.max(0, toFiniteNumber(timeSec, 0)), 2);
+  const props = poseOrProps && typeof poseOrProps === "object" && "coordMode" in poseOrProps
+    ? extractChannelProps(poseOrProps, channelId)
+    : createChannelKeyframe(channelId, 0, { props: poseOrProps }).props;
+
+  const existing = findChannelKeyframeAtTime(motion, channelId, t, 0.025);
+  if (existing) {
+    existing.kf.props = { ...existing.kf.props, ...props };
+    if (warper && WARPER_LIST.includes(warper)) {
+      existing.kf.warper = warper;
+    }
+    if (knot !== undefined && channelId === "position") {
+      existing.kf.knot = normalizeKnot(knot);
+    }
+    motion.mode = "channels";
+    return existing.kf;
+  }
+
+  const created = createChannelKeyframe(channelId, list.length, {
+    time: t,
+    warper: warper || "easeout_quad",
+    knot: channelId === "position" ? knot : null,
+    props,
+  });
+  list.push(created);
+  list.sort((a, b) => a.time - b.time);
+  motion.mode = "channels";
+  return created;
+}
+
+export function removeChannelKeyframe(motion, channelId, timeSecOrId) {
+  const list = motion?.channels?.[channelId];
+  if (!Array.isArray(list) || !list.length) return false;
+  let idx = -1;
+  if (typeof timeSecOrId === "string") {
+    idx = list.findIndex((k) => k.id === timeSecOrId);
+  } else {
+    const found = findChannelKeyframeAtTime(motion, channelId, Number(timeSecOrId), 0.03);
+    if (found) idx = found.index;
+  }
+  if (idx < 0) return false;
+  list.splice(idx, 1);
+  if (motion.mode === "channels" && !hasAnyChannelKeyframes(motion) && !(motion.parallelTracks || []).length) {
+    motion.mode = "none";
+  }
+  return true;
+}
+
+export function convertChannelToSequentialKeyframes(channelKfs = [], channelId = "position") {
+  const sorted = (channelKfs || [])
+    .map((kf, idx) => createChannelKeyframe(channelId, idx, kf))
+    .sort((a, b) => a.time - b.time);
+  if (!sorted.length) return [];
+
+  const seq = [];
+  const first = sorted[0];
+  seq.push(createKeyframe(0, {
+    id: first.id,
+    duration: 0,
+    pauseBefore: 0,
+    warper: "linear",
+    knot: null,
+    props: first.props,
+  }));
+
+  for (let i = 1; i < sorted.length; i += 1) {
+    const prev = sorted[i - 1];
+    const cur = sorted[i];
+    const pauseBefore = i === 1 && prev.time > 0 ? roundFloat(prev.time, 3) : 0;
+    const duration = roundFloat(Math.max(0, cur.time - prev.time), 3);
+    seq.push(createKeyframe(i, {
+      id: cur.id,
+      duration,
+      pauseBefore,
+      warper: cur.warper || "easeout_quad",
+      knot: channelId === "position" ? cur.knot : null,
+      props: cur.props,
+    }));
+  }
+  return seq;
+}
+
+export function convertKeyframesToChannels(keyframes = [], baseTransform = null) {
+  const base = normalizeStageTransform(baseTransform);
+  const channels = normalizeChannelsMap(null);
+  if (!Array.isArray(keyframes) || !keyframes.length) {
+    return channels;
+  }
+  let cursor = 0;
+  const touchedChannels = new Set();
+  keyframes.forEach((kf) => {
+    const props = kf.props || {};
+    CHANNEL_DEFS.forEach((def) => {
+      if (def.keys.some((k) => props[k] !== undefined)) {
+        touchedChannels.add(def.id);
+      }
+    });
+  });
+
+  // Seed t=0.00s for touched channels from base transform if first keyframe occurs after 0s
+  const firstTime = (keyframes[0]?.pauseBefore || 0) + (keyframes[0]?.duration || 0);
+  if (firstTime > 0.001) {
+    touchedChannels.forEach((cid) => {
+      channels[cid].push(createChannelKeyframe(cid, 0, {
+        time: 0,
+        warper: "linear",
+        props: extractChannelProps(base, cid),
+      }));
+    });
+  }
+
+  let running = { ...base, crop: base.crop ? { ...base.crop } : null, matrixcolor: { ...base.matrixcolor } };
+  keyframes.forEach((kf, idx) => {
+    cursor = roundFloat(cursor + (kf.pauseBefore || 0) + (kf.duration || 0), 2);
+    const props = kf.props || {};
+    running = {
+      ...running,
+      ...props,
+      crop: props.crop !== undefined ? (props.crop ? { ...props.crop } : null) : running.crop,
+      matrixcolor: props.matrixcolor ? normalizeMatrixColor(props.matrixcolor) : running.matrixcolor,
+    };
+    CHANNEL_DEFS.forEach((def) => {
+      if (def.keys.some((k) => props[k] !== undefined)) {
+        channels[def.id].push(createChannelKeyframe(def.id, idx + 1, {
+          time: cursor,
+          warper: kf.warper || "easeout_quad",
+          knot: def.id === "position" ? kf.knot : null,
+          props: extractChannelProps(running, def.id),
+        }));
+      }
+    });
+  });
+
+  CHANNEL_IDS.forEach((cid) => {
+    channels[cid].sort((a, b) => a.time - b.time);
+  });
+  return channels;
+}
+
 export function normalizeStageMotion(raw = null) {
   if (!raw || typeof raw !== "object") {
     return {
@@ -738,9 +987,10 @@ export function normalizeStageMotion(raw = null) {
       repeatCount: 0,
       keyframes: [],
       parallelTracks: [],
+      channels: normalizeChannelsMap(null),
     };
   }
-  const mode = ["none", "preset", "keyframes"].includes(raw.mode) ? raw.mode : "none";
+  const mode = ["none", "preset", "keyframes", "channels"].includes(raw.mode) ? raw.mode : "none";
   const exportMode = raw.exportMode === "transform" ? "transform" : "inline";
   const keyframes = Array.isArray(raw.keyframes)
     ? raw.keyframes.map((kf, idx) => createKeyframe(idx, kf))
@@ -748,6 +998,7 @@ export function normalizeStageMotion(raw = null) {
   const parallelTracks = Array.isArray(raw.parallelTracks)
     ? raw.parallelTracks.map((trk, idx) => createParallelTrack(idx, trk))
     : [];
+  const channels = normalizeChannelsMap(raw.channels);
   const repeat = Boolean(raw.repeat);
   const repeatCount = repeat ? 0 : Math.max(0, Math.round(toFiniteNumber(raw.repeatCount, 0)));
 
@@ -764,6 +1015,7 @@ export function normalizeStageMotion(raw = null) {
     repeatCount,
     keyframes,
     parallelTracks,
+    channels,
   };
 }
 
@@ -866,8 +1118,7 @@ export function compileStageMotion(rawMotion, rawBaseTransform) {
     effectiveKeyframes = motion.keyframes;
   }
 
-  const mainSeq = compileKeyframeSequence(effectiveKeyframes, base);
-  const compiledTracks = (motion.mode === "keyframes" ? motion.parallelTracks : [])
+  const compiledTracks = ((motion.mode === "keyframes" || motion.mode === "channels") ? motion.parallelTracks : [])
     .filter((trk) => trk.enabled && trk.keyframes.length > 0)
     .map((trk) => {
       const seq = compileKeyframeSequence(trk.keyframes, base);
@@ -886,6 +1137,65 @@ export function compileStageMotion(rawMotion, rawBaseTransform) {
         touchedKeys: seq.touchedKeys,
       };
     });
+
+  // Compile per-property independent channels (CapCut / AE mode)
+  if (motion.mode === "channels") {
+    const channelTracks = [];
+    let maxChannelCycle = 0;
+    CHANNEL_DEFS.forEach((def) => {
+      const chKfs = motion.channels?.[def.id] || [];
+      if (!chKfs.length) return;
+      const seqKfs = convertChannelToSequentialKeyframes(chKfs, def.id);
+      const seq = compileKeyframeSequence(seqKfs, base);
+      const span = Math.max(seq.totalDuration, chKfs[chKfs.length - 1]?.time || 0);
+      maxChannelCycle = Math.max(maxChannelCycle, span);
+      channelTracks.push({
+        id: `ch_${def.id}`,
+        channelId: def.id,
+        name: def.label,
+        group: def.id,
+        repeat,
+        repeatCount,
+        keyframes: seqKfs,
+        rawChannelKeyframes: chKfs,
+        segments: seq.segments,
+        cycleDuration: roundFloat(span, 4),
+        totalDuration: repeatCount > 0 ? roundFloat(span * repeatCount, 4) : roundFloat(span, 4),
+        finalState: seq.finalState,
+        touchedKeys: def.keys,
+      });
+    });
+
+    // Keep all channel tracks phase-locked when looping
+    if ((repeat || repeatCount > 0) && maxChannelCycle > 0) {
+      channelTracks.forEach((ct) => {
+        ct.cycleDuration = roundFloat(maxChannelCycle, 4);
+        ct.totalDuration = repeatCount > 0 ? roundFloat(maxChannelCycle * repeatCount, 4) : roundFloat(maxChannelCycle, 4);
+      });
+    }
+
+    const allParallel = [...channelTracks, ...compiledTracks];
+    const maxDur = Math.max(0, ...allParallel.map((t) => t.totalDuration || 0));
+    const anyInfinite = repeat || allParallel.some((t) => t.repeat);
+    const posTrack = channelTracks.find((t) => t.channelId === "position");
+
+    return {
+      mode: "channels",
+      startFromCurrent: false,
+      repeat: anyInfinite,
+      mainRepeat: repeat,
+      repeatCount,
+      keyframes: posTrack ? posTrack.keyframes : [],
+      segments: posTrack ? posTrack.segments : [],
+      cycleDuration: roundFloat(maxChannelCycle, 4),
+      totalDuration: roundFloat(maxDur, 4),
+      finalState: base,
+      parallelTracks: allParallel,
+      channelTracks,
+    };
+  }
+
+  const mainSeq = compileKeyframeSequence(effectiveKeyframes, base);
 
   const mainEffectiveDur = repeatCount > 0 ? roundFloat(mainSeq.totalDuration * repeatCount, 4) : mainSeq.totalDuration;
   const maxDur = Math.max(
@@ -1006,7 +1316,8 @@ export function evaluateMotionAtTime(compiled, baseTransform, rawTimeSec) {
   if (!compiled) {
     return base;
   }
-  const hasMain = compiled.segments && compiled.segments.length > 0;
+  const isChannelsMode = compiled.mode === "channels";
+  const hasMain = !isChannelsMode && compiled.segments && compiled.segments.length > 0;
   const hasParallel = compiled.parallelTracks && compiled.parallelTracks.length > 0;
   if (!hasMain && !hasParallel) {
     return base;
@@ -1141,11 +1452,13 @@ export function generateStageAtlLines(rawTransform, rawMotion, { isCamera = fals
   const transform = normalizeStageTransform(rawTransform, isCamera ? "truecenter" : "center");
   const motion = normalizeStageMotion(rawMotion);
   const compiled = compileStageMotion(motion, transform);
-  const hasMainMotion = motion.mode !== "none" && compiled.keyframes.length > 0;
-  const hasParallel = motion.mode === "keyframes" && compiled.parallelTracks.length > 0;
+  const isChannels = motion.mode === "channels";
+  const hasMainMotion = !isChannels && motion.mode !== "none" && compiled.keyframes.length > 0;
+  const hasParallel = (motion.mode === "keyframes" || isChannels) && compiled.parallelTracks.length > 0;
   const hasMotion = hasMainMotion || hasParallel;
+  const hasCustomBlend = normalizeBlendMode(transform.blend) !== "normal";
 
-  if (!transform.enabled && !hasMotion) {
+  if (!transform.enabled && !hasMotion && !hasCustomBlend) {
     return [];
   }
 
@@ -1161,6 +1474,9 @@ export function generateStageAtlLines(rawTransform, rawMotion, { isCamera = fals
     || (hasMotion && allKeyframes.some((kf) => kf.props?.rotate !== undefined && Math.abs(kf.props.rotate) >= 0.01));
   if (hasRotation) {
     lines.push("transform_anchor True");
+  }
+  if (hasCustomBlend) {
+    lines.push(`blend "${normalizeBlendMode(transform.blend)}"`);
   }
 
   // Emit base static placement when enabled (always emit xpos/ypos/xanchor/yanchor for both sprites & camera
@@ -1198,6 +1514,14 @@ export function generateStageAtlLines(rawTransform, rawMotion, { isCamera = fals
           repeatCount: compiled.repeatCount,
         }),
       );
+    } else if (!hasMainMotion && compiled.parallelTracks.length === 1) {
+      const only = compiled.parallelTracks[0];
+      lines.push(
+        ...buildKeyframeSequenceAtlLines(only.keyframes, coordMode, transform, {
+          repeat: only.repeat,
+          repeatCount: only.repeatCount,
+        }),
+      );
     } else {
       if (hasMainMotion) {
         const mainLines = buildKeyframeSequenceAtlLines(compiled.keyframes, coordMode, transform, {
@@ -1210,10 +1534,22 @@ export function generateStageAtlLines(rawTransform, rawMotion, { isCamera = fals
         }
       }
       compiled.parallelTracks.forEach((trk) => {
-        const trkLines = buildKeyframeSequenceAtlLines(trk.keyframes, coordMode, transform, {
-          repeat: trk.repeat,
-          repeatCount: trk.repeatCount,
+        const trkKfs = trk.keyframes ? [...trk.keyframes] : [];
+        const padTrail = (trk.repeat || trk.repeatCount > 0) && trk.cycleDuration > 0
+          ? roundFloat(trk.cycleDuration - (trk.rawChannelKeyframes?.[trk.rawChannelKeyframes.length - 1]?.time ?? trk.cycleDuration), 3)
+          : 0;
+        const trkLines = buildKeyframeSequenceAtlLines(trkKfs, coordMode, transform, {
+          repeat: false,
+          repeatCount: 0,
         });
+        if (padTrail >= 0.01) {
+          trkLines.push(`pause ${formatRenpyFloatLiteral(padTrail, 3)}`);
+        }
+        if (trk.repeat) {
+          trkLines.push("repeat");
+        } else if (trk.repeatCount > 0) {
+          trkLines.push(`repeat ${Math.round(trk.repeatCount)}`);
+        }
         if (trkLines.length) {
           lines.push("parallel:");
           trkLines.forEach((l) => lines.push(`    ${l}`));

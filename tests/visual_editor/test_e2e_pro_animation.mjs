@@ -288,12 +288,79 @@ while True:
     `);
     assert.equal(ctaVisible, true, "Prominent 16:9 Stage CTA button must be visible in Image Inspector");
 
-    // 2. Click prominent CTA button -> opens Stage Director
+    // 2. Click prominent CTA button -> opens Stage Director in CapCut Per-Property Channels mode!
     await cdp.eval(`document.getElementById("imageOpenStageDirectorBtn").click()`);
     await waitFor(() => cdp.eval(`window.__renpyStageController.isDirectorOpen()`), 5000);
     await new Promise((r) => setTimeout(r, 250));
 
-    // 3. Switch to Keyframes tab -> check 0.00s Start Pose, Time Ruler, Playhead
+    // 2b. Test CapCut-style Per-Property `< ◇ >` Keyframing, Auto-Key, Blend Mode, Uniform Scale Toggle, 6-Way Align & Rotation Dial!
+    await cdp.eval(`
+      // 1) Click ◇ on Scale at 0.00s
+      document.querySelector('[data-kf-channel="scale"] [data-kf-nav="toggle"]').click();
+      // 2) Click ◇ on Opacity at 0.00s and set opacity to 20%
+      document.querySelector('[data-kf-channel="opacity"] [data-kf-nav="toggle"]').click();
+      const aPct = document.getElementById("dirAlphaPct");
+      aPct.value = "20";
+      aPct.dispatchEvent(new Event("input", { bubbles: true }));
+      // 3) Move playhead to 0.80s via scrubber
+      const sc = document.getElementById("dirKfScrubber");
+      sc.value = "0.8";
+      sc.dispatchEvent(new Event("input", { bubbles: true }));
+      // 4) Auto-keyframe Scale to 130% and Opacity to 100% at 0.80s!
+      const zPct = document.getElementById("dirZoomPct");
+      zPct.value = "130";
+      zPct.dispatchEvent(new Event("input", { bubbles: true }));
+      aPct.value = "100";
+      aPct.dispatchEvent(new Event("input", { bubbles: true }));
+      // 5) Toggle Uniform Scale OFF to verify X/Y scale rows appear, then back ON
+      const uni = document.getElementById("dirUniformScaleToggle");
+      uni.click();
+      // 6) Change Blend Mode to "add"
+      const bm = document.getElementById("dirBlendMode");
+      bm.value = "add";
+      bm.dispatchEvent(new Event("change", { bubbles: true }));
+      // 7) Click Align Center-H icon
+      document.querySelector('[data-align="center-h"]').click();
+    `);
+    await new Promise((r) => setTimeout(r, 220));
+    const capcutCheck = await cdp.eval(`({
+      scaleOnKf: document.querySelector('[data-kf-channel="scale"] [data-kf-nav="toggle"]').classList.contains("is-on-kf"),
+      opacityOnKf: document.querySelector('[data-kf-channel="opacity"] [data-kf-nav="toggle"]').classList.contains("is-on-kf"),
+      nonUniformVisible: !document.getElementById("dirNonUniformScaleWrap").classList.contains("hidden"),
+      channelLanes: document.querySelectorAll("[data-ch-lane-track]").length,
+      channelDiamonds: document.querySelectorAll(".ve-kf-ch-diamond").length,
+      blendVal: document.getElementById("dirBlendMode").value,
+    })`);
+    assert.equal(capcutCheck.scaleOnKf, true, "Scale ◇ must light up solid ◆ at 0.80s");
+    assert.equal(capcutCheck.opacityOnKf, true, "Opacity ◇ must light up solid ◆ at 0.80s");
+    assert.equal(capcutCheck.nonUniformVisible, true, "Unchecking Uniform Scale must reveal X/Y scale sliders");
+    assert.equal(capcutCheck.channelLanes, 2, "Scale + Opacity channel lanes must appear automatically");
+    assert.equal(capcutCheck.channelDiamonds, 4, "2 keyframes x 2 channels = 4 diamonds");
+    assert.equal(capcutCheck.blendVal, "add");
+
+    if (captureDir) {
+      // Capture both with Uniform Scale ON (default CapCut above-the-fold view showing Position+Size+Align+Blend+Opacity)
+      await cdp.eval(`document.getElementById("dirUniformScaleToggle").click()`);
+      await new Promise((r) => setTimeout(r, 100));
+      await cdp.screenshot(path.join(captureDir, "00_capcut_light_property_keyframes.png"));
+      await cdp.eval(`document.documentElement.dataset.theme = "dark"`);
+      await new Promise((r) => setTimeout(r, 120));
+      await cdp.screenshot(path.join(captureDir, "00b_capcut_dark_property_keyframes.png"));
+      await cdp.eval(`document.documentElement.dataset.theme = "light"`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    // Verify generated ATL in CapCut Channels mode emits blend "add" + parallel channel tracks!
+    await cdp.eval(`document.getElementById("directorAtlToggleBtn").click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const chAtlText = await cdp.eval(`document.getElementById("directorAtlCode").textContent`);
+    assert.ok(chAtlText.includes('blend "add"'), `Expected blend "add" in channels ATL:\n${chAtlText}`);
+    assert.ok(chAtlText.includes("parallel:"), `Expected parallel: for independent scale+opacity channels:\n${chAtlText}`);
+    assert.ok(chAtlText.includes("zoom 1.3"), `Expected zoom 1.3 in channels ATL:\n${chAtlText}`);
+    assert.ok(chAtlText.includes("alpha 0.2"), `Expected alpha 0.2 in channels ATL:\n${chAtlText}`);
+    await cdp.eval(`document.getElementById("directorAtlToggleBtn").click()`);
+
+    // 3. Switch to Whole-Frame Keyframes tab -> check 0.00s Start Pose, Time Ruler, Playhead
     await cdp.eval(`document.querySelector('[data-motion-mode="keyframes"]').click()`);
     await new Promise((r) => setTimeout(r, 200));
     const tlInit = await cdp.eval(`({

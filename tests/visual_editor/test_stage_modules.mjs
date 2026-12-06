@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {
   applyDragDeltaToTransform,
+  blendToCssMixBlendMode,
   buildCssClipPathFromCrop,
   computeSnapGuides,
   computeSpriteRect,
@@ -14,11 +15,16 @@ import {
   compileStageMotion,
   createParallelTrack,
   evaluateMotionAtTime,
+  findChannelKeyframeAtTime,
   formatTransformDefinitionCode,
   generateStageAtlLines,
+  getPrevNextChannelKeyframeTime,
   MOTION_PRESETS,
+  normalizeStageMotion,
   PARALLEL_TRACK_TEMPLATES,
+  removeChannelKeyframe,
   sampleWarperSvgPath,
+  upsertChannelKeyframe,
   WARPER_LIST,
 } from "../../visual_editor/src/stage/atl_engine.js";
 import {
@@ -504,5 +510,40 @@ const crossfadeAtl = formatSingleFrameOrChoiceAtlLines({
   transitionDuration: "0.08",
 }).join("\n");
 assert.equal(crossfadeAtl, '    "images/fire_2.png" with Dissolve(0.08)\n    pause 0.12');
+
+// 17. CapCut-style Per-Property Channels & Native Ren'Py Blend Modes
+assert.equal(blendToCssMixBlendMode("add"), "screen");
+assert.equal(blendToCssMixBlendMode("multiply"), "multiply");
+const blendRect = computeSpriteRect({ ...t0, blend: "multiply" }, 500, 900, 1920, 1080);
+assert.equal(blendRect.cssBlendMode, "multiply");
+
+const chMotion = normalizeStageMotion(null);
+upsertChannelKeyframe(chMotion, "scale", 0.0, { zoom: 1.0, xzoom: 1.0, yzoom: 1.0 });
+upsertChannelKeyframe(chMotion, "scale", 0.8, { zoom: 1.3, xzoom: 1.0, yzoom: 1.0 }, { warper: "easeout_back" });
+upsertChannelKeyframe(chMotion, "opacity", 0.2, { alpha: 0.0 });
+upsertChannelKeyframe(chMotion, "opacity", 0.6, { alpha: 1.0 }, { warper: "ease" });
+upsertChannelKeyframe(chMotion, "rotate", 0.0, { rotate: 0 });
+upsertChannelKeyframe(chMotion, "rotate", 1.0, { rotate: 18 }, { warper: "linear" });
+
+assert.equal(chMotion.mode, "channels");
+assert.ok(findChannelKeyframeAtTime(chMotion, "scale", 0.8));
+assert.deepEqual(getPrevNextChannelKeyframeTime(chMotion, "scale", 0.4), { prevTime: 0.0, nextTime: 0.8 });
+
+const chAtl = generateStageAtlLines({ ...t0, enabled: true, blend: "add" }, chMotion).join("\n");
+assert.ok(chAtl.includes('blend "add"'), chAtl);
+assert.ok(chAtl.includes("transform_anchor True"), chAtl);
+assert.ok(chAtl.includes("parallel:"), chAtl);
+assert.ok(chAtl.includes("easeout_back 0.8 zoom 1.3"), chAtl);
+assert.ok(chAtl.includes("pause 0.2\n    ease 0.4 alpha 1.0"), chAtl);
+assert.ok(chAtl.includes("linear 1.0 rotate 18.0"), chAtl);
+
+const chComp = compileStageMotion(chMotion, t0);
+const chMid = evaluateMotionAtTime(chComp, t0, 0.5);
+assert.ok(chMid.zoom > 1.15, `Expected scale channel > 1.15 at 0.5s, got ${chMid.zoom}`);
+assert.ok(chMid.alpha > 0.6 && chMid.alpha < 1.0, `Expected opacity channel easing at 0.5s, got ${chMid.alpha}`);
+assert.ok(Math.abs(chMid.rotate - 9.0) < 0.1, `Expected rotate linear 9deg at 0.5s, got ${chMid.rotate}`);
+
+assert.equal(removeChannelKeyframe(chMotion, "rotate", 1.0), true);
+assert.equal(chMotion.channels.rotate.length, 1);
 
 console.log("ALL_STAGE_ESM_TESTS_PASSED");

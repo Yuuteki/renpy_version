@@ -378,15 +378,29 @@ console.log(JSON.stringify({
             return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
         node_script = """
-import { formatTransformDefinitionCode, PARALLEL_TRACK_TEMPLATES, createParallelTrack } from './visual_editor/src/stage/atl_engine.js';
+import { formatTransformDefinitionCode, PARALLEL_TRACK_TEMPLATES, createParallelTrack, normalizeStageMotion, upsertChannelKeyframe } from './visual_editor/src/stage/atl_engine.js';
 import { buildTransitionExpression } from './visual_editor/src/core/transition_builder.js';
 import { buildBlinkSequenceSteps, formatSingleFrameOrChoiceAtlLines } from './visual_editor/src/stage/frame_anim_editor.js';
 
 const baseT = {
   enabled: true, coordMode: 'relative', xpos: 0.25, ypos: 1.0, xanchor: 0.5, yanchor: 1.0,
-  zoom: 1.0, xzoom: 1.0, yzoom: 1.0, rotate: 0, alpha: 1.0, zpos: 0, blur: 0, crop: null,
+  zoom: 1.0, xzoom: 1.0, yzoom: 1.0, rotate: 0, alpha: 1.0, blend: 'add', zpos: 0, blur: 0, crop: null,
   matrixcolor: { brightness: 0, saturation: 1, contrast: 1, sepia: 0, tint: '#ffffff' }
 };
+
+const chMotion = normalizeStageMotion(null);
+upsertChannelKeyframe(chMotion, 'scale', 0.0, { zoom: 1.0, xzoom: 1.0, yzoom: 1.0 });
+upsertChannelKeyframe(chMotion, 'scale', 0.8, { zoom: 1.25, xzoom: 1.0, yzoom: 1.0 }, { warper: 'easeout_back' });
+upsertChannelKeyframe(chMotion, 'opacity', 0.2, { alpha: 0.0 });
+upsertChannelKeyframe(chMotion, 'opacity', 0.7, { alpha: 1.0 }, { warper: 'ease' });
+upsertChannelKeyframe(chMotion, 'rotate', 0.0, { rotate: -6 });
+upsertChannelKeyframe(chMotion, 'rotate', 0.9, { rotate: 6 }, { warper: 'easeout_quad' });
+const capcutChannelsTransform = formatTransformDefinitionCode({
+  name: 'capcut_channels_blend_add',
+  scope: 'sprite',
+  stageTransform: baseT,
+  stageMotion: chMotion,
+});
 
 const proTransform = formatTransformDefinitionCode({
   name: 'pro_arc_cutin_parallel',
@@ -432,7 +446,7 @@ const crossfadeLines = [
   '    repeat',
 ];
 
-console.log(JSON.stringify({ proTransform, transitions, blinkLines, crossfadeLines }));
+console.log(JSON.stringify({ proTransform, capcutChannelsTransform, transitions, blinkLines, crossfadeLines }));
 """
         proc = subprocess.run(
             ["node", "--input-type=module", "-e", node_script],
@@ -458,6 +472,8 @@ console.log(JSON.stringify({ proTransform, transitions, blinkLines, crossfadeLin
             defs_rpy = "\n".join([
                 gen["proTransform"],
                 "",
+                gen["capcutChannelsTransform"],
+                "",
                 "image hero blink:",
                 *gen["blinkLines"],
                 "",
@@ -471,6 +487,7 @@ console.log(JSON.stringify({ proTransform, transitions, blinkLines, crossfadeLin
                 "label start:",
                 "    scene black",
                 "    show hero blink at pro_arc_cutin_parallel",
+                "    show fire loop at capcut_channels_blend_add",
             ]
             for idx, tr in enumerate(gen["transitions"]):
                 story_lines.append(f"    with {tr}")

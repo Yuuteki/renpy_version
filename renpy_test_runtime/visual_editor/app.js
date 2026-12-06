@@ -6365,12 +6365,19 @@ function getNodeDisplay(node) {
     }
 
     if (mode !== "hide" && node.stageMotion?.mode && node.stageMotion.mode !== "none") {
-      const parallelCount = Array.isArray(node.stageMotion.parallelTracks)
-        ? node.stageMotion.parallelTracks.filter((t) => t?.enabled !== false && (t?.keyframes?.length || 0) > 0).length
-        : 0;
-      const motionLabel = node.stageMotion.mode === "preset"
-        ? (node.stageMotion.presetId || "preset")
-        : `${(node.stageMotion.keyframes || []).length}kf${parallelCount ? `+${parallelCount}∥` : ""}`;
+      let motionLabel = "";
+      if (node.stageMotion.mode === "preset") {
+        motionLabel = node.stageMotion.presetId || "preset";
+      } else if (node.stageMotion.mode === "channels") {
+        const chs = Object.values(node.stageMotion.channels || {}).filter((a) => Array.isArray(a) && a.length > 0);
+        const tot = chs.reduce((s, a) => s + a.length, 0);
+        motionLabel = `${chs.length}ch/${tot}kf`;
+      } else {
+        const parallelCount = Array.isArray(node.stageMotion.parallelTracks)
+          ? node.stageMotion.parallelTracks.filter((t) => t?.enabled !== false && (t?.keyframes?.length || 0) > 0).length
+          : 0;
+        motionLabel = `${(node.stageMotion.keyframes || []).length}kf${parallelCount ? `+${parallelCount}∥` : ""}`;
+      }
       detailParts.push(`motion:${motionLabel}`);
     }
 
@@ -6399,12 +6406,18 @@ function getNodeDisplay(node) {
       parts.push(`zoom:${z}`);
     }
     if (node.stageMotion?.mode && node.stageMotion.mode !== "none") {
-      const pCount = Array.isArray(node.stageMotion.parallelTracks)
-        ? node.stageMotion.parallelTracks.filter((t) => t?.enabled !== false && (t?.keyframes?.length || 0) > 0).length
-        : 0;
-      parts.push(node.stageMotion.mode === "preset"
-        ? (node.stageMotion.presetId || "preset")
-        : `${(node.stageMotion.keyframes || []).length}kf${pCount ? `+${pCount}∥` : ""}`);
+      if (node.stageMotion.mode === "preset") {
+        parts.push(node.stageMotion.presetId || "preset");
+      } else if (node.stageMotion.mode === "channels") {
+        const chs = Object.values(node.stageMotion.channels || {}).filter((a) => Array.isArray(a) && a.length > 0);
+        const tot = chs.reduce((s, a) => s + a.length, 0);
+        parts.push(`${chs.length}ch/${tot}kf`);
+      } else {
+        const pCount = Array.isArray(node.stageMotion.parallelTracks)
+          ? node.stageMotion.parallelTracks.filter((t) => t?.enabled !== false && (t?.keyframes?.length || 0) > 0).length
+          : 0;
+        parts.push(`${(node.stageMotion.keyframes || []).length}kf${pCount ? `+${pCount}∥` : ""}`);
+      }
     }
     return {
       typeLabel: "camera",

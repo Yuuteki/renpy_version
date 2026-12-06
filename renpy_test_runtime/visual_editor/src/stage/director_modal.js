@@ -1,11 +1,13 @@
-/* Ren'Py Visual Editor — Fullscreen 16:9 Stage Director, Multi-Track ATL Timeline & Multi-Actor Choreography */
+/* Ren'Py Visual Editor — CapCut-Grade 16:9 Stage Director, Per-Property Keyframe Channels & Multi-Actor Choreography */
 
 import {
+  BLEND_MODES,
   BUILTIN_POSITIONS,
   DEFAULT_MATRIX_COLOR,
   clamp,
   computeSpriteRect,
   convertTransformCoordMode,
+  normalizeBlendMode,
   normalizeMatrixColor,
   normalizeStageCrop,
   normalizeStageTransform,
@@ -13,18 +15,28 @@ import {
   roundFloat,
 } from "./stage_math.js";
 import {
+  CHANNEL_DEFS,
+  CHANNEL_IDS,
   MOTION_PRESETS,
   PARALLEL_TRACK_TEMPLATES,
   WARPER_LIST,
   compileStageMotion,
+  convertKeyframesToChannels,
   createKeyframe,
   createParallelTrack,
   evaluateMotionAtTime,
+  extractChannelProps,
+  findChannelKeyframeAtTime,
   generateStageAtlLines,
+  getChannelDef,
   getMotionPresetById,
+  getPrevNextChannelKeyframeTime,
+  hasAnyChannelKeyframes,
   normalizeStageMotion,
+  removeChannelKeyframe,
   sampleWarperSvgPath,
   sanitizeTransformName,
+  upsertChannelKeyframe,
 } from "./atl_engine.js";
 import { buildStageContextSnapshot } from "./context_replay.js";
 import { launchRealRenpyPreview } from "./preview_launcher.js";
@@ -39,6 +51,14 @@ const COLOR_MOOD_PRESETS = [
   { id: "night", label: "Night", labelZh: "夜晚冷调", labelZhTw: "夜晚冷調", labelJa: "夜・寒色", mc: { brightness: -0.18, saturation: 0.85, contrast: 1.08, sepia: 0, tint: "#9cb8e8" } },
 ];
 
+const BLEND_MODE_META = [
+  { id: "normal", label: "Normal (normal)", labelZh: "正常 (normal)", labelZhTw: "正常 (normal)", labelJa: "通常 (normal)" },
+  { id: "add", label: "Add / Glow (add)", labelZh: "线性减淡 / 发光 (add)", labelZhTw: "線性加亮 / 發光 (add)", labelJa: "加算 / 発光 (add)" },
+  { id: "multiply", label: "Multiply (multiply)", labelZh: "正片叠底 (multiply)", labelZhTw: "色彩增值 (multiply)", labelJa: "乗算 (multiply)" },
+  { id: "min", label: "Darken (min)", labelZh: "变暗 (min)", labelZhTw: "變暗 (min)", labelJa: "比較(暗) (min)" },
+  { id: "max", label: "Lighten (max)", labelZh: "变亮 (max)", labelZhTw: "變亮 (max)", labelJa: "比較(明) (max)" },
+];
+
 const ANCHOR_GRID = [
   { x: 0, y: 0, label: "TL" },
   { x: 0.5, y: 0, label: "TC" },
@@ -51,12 +71,37 @@ const ANCHOR_GRID = [
   { x: 1, y: 1, label: "BR" },
 ];
 
+const PROP_TO_CHANNEL = {
+  xpos: "position",
+  ypos: "position",
+  xoffset: "position",
+  yoffset: "position",
+  zoom: "scale",
+  xzoom: "scale",
+  yzoom: "scale",
+  rotate: "rotate",
+  alpha: "opacity",
+  blur: "blur",
+  crop: "crop",
+  matrixcolor: "color",
+};
+
 function esc(text) {
   return `${text || ""}`
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+function buildKfWidgetHtml(attrName, attrVal) {
+  return `
+    <div class="ve-kf-ctrl" ${attrName}="${esc(attrVal)}">
+      <button type="button" class="ve-kf-nav-btn" data-kf-nav="prev" title="${esc(st("stage.kf.prev"))}">‹</button>
+      <button type="button" class="ve-kf-dot-btn" data-kf-nav="toggle" title="${esc(st("stage.kf.toggle"))}"><span class="ve-kf-dot-shape"></span></button>
+      <button type="button" class="ve-kf-nav-btn" data-kf-nav="next" title="${esc(st("stage.kf.next"))}">›</button>
+    </div>
+  `;
 }
 
 export class StageDirectorModal {
@@ -76,8 +121,16 @@ export class StageDirectorModal {
     this.draftTransform = normalizeStageTransform(null, "center");
     this.draftMotion = normalizeStageMotion(null);
     this.draftTransformName = "";
-    this.activeTrackId = "main"; // "main" | parallelTrack.id
-    this.selectedKeyframeIndex = -1; // -1 = Start Pose (0.00s)
+    this.activeInspectorTab = "basic"; // "basic" | "fx" | "color"
+    this.uniformScale = true;
+    this.blendSectionEnabled = true;
+
+    // Whole-frame timeline selection (legacy keyframes mode)
+    this.activeTrackId = "main";
+    this.selectedKeyframeIndex = -1;
+    // Per-property channel timeline selection (CapCut channels mode)
+    this.selectedChannelId = null;
+    this.selectedChannelKfId = null;
 
     this.showSafeZone = true;
     this.showGrid = true;
@@ -89,7 +142,7 @@ export class StageDirectorModal {
     this.playheadTime = 0;
     this.rulerMaxSec = 2.0;
     this.snapshot = null;
-    this.actorDrafts = new Map(); // nodeId -> { nodeId, targetKey, label, isCamera, defaultPreset, stageTransform, stageMotion, dirty }
+    this.actorDrafts = new Map();
 
     this._buildDom();
     this.viewport = new StageViewport(this.stageMountEl, {
@@ -142,6 +195,10 @@ export class StageDirectorModal {
     this.backdropEl.setAttribute("role", "dialog");
     this.backdropEl.setAttribute("aria-modal", "true");
 
+    const blendOptsHtml = BLEND_MODE_META.map((b) => (
+      `<option value="${b.id}" data-blend-opt="${b.id}">${esc(this._pickLabel(b))}</option>`
+    )).join("");
+
     this.backdropEl.innerHTML = `
       <div class="ve-director-shell">
         <header class="ve-director-topbar">
@@ -193,7 +250,7 @@ export class StageDirectorModal {
             </div>
           </div>
 
-          <aside class="ve-director-inspector" id="directorInspector">
+          <aside class="ve-director-inspector ve-capcut-inspector" id="directorInspector">
             <div id="directorTransformNameRow" class="ve-dir-section hidden">
               <label class="ve-dir-field">
                 <span>Transform Name</span>
@@ -201,87 +258,265 @@ export class StageDirectorModal {
               </label>
             </div>
 
-            <div class="ve-dir-section">
-              <div class="ve-dir-section-title" data-dir-i18n="stage.director.layers">${st("stage.director.layers")}</div>
-              <div id="directorLayersList" class="ve-dir-layers-list"></div>
+            <!-- Compact Stage Layer Switcher Strip -->
+            <div class="ve-cc-layers-strip">
+              <span class="ve-cc-strip-label" data-dir-i18n="stage.director.layers">${st("stage.director.layers")}</span>
+              <div id="directorLayersList" class="ve-cc-layer-pills"></div>
             </div>
 
-            <div class="ve-dir-section">
-              <div class="ve-dir-section-head">
-                <span class="ve-dir-section-title" data-dir-i18n="stage.director.transform">${st("stage.director.transform")}</span>
-                <div class="ve-dir-seg">
-                  <button id="directorCoordRelBtn" class="ve-dir-seg-btn is-active" type="button">0–1</button>
-                  <button id="directorCoordPxBtn" class="ve-dir-seg-btn" type="button">px</button>
-                </div>
-              </div>
+            <!-- CapCut-Style Top Inspector Tabs -->
+            <div class="ve-cc-insp-tabs" id="directorInspTabs">
+              <button type="button" class="ve-cc-insp-tab is-active" data-insp-tab="basic" data-dir-i18n="stage.cc.tab_basic">${st("stage.cc.tab_basic")}</button>
+              <button type="button" class="ve-cc-insp-tab" data-insp-tab="fx" data-dir-i18n="stage.cc.tab_fx">${st("stage.cc.tab_fx")}</button>
+              <button type="button" class="ve-cc-insp-tab" data-insp-tab="color" data-dir-i18n="stage.cc.tab_color">${st("stage.cc.tab_color")}</button>
+            </div>
 
-              <div class="ve-dir-preset-chips" id="directorPositionPresets">
-                <button type="button" data-pos-preset="left">left</button>
-                <button type="button" data-pos-preset="center">center</button>
-                <button type="button" data-pos-preset="right">right</button>
-                <button type="button" data-pos-preset="truecenter">truecenter</button>
-                <button type="button" data-pos-preset="offscreenleft">off-L</button>
-                <button type="button" data-pos-preset="offscreenright">off-R</button>
-              </div>
-
-              <div class="ve-dir-grid-2">
-                <label class="ve-dir-field"><span>xpos</span><input id="dirXpos" type="number" step="0.01" /></label>
-                <label class="ve-dir-field"><span>ypos</span><input id="dirYpos" type="number" step="0.01" /></label>
-                <label class="ve-dir-field"><span>xoffset</span><input id="dirXoffset" type="number" step="1" /></label>
-                <label class="ve-dir-field"><span>yoffset</span><input id="dirYoffset" type="number" step="1" /></label>
-                <label class="ve-dir-field"><span>zoom</span><input id="dirZoom" type="number" step="0.05" min="0.05" max="8" /></label>
-                <label class="ve-dir-field"><span>rotate (°)</span><input id="dirRotate" type="number" step="1" /></label>
-                <label class="ve-dir-field"><span>xzoom</span><input id="dirXzoom" type="number" step="0.05" min="-8" max="8" /></label>
-                <label class="ve-dir-field"><span>yzoom</span><input id="dirYzoom" type="number" step="0.05" min="-8" max="8" /></label>
-                <label class="ve-dir-field"><span>alpha</span><input id="dirAlpha" type="number" step="0.05" min="0" max="1" /></label>
-                <label class="ve-dir-field"><span>zpos (3D)</span><input id="dirZpos" type="number" step="10" /></label>
-              </div>
-
-              <div class="ve-dir-inline-row">
-                <button id="dirFlipHBtn" class="secondary ve-dir-mini-btn" type="button" data-dir-i18n="stage.director.flip_h">${st("stage.director.flip_h")}</button>
-                <button id="dirResetPoseBtn" class="secondary ve-dir-mini-btn" type="button">Reset Pose</button>
-              </div>
-
-              <div class="ve-dir-anchor-block">
-                <span class="ve-dir-mini-label" data-dir-i18n="stage.director.anchor">${st("stage.director.anchor")}</span>
-                <div class="ve-dir-anchor-row">
-                  <div id="directorAnchorGrid" class="ve-dir-anchor-grid"></div>
-                  <div class="ve-dir-anchor-nums">
-                    <label class="ve-dir-field"><span>xanchor</span><input id="dirXanchor" type="number" step="0.05" min="0" max="1" /></label>
-                    <label class="ve-dir-field"><span>yanchor</span><input id="dirYanchor" type="number" step="0.05" min="0" max="1" /></label>
+            <!-- TAB 1: BASIC (Position, Scale, Rotation Dial, 6-Way Align, Blend & Opacity) -->
+            <div class="ve-cc-tab-panel" data-insp-panel="basic">
+              <!-- Group 1: Position & Size -->
+              <section class="ve-cc-group">
+                <div class="ve-cc-group-head">
+                  <strong data-dir-i18n="stage.cc.pos_size">${st("stage.cc.pos_size")}</strong>
+                  <div class="ve-cc-group-tools">
+                    <button id="dirResetPoseBtn" type="button" class="ve-cc-icon-btn" data-reset-group="transform" title="${esc(st("stage.cc.reset_group"))}">↺</button>
+                    ${buildKfWidgetHtml("data-kf-group", "transform")}
                   </div>
                 </div>
-              </div>
+
+                <!-- Scale row (Slider + % + < ◇ >) -->
+                <div class="ve-cc-row">
+                  <span class="ve-cc-label" data-dir-i18n="stage.cc.scale">${st("stage.cc.scale")}</span>
+                  <input id="dirZoomSlider" class="ve-cc-slider" type="range" min="10" max="300" step="1" value="100" />
+                  <div class="ve-cc-num-unit">
+                    <input id="dirZoomPct" type="number" min="5" max="800" step="1" value="100" />
+                    <span>%</span>
+                  </div>
+                  ${buildKfWidgetHtml("data-kf-channel", "scale")}
+                </div>
+                <input id="dirZoom" type="number" step="0.05" min="0.05" max="8" class="ve-sr-only" tabindex="-1" />
+
+                <!-- Uniform Scale Toggle -->
+                <div class="ve-cc-row ve-cc-row-between">
+                  <span class="ve-cc-label" data-dir-i18n="stage.cc.uniform_scale">${st("stage.cc.uniform_scale")}</span>
+                  <label class="ve-cc-switch">
+                    <input id="dirUniformScaleToggle" type="checkbox" checked />
+                    <span class="ve-cc-switch-track"></span>
+                  </label>
+                </div>
+
+                <!-- Non-uniform X/Y Scale (shown when Uniform Scale is OFF) -->
+                <div id="dirNonUniformScaleWrap" class="ve-cc-subblock hidden">
+                  <div class="ve-cc-row">
+                    <span class="ve-cc-label">X</span>
+                    <input id="dirXzoomSlider" class="ve-cc-slider" type="range" min="10" max="300" step="1" value="100" />
+                    <div class="ve-cc-num-unit">
+                      <input id="dirXzoomPct" type="number" min="-800" max="800" step="1" value="100" />
+                      <span>%</span>
+                    </div>
+                  </div>
+                  <div class="ve-cc-row">
+                    <span class="ve-cc-label">Y</span>
+                    <input id="dirYzoomSlider" class="ve-cc-slider" type="range" min="10" max="300" step="1" value="100" />
+                    <div class="ve-cc-num-unit">
+                      <input id="dirYzoomPct" type="number" min="-800" max="800" step="1" value="100" />
+                      <span>%</span>
+                    </div>
+                  </div>
+                </div>
+                <input id="dirXzoom" type="number" step="0.05" class="ve-sr-only" tabindex="-1" />
+                <input id="dirYzoom" type="number" step="0.05" class="ve-sr-only" tabindex="-1" />
+
+                <!-- Position X / Y + Coord Mode + < ◇ > -->
+                <div class="ve-cc-row">
+                  <span class="ve-cc-label" data-dir-i18n="stage.cc.position">${st("stage.cc.position")}</span>
+                  <div class="ve-cc-xy-pair">
+                    <label class="ve-cc-xy-box"><span>X</span><input id="dirXpos" type="number" step="0.01" /></label>
+                    <label class="ve-cc-xy-box"><span>Y</span><input id="dirYpos" type="number" step="0.01" /></label>
+                  </div>
+                  ${buildKfWidgetHtml("data-kf-channel", "position")}
+                </div>
+
+                <!-- Unit switch + offset compact row -->
+                <div class="ve-cc-row ve-cc-row-compact">
+                  <div class="ve-dir-seg">
+                    <button id="directorCoordRelBtn" class="ve-dir-seg-btn is-active" type="button">0–1</button>
+                    <button id="directorCoordPxBtn" class="ve-dir-seg-btn" type="button">px</button>
+                  </div>
+                  <div class="ve-cc-xy-pair ve-cc-xy-mini">
+                    <label class="ve-cc-xy-box"><span>ΔX</span><input id="dirXoffset" type="number" step="1" /></label>
+                    <label class="ve-cc-xy-box"><span>ΔY</span><input id="dirYoffset" type="number" step="1" /></label>
+                  </div>
+                </div>
+
+                <!-- Rotation + Visual 360° Dial + < ◇ > -->
+                <div class="ve-cc-row">
+                  <span class="ve-cc-label" data-dir-i18n="stage.cc.rotation">${st("stage.cc.rotation")}</span>
+                  <div class="ve-cc-rot-wrap">
+                    <div class="ve-cc-num-unit ve-cc-rot-box">
+                      <input id="dirRotate" type="number" step="1" value="0" />
+                      <span>°</span>
+                    </div>
+                    <div id="dirRotateDial" class="ve-cc-dial" title="${esc(st("stage.cc.dial_tip"))}">
+                      <svg viewBox="0 0 32 32" aria-hidden="true">
+                        <circle class="ve-cc-dial-ring" cx="16" cy="16" r="12" />
+                        <line id="dirRotateDialHand" class="ve-cc-dial-hand" x1="16" y1="16" x2="28" y2="16" />
+                        <circle class="ve-cc-dial-center" cx="16" cy="16" r="2.2" />
+                      </svg>
+                    </div>
+                  </div>
+                  ${buildKfWidgetHtml("data-kf-channel", "rotate")}
+                </div>
+
+                <!-- 6-Way Align + Flip Icon Toolbar (CapCut signature bar) -->
+                <div class="ve-cc-align-bar" id="directorAlignBar">
+                  <button type="button" class="ve-cc-align-btn" data-align="left" title="${esc(st("stage.cc.align_left"))}">
+                    <svg viewBox="0 0 20 20"><path d="M3 3v14M6 6h9v3H6zM6 11h6v3H6z"/></svg>
+                  </button>
+                  <button type="button" class="ve-cc-align-btn" data-align="center-h" title="${esc(st("stage.cc.align_ch"))}">
+                    <svg viewBox="0 0 20 20"><path d="M10 2v16M5 6h10v3H5zM7 11h6v3H7z"/></svg>
+                  </button>
+                  <button type="button" class="ve-cc-align-btn" data-align="right" title="${esc(st("stage.cc.align_right"))}">
+                    <svg viewBox="0 0 20 20"><path d="M17 3v14M5 6h9v3H5zM8 11h6v3H8z"/></svg>
+                  </button>
+                  <button type="button" class="ve-cc-align-btn" data-align="top" title="${esc(st("stage.cc.align_top"))}">
+                    <svg viewBox="0 0 20 20"><path d="M3 3h14M6 6v9h3V6zM11 6v6h3V6z"/></svg>
+                  </button>
+                  <button type="button" class="ve-cc-align-btn" data-align="center-v" title="${esc(st("stage.cc.align_cv"))}">
+                    <svg viewBox="0 0 20 20"><path d="M2 10h16M6 5v10h3V5zM11 7v6h3V7z"/></svg>
+                  </button>
+                  <button type="button" class="ve-cc-align-btn" data-align="bottom" title="${esc(st("stage.cc.align_bottom"))}">
+                    <svg viewBox="0 0 20 20"><path d="M3 17h14M6 5v9h3V5zM11 8v6h3V8z"/></svg>
+                  </button>
+                  <span class="ve-cc-align-sep"></span>
+                  <button id="dirFlipHBtn" type="button" class="ve-cc-align-btn" title="${esc(st("stage.director.flip_h"))}">
+                    <svg viewBox="0 0 20 20"><path d="M10 3v14M4 7l3 3-3 3V7zM16 7l-3 3 3 3V7z"/></svg>
+                  </button>
+                  <button id="dirFlipVBtn" type="button" class="ve-cc-align-btn" title="${esc(st("stage.cc.flip_v"))}">
+                    <svg viewBox="0 0 20 20"><path d="M3 10h14M7 4l3 3 3-3H7zM7 16l3-3 3 3H7z"/></svg>
+                  </button>
+                </div>
+
+                <!-- Quick Ren'Py Stage Presets & Collapsible Anchor -->
+                <div class="ve-dir-preset-chips" id="directorPositionPresets">
+                  <button type="button" data-pos-preset="left">left</button>
+                  <button type="button" data-pos-preset="center">center</button>
+                  <button type="button" data-pos-preset="right">right</button>
+                  <button type="button" data-pos-preset="truecenter">truecenter</button>
+                  <button type="button" data-pos-preset="offscreenleft">off-L</button>
+                  <button type="button" data-pos-preset="offscreenright">off-R</button>
+                </div>
+
+                <details class="ve-cc-anchor-details">
+                  <summary data-dir-i18n="stage.director.anchor">${st("stage.director.anchor")}</summary>
+                  <div class="ve-dir-anchor-row">
+                    <div id="directorAnchorGrid" class="ve-dir-anchor-grid"></div>
+                    <div class="ve-dir-anchor-nums">
+                      <label class="ve-dir-field"><span>xanchor</span><input id="dirXanchor" type="number" step="0.05" min="0" max="1" /></label>
+                      <label class="ve-dir-field"><span>yanchor</span><input id="dirYanchor" type="number" step="0.05" min="0" max="1" /></label>
+                    </div>
+                  </div>
+                </details>
+              </section>
+
+              <!-- Group 2: Blend & Opacity (Exact CapCut "混合" Section) -->
+              <section class="ve-cc-group">
+                <div class="ve-cc-group-head">
+                  <label class="ve-cc-group-check">
+                    <input id="dirBlendEnableToggle" type="checkbox" checked />
+                    <strong data-dir-i18n="stage.cc.blend_group">${st("stage.cc.blend_group")}</strong>
+                  </label>
+                  <div class="ve-cc-group-tools">
+                    <button type="button" class="ve-cc-icon-btn" data-reset-group="blend" title="${esc(st("stage.cc.reset_group"))}">↺</button>
+                    ${buildKfWidgetHtml("data-kf-group", "blend")}
+                  </div>
+                </div>
+
+                <div class="ve-cc-row">
+                  <span class="ve-cc-label" data-dir-i18n="stage.cc.blend_mode">${st("stage.cc.blend_mode")}</span>
+                  <select id="dirBlendMode" class="ve-cc-select">${blendOptsHtml}</select>
+                </div>
+
+                <div class="ve-cc-row">
+                  <span class="ve-cc-label" data-dir-i18n="stage.cc.opacity">${st("stage.cc.opacity")}</span>
+                  <input id="dirAlphaSlider" class="ve-cc-slider" type="range" min="0" max="100" step="1" value="100" />
+                  <div class="ve-cc-num-unit">
+                    <input id="dirAlphaPct" type="number" min="0" max="100" step="1" value="100" />
+                    <span>%</span>
+                  </div>
+                  ${buildKfWidgetHtml("data-kf-channel", "opacity")}
+                </div>
+                <input id="dirAlpha" type="number" step="0.05" min="0" max="1" class="ve-sr-only" tabindex="-1" />
+              </section>
             </div>
 
-            <div class="ve-dir-section">
-              <div class="ve-dir-section-title" data-dir-i18n="stage.director.fx">${st("stage.director.fx")}</div>
-              <div class="ve-dir-slider-stack">
-                <label class="ve-dir-slider-row"><span>Blur (px)</span><input id="dirBlur" type="range" min="0" max="40" step="0.5" value="0" /><output id="dirBlurVal">0</output></label>
-              </div>
-              <div class="ve-dir-preset-chips">
-                <button id="dirCropFullBtn" type="button" data-dir-i18n="stage.director.crop_full">${st("stage.director.crop_full")}</button>
-                <button id="dirCropCutinBtn" type="button" data-dir-i18n="stage.director.crop_cutin">${st("stage.director.crop_cutin")}</button>
-                <button id="dirCropPortraitBtn" type="button" data-dir-i18n="stage.director.crop_portrait">${st("stage.director.crop_portrait")}</button>
-              </div>
-              <div class="ve-dir-grid-2">
-                <label class="ve-dir-field"><span>crop X</span><input id="dirCropX" type="number" step="0.02" min="0" max="0.95" /></label>
-                <label class="ve-dir-field"><span>crop Y</span><input id="dirCropY" type="number" step="0.02" min="0" max="0.95" /></label>
-                <label class="ve-dir-field"><span>crop W</span><input id="dirCropW" type="number" step="0.02" min="0.05" max="1" /></label>
-                <label class="ve-dir-field"><span>crop H</span><input id="dirCropH" type="number" step="0.02" min="0.05" max="1" /></label>
-              </div>
+            <!-- TAB 2: MASK / BLUR / 3D FX -->
+            <div class="ve-cc-tab-panel hidden" data-insp-panel="fx">
+              <section class="ve-cc-group">
+                <div class="ve-cc-group-head">
+                  <strong data-dir-i18n="stage.cc.blur_group">${st("stage.cc.blur_group")}</strong>
+                  <div class="ve-cc-group-tools">
+                    <button type="button" class="ve-cc-icon-btn" data-reset-group="blur" title="${esc(st("stage.cc.reset_group"))}">↺</button>
+                    ${buildKfWidgetHtml("data-kf-channel", "blur")}
+                  </div>
+                </div>
+                <div class="ve-cc-row">
+                  <span class="ve-cc-label">Blur</span>
+                  <input id="dirBlur" class="ve-cc-slider" type="range" min="0" max="40" step="0.5" value="0" />
+                  <div class="ve-cc-num-unit">
+                    <output id="dirBlurVal">0</output>
+                    <span>px</span>
+                  </div>
+                </div>
+              </section>
+
+              <section class="ve-cc-group">
+                <div class="ve-cc-group-head">
+                  <strong data-dir-i18n="stage.cc.crop_group">${st("stage.cc.crop_group")}</strong>
+                  <div class="ve-cc-group-tools">
+                    <button type="button" class="ve-cc-icon-btn" data-reset-group="crop" title="${esc(st("stage.cc.reset_group"))}">↺</button>
+                    ${buildKfWidgetHtml("data-kf-channel", "crop")}
+                  </div>
+                </div>
+                <div class="ve-dir-preset-chips">
+                  <button id="dirCropFullBtn" type="button" data-dir-i18n="stage.director.crop_full">${st("stage.director.crop_full")}</button>
+                  <button id="dirCropCutinBtn" type="button" data-dir-i18n="stage.director.crop_cutin">${st("stage.director.crop_cutin")}</button>
+                  <button id="dirCropPortraitBtn" type="button" data-dir-i18n="stage.director.crop_portrait">${st("stage.director.crop_portrait")}</button>
+                </div>
+                <div class="ve-dir-grid-2">
+                  <label class="ve-dir-field"><span>crop X</span><input id="dirCropX" type="number" step="0.02" min="0" max="0.95" /></label>
+                  <label class="ve-dir-field"><span>crop Y</span><input id="dirCropY" type="number" step="0.02" min="0" max="0.95" /></label>
+                  <label class="ve-dir-field"><span>crop W</span><input id="dirCropW" type="number" step="0.02" min="0.05" max="1" /></label>
+                  <label class="ve-dir-field"><span>crop H</span><input id="dirCropH" type="number" step="0.02" min="0.05" max="1" /></label>
+                </div>
+              </section>
+
+              <section class="ve-cc-group">
+                <div class="ve-cc-group-head">
+                  <strong data-dir-i18n="stage.cc.depth_group">${st("stage.cc.depth_group")}</strong>
+                </div>
+                <label class="ve-dir-field"><span>zpos (3D Camera Stage)</span><input id="dirZpos" type="number" step="10" /></label>
+              </section>
             </div>
 
-            <div class="ve-dir-section">
-              <div class="ve-dir-section-title" data-dir-i18n="stage.director.color">${st("stage.director.color")}</div>
-              <div id="directorColorPresets" class="ve-dir-preset-chips"></div>
-              <div class="ve-dir-slider-stack">
-                <label class="ve-dir-slider-row"><span>Brightness</span><input id="dirMcBright" type="range" min="-1" max="1" step="0.02" /><output id="dirMcBrightVal">0</output></label>
-                <label class="ve-dir-slider-row"><span>Saturation</span><input id="dirMcSat" type="range" min="0" max="2" step="0.02" /><output id="dirMcSatVal">1</output></label>
-                <label class="ve-dir-slider-row"><span>Contrast</span><input id="dirMcContrast" type="range" min="0" max="2" step="0.02" /><output id="dirMcContrastVal">1</output></label>
-                <label class="ve-dir-slider-row"><span>Sepia</span><input id="dirMcSepia" type="range" min="0" max="1" step="0.02" /><output id="dirMcSepiaVal">0</output></label>
-                <label class="ve-dir-color-row"><span>Tint</span><input id="dirMcTint" type="color" value="#ffffff" /><code id="dirMcTintVal">#ffffff</code></label>
-              </div>
+            <!-- TAB 3: COLOR GRADING (matrixcolor) -->
+            <div class="ve-cc-tab-panel hidden" data-insp-panel="color">
+              <section class="ve-cc-group">
+                <div class="ve-cc-group-head">
+                  <strong data-dir-i18n="stage.director.color">${st("stage.director.color")}</strong>
+                  <div class="ve-cc-group-tools">
+                    <button type="button" class="ve-cc-icon-btn" data-reset-group="color" title="${esc(st("stage.cc.reset_group"))}">↺</button>
+                    ${buildKfWidgetHtml("data-kf-channel", "color")}
+                  </div>
+                </div>
+                <div id="directorColorPresets" class="ve-dir-preset-chips"></div>
+                <div class="ve-dir-slider-stack">
+                  <label class="ve-dir-slider-row"><span>Brightness</span><input id="dirMcBright" type="range" min="-1" max="1" step="0.02" /><output id="dirMcBrightVal">0</output></label>
+                  <label class="ve-dir-slider-row"><span>Saturation</span><input id="dirMcSat" type="range" min="0" max="2" step="0.02" /><output id="dirMcSatVal">1</output></label>
+                  <label class="ve-dir-slider-row"><span>Contrast</span><input id="dirMcContrast" type="range" min="0" max="2" step="0.02" /><output id="dirMcContrastVal">1</output></label>
+                  <label class="ve-dir-slider-row"><span>Sepia</span><input id="dirMcSepia" type="range" min="0" max="1" step="0.02" /><output id="dirMcSepiaVal">0</output></label>
+                  <label class="ve-dir-color-row"><span>Tint</span><input id="dirMcTint" type="color" value="#ffffff" /><code id="dirMcTintVal">#ffffff</code></label>
+                </div>
+              </section>
             </div>
           </aside>
         </div>
@@ -289,9 +524,10 @@ export class StageDirectorModal {
         <footer class="ve-director-dock">
           <div class="ve-director-dock-bar">
             <div class="ve-dir-tabs" id="directorMotionTabs">
-              <button type="button" class="ve-dir-tab is-active" data-motion-mode="none" data-dir-i18n="stage.director.tab.static">${st("stage.director.tab.static")}</button>
+              <button type="button" class="ve-dir-tab is-active" data-motion-mode="channels" data-dir-i18n="stage.director.tab.channels">${st("stage.director.tab.channels")}</button>
               <button type="button" class="ve-dir-tab" data-motion-mode="preset" data-dir-i18n="stage.director.tab.presets">${st("stage.director.tab.presets")}</button>
               <button type="button" class="ve-dir-tab" data-motion-mode="keyframes" data-dir-i18n="stage.director.tab.keyframes">${st("stage.director.tab.keyframes")}</button>
+              <button type="button" class="ve-dir-tab" data-motion-mode="none" data-dir-i18n="stage.director.tab.static">${st("stage.director.tab.static")}</button>
             </div>
 
             <div id="directorExportBar" class="ve-director-export-bar">
@@ -329,6 +565,11 @@ export class StageDirectorModal {
     this.saveTransformNameInput = this.backdropEl.querySelector("#directorSaveTransformName");
     this.onionBtn = this.backdropEl.querySelector("#directorOnionBtn");
     this.choreoBtn = this.backdropEl.querySelector("#directorChoreoBtn");
+    this.rotateDialEl = this.backdropEl.querySelector("#dirRotateDial");
+    this.rotateDialHandEl = this.backdropEl.querySelector("#dirRotateDialHand");
+    this.uniformScaleToggle = this.backdropEl.querySelector("#dirUniformScaleToggle");
+    this.nonUniformScaleWrap = this.backdropEl.querySelector("#dirNonUniformScaleWrap");
+    this.blendEnableToggle = this.backdropEl.querySelector("#dirBlendEnableToggle");
 
     this.inputs = {
       xpos: this.backdropEl.querySelector("#dirXpos"),
@@ -336,10 +577,19 @@ export class StageDirectorModal {
       xoffset: this.backdropEl.querySelector("#dirXoffset"),
       yoffset: this.backdropEl.querySelector("#dirYoffset"),
       zoom: this.backdropEl.querySelector("#dirZoom"),
+      zoomSlider: this.backdropEl.querySelector("#dirZoomSlider"),
+      zoomPct: this.backdropEl.querySelector("#dirZoomPct"),
       xzoom: this.backdropEl.querySelector("#dirXzoom"),
+      xzoomSlider: this.backdropEl.querySelector("#dirXzoomSlider"),
+      xzoomPct: this.backdropEl.querySelector("#dirXzoomPct"),
       yzoom: this.backdropEl.querySelector("#dirYzoom"),
+      yzoomSlider: this.backdropEl.querySelector("#dirYzoomSlider"),
+      yzoomPct: this.backdropEl.querySelector("#dirYzoomPct"),
       rotate: this.backdropEl.querySelector("#dirRotate"),
       alpha: this.backdropEl.querySelector("#dirAlpha"),
+      alphaSlider: this.backdropEl.querySelector("#dirAlphaSlider"),
+      alphaPct: this.backdropEl.querySelector("#dirAlphaPct"),
+      blend: this.backdropEl.querySelector("#dirBlendMode"),
       zpos: this.backdropEl.querySelector("#dirZpos"),
       xanchor: this.backdropEl.querySelector("#dirXanchor"),
       yanchor: this.backdropEl.querySelector("#dirYanchor"),
@@ -368,6 +618,14 @@ export class StageDirectorModal {
     this.backdropEl.querySelector("#directorBackBtn").addEventListener("click", () => this.close(true));
     this.backdropEl.querySelector("#directorDiscardBtn").addEventListener("click", () => this.close(false));
     this.backdropEl.querySelector("#directorApplyBtn").addEventListener("click", () => this.close(true));
+
+    // Top inspector sub-tabs (Basic / Mask & Blur / Color)
+    this.backdropEl.querySelectorAll("[data-insp-tab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.activeInspectorTab = btn.dataset.inspTab;
+        this._syncInspectorTabs();
+      });
+    });
 
     const safeBtn = this.backdropEl.querySelector("#directorSafeZoneBtn");
     const gridBtn = this.backdropEl.querySelector("#directorGridBtn");
@@ -400,7 +658,7 @@ export class StageDirectorModal {
       this.choreographyMode = !this.choreographyMode;
       this.choreoBtn.classList.toggle("is-active", this.choreographyMode);
       if (this.choreographyMode && this.draftMotion.mode === "none") {
-        this.draftMotion.mode = "keyframes";
+        this.draftMotion.mode = "channels";
       }
       this._saveActiveActorDraft();
       this._syncMotionTabsAndDock();
@@ -420,157 +678,332 @@ export class StageDirectorModal {
     this.launchBtn.addEventListener("click", () => {
       if (this.mode !== "node" || !this.targetNodeId) return;
       this._commitChanges();
-      const state = this.studio.getState();
-      const graph = this.studio.getActiveGraph();
-      const freshSnap = buildStageContextSnapshot(state, graph, this.targetNodeId, this.assetLoader);
-      launchRealRenpyPreview(this.studio, freshSnap, this.targetNodeId);
+      launchRealRenpyPreview({
+        studio: this.studio,
+        assetLoader: this.assetLoader,
+        nodeId: this.targetNodeId,
+        buttonEl: this.launchBtn,
+      });
     });
 
-    this.coordRelBtn = this.backdropEl.querySelector("#directorCoordRelBtn");
-    this.coordPxBtn = this.backdropEl.querySelector("#directorCoordPxBtn");
-    this.coordRelBtn.addEventListener("click", () => this._switchCoordMode("relative"));
-    this.coordPxBtn.addEventListener("click", () => this._switchCoordMode("pixel"));
+    this.transformNameInput.addEventListener("input", () => {
+      this.draftTransformName = this.transformNameInput.value;
+      this._syncAtlPreview();
+    });
 
+    // Coordinate mode toggle (Relative 0-1 vs Pixel)
+    const relBtn = this.backdropEl.querySelector("#directorCoordRelBtn");
+    const pxBtn = this.backdropEl.querySelector("#directorCoordPxBtn");
+    relBtn.addEventListener("click", () => {
+      const next = convertTransformCoordMode(this.draftTransform, "relative", this.viewport.stageW, this.viewport.stageH);
+      this.draftTransform = { ...next, enabled: true };
+      this._markActiveActorDirty();
+      this._syncAllUi();
+    });
+    pxBtn.addEventListener("click", () => {
+      const next = convertTransformCoordMode(this.draftTransform, "pixel", this.viewport.stageW, this.viewport.stageH);
+      this.draftTransform = { ...next, enabled: true };
+      this._markActiveActorDirty();
+      this._syncAllUi();
+    });
+
+    // Position preset chips
     this.backdropEl.querySelectorAll("[data-pos-preset]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const preset = BUILTIN_POSITIONS[btn.dataset.posPreset];
         if (!preset) return;
-        this._patchActivePose({ ...preset, enabled: true });
+        this._patchActivePose({
+          enabled: true,
+          coordMode: "relative",
+          xpos: preset.xpos,
+          ypos: preset.ypos,
+          xanchor: preset.xanchor,
+          yanchor: preset.yanchor,
+          xoffset: 0,
+          yoffset: 0,
+        });
       });
     });
 
-    const anchorGridEl = this.backdropEl.querySelector("#directorAnchorGrid");
-    ANCHOR_GRID.forEach((pt) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "ve-dir-anchor-cell";
-      btn.title = `${pt.label} (${pt.x}, ${pt.y})`;
-      btn.dataset.ax = `${pt.x}`;
-      btn.dataset.ay = `${pt.y}`;
+    // 6-Way Align Toolbar (CapCut exact ergonomics)
+    this.backdropEl.querySelectorAll("[data-align]").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const a = btn.dataset.align;
         const cur = this._getActiveEditablePose();
-        const nat = this._getActiveNaturalSize();
-        const reanchored = reanchorWithoutJump(
-          cur,
-          pt.x,
-          pt.y,
-          nat.w,
-          nat.h,
-          this.viewport.stageW,
-          this.viewport.stageH,
-        );
-        this._patchActivePose(reanchored);
+        const isPx = cur.coordMode === "pixel";
+        const W = this.viewport.stageW;
+        const H = this.viewport.stageH;
+        const patch = { enabled: true };
+        if (a === "left") { patch.xpos = 0; patch.xanchor = 0; patch.xoffset = 0; }
+        else if (a === "center-h") { patch.xpos = isPx ? Math.round(W * 0.5) : 0.5; patch.xanchor = 0.5; patch.xoffset = 0; }
+        else if (a === "right") { patch.xpos = isPx ? W : 1.0; patch.xanchor = 1.0; patch.xoffset = 0; }
+        else if (a === "top") { patch.ypos = 0; patch.yanchor = 0; patch.yoffset = 0; }
+        else if (a === "center-v") { patch.ypos = isPx ? Math.round(H * 0.5) : 0.5; patch.yanchor = 0.5; patch.yoffset = 0; }
+        else if (a === "bottom") { patch.ypos = isPx ? H : 1.0; patch.yanchor = 1.0; patch.yoffset = 0; }
+        this._patchActivePose(patch);
       });
-      anchorGridEl.appendChild(btn);
     });
 
+    // Flip H & Flip V
     this.backdropEl.querySelector("#dirFlipHBtn").addEventListener("click", () => {
       const cur = this._getActiveEditablePose();
-      this._patchActivePose({ xzoom: roundFloat(-(cur.xzoom || 1), 3), enabled: true });
+      this._patchActivePose({ enabled: true, xzoom: roundFloat(-cur.xzoom, 3) });
     });
-    this.backdropEl.querySelector("#dirResetPoseBtn").addEventListener("click", () => {
-      const reset = normalizeStageTransform(null, this._getDefaultPresetName());
-      this._patchActivePose({ ...reset, enabled: true });
+    this.backdropEl.querySelector("#dirFlipVBtn").addEventListener("click", () => {
+      const cur = this._getActiveEditablePose();
+      this._patchActivePose({ enabled: true, yzoom: roundFloat(-cur.yzoom, 3) });
     });
 
-    const numericMap = [
-      ["xpos", "xpos"], ["ypos", "ypos"], ["xoffset", "xoffset"], ["yoffset", "yoffset"],
-      ["zoom", "zoom"], ["xzoom", "xzoom"], ["yzoom", "yzoom"], ["rotate", "rotate"],
-      ["alpha", "alpha"], ["zpos", "zpos"], ["xanchor", "xanchor"], ["yanchor", "yanchor"],
-    ];
-    numericMap.forEach(([inputKey, propKey]) => {
-      this.inputs[inputKey].addEventListener("input", () => {
-        const val = Number(this.inputs[inputKey].value);
-        if (!Number.isFinite(val)) return;
-        this._patchActivePose({ [propKey]: val, enabled: true });
+    // Group Reset buttons (`↺`)
+    this.backdropEl.querySelectorAll("[data-reset-group]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const g = btn.dataset.resetGroup;
+        if (g === "transform") {
+          const def = BUILTIN_POSITIONS[this._getDefaultPresetName()] || BUILTIN_POSITIONS.center;
+          this.uniformScale = true;
+          this._patchActivePose({
+            enabled: true,
+            coordMode: "relative",
+            xpos: def.xpos,
+            ypos: def.ypos,
+            xanchor: def.xanchor,
+            yanchor: def.yanchor,
+            xoffset: 0,
+            yoffset: 0,
+            zoom: 1.0,
+            xzoom: 1.0,
+            yzoom: 1.0,
+            rotate: 0,
+          });
+        } else if (g === "blend") {
+          this.blendSectionEnabled = true;
+          this._patchActivePose({ enabled: true, blend: "normal", alpha: 1.0 });
+        } else if (g === "blur") {
+          this._patchActivePose({ enabled: true, blur: 0 });
+        } else if (g === "crop") {
+          this._patchActivePose({ enabled: true, crop: null });
+        } else if (g === "color") {
+          this._patchActivePose({ enabled: true, matrixcolor: { ...DEFAULT_MATRIX_COLOR } });
+        }
       });
     });
 
-    // Blur & Crop FX controls
+    // CapCut Per-Channel & Per-Group `< ◇ >` Keyframe Controls!
+    this.backdropEl.querySelectorAll("[data-kf-channel]").forEach((wrap) => {
+      const chId = wrap.dataset.kfChannel;
+      wrap.querySelector("[data-kf-nav='prev']")?.addEventListener("click", () => this._jumpChannelKf(chId, "prev"));
+      wrap.querySelector("[data-kf-nav='toggle']")?.addEventListener("click", () => this._toggleChannelKfAtPlayhead(chId));
+      wrap.querySelector("[data-kf-nav='next']")?.addEventListener("click", () => this._jumpChannelKf(chId, "next"));
+    });
+    this.backdropEl.querySelectorAll("[data-kf-group]").forEach((wrap) => {
+      const grp = wrap.dataset.kfGroup;
+      const chList = grp === "transform" ? ["position", "scale", "rotate"] : ["opacity"];
+      wrap.querySelector("[data-kf-nav='prev']")?.addEventListener("click", () => this._jumpGroupKf(chList, "prev"));
+      wrap.querySelector("[data-kf-nav='toggle']")?.addEventListener("click", () => this._toggleGroupKfAtPlayhead(chList));
+      wrap.querySelector("[data-kf-nav='next']")?.addEventListener("click", () => this._jumpGroupKf(chList, "next"));
+    });
+
+    // Uniform Scale Switch
+    this.uniformScaleToggle.addEventListener("change", () => {
+      this.uniformScale = this.uniformScaleToggle.checked;
+      this.nonUniformScaleWrap.classList.toggle("hidden", this.uniformScale);
+      if (this.uniformScale) {
+        const cur = this._getActiveEditablePose();
+        const sx = cur.xzoom < 0 ? -1 : 1;
+        const sy = cur.yzoom < 0 ? -1 : 1;
+        this._patchActivePose({ enabled: true, xzoom: sx, yzoom: sy });
+      }
+    });
+
+    // Scale slider & % input (synced to zoom!)
+    const applyZoomPct = (pct) => {
+      const z = roundFloat(clamp((Number(pct) || 100) / 100, 0.05, 8), 3);
+      this._patchActivePose({ enabled: true, zoom: z });
+    };
+    this.inputs.zoomSlider.addEventListener("input", () => applyZoomPct(this.inputs.zoomSlider.value));
+    this.inputs.zoomPct.addEventListener("input", () => applyZoomPct(this.inputs.zoomPct.value));
+    this.inputs.zoom.addEventListener("input", () => {
+      const v = Number(this.inputs.zoom.value);
+      if (Number.isFinite(v)) this._patchActivePose({ enabled: true, zoom: clamp(v, 0.05, 8) });
+    });
+
+    // Non-uniform X / Y scale sliders & % inputs
+    const applyAxisZoomPct = (axis, pct) => {
+      const cur = this._getActiveEditablePose();
+      const sign = cur[axis] < 0 ? -1 : 1;
+      const raw = Number(pct);
+      if (!Number.isFinite(raw)) return;
+      const factor = raw < 0 ? roundFloat(clamp(raw / 100, -8, -0.05), 3) : roundFloat(sign * clamp(Math.abs(raw) / 100, 0.05, 8), 3);
+      this._patchActivePose({ enabled: true, [axis]: factor });
+    };
+    this.inputs.xzoomSlider.addEventListener("input", () => applyAxisZoomPct("xzoom", this.inputs.xzoomSlider.value));
+    this.inputs.xzoomPct.addEventListener("input", () => applyAxisZoomPct("xzoom", this.inputs.xzoomPct.value));
+    this.inputs.yzoomSlider.addEventListener("input", () => applyAxisZoomPct("yzoom", this.inputs.yzoomSlider.value));
+    this.inputs.yzoomPct.addEventListener("input", () => applyAxisZoomPct("yzoom", this.inputs.yzoomPct.value));
+
+    // Blend & Opacity % slider
+    this.blendEnableToggle.addEventListener("change", () => {
+      this.blendSectionEnabled = this.blendEnableToggle.checked;
+      if (!this.blendSectionEnabled) {
+        this._patchActivePose({ enabled: true, blend: "normal", alpha: 1.0 });
+      }
+    });
+    this.inputs.blend.addEventListener("change", () => {
+      this.blendSectionEnabled = true;
+      this.blendEnableToggle.checked = true;
+      this._patchActivePose({ enabled: true, blend: normalizeBlendMode(this.inputs.blend.value) });
+    });
+    const applyAlphaPct = (pct) => {
+      const a = roundFloat(clamp((Number(pct) || 0) / 100, 0, 1), 3);
+      this.blendSectionEnabled = true;
+      this.blendEnableToggle.checked = true;
+      this._patchActivePose({ enabled: true, alpha: a });
+    };
+    this.inputs.alphaSlider.addEventListener("input", () => applyAlphaPct(this.inputs.alphaSlider.value));
+    this.inputs.alphaPct.addEventListener("input", () => applyAlphaPct(this.inputs.alphaPct.value));
+    this.inputs.alpha.addEventListener("input", () => {
+      const v = Number(this.inputs.alpha.value);
+      if (Number.isFinite(v)) this._patchActivePose({ enabled: true, alpha: clamp(v, 0, 1) });
+    });
+
+    // Interactive 360° Rotation Dial!
+    this._bindRotationDial();
+
+    // Anchor 9-point grid
+    const anchorGridEl = this.backdropEl.querySelector("#directorAnchorGrid");
+    anchorGridEl.innerHTML = ANCHOR_GRID.map((pt) => (
+      `<button type="button" class="ve-dir-anchor-cell" data-ax="${pt.x}" data-ay="${pt.y}" title="${pt.label} (${pt.x}, ${pt.y})"></button>`
+    )).join("");
+    anchorGridEl.querySelectorAll(".ve-dir-anchor-cell").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ax = Number(btn.dataset.ax);
+        const ay = Number(btn.dataset.ay);
+        const nat = this._getActiveNaturalSize();
+        const cur = this._getActiveEditablePose();
+        const reanchored = reanchorWithoutJump(cur, ax, ay, nat.w, nat.h, this.viewport.stageW, this.viewport.stageH);
+        this._patchActivePose({
+          enabled: true,
+          xpos: reanchored.xpos,
+          ypos: reanchored.ypos,
+          xanchor: ax,
+          yanchor: ay,
+        });
+      });
+    });
+
+    // Direct numeric inputs
+    const numericKeys = ["xpos", "ypos", "xoffset", "yoffset", "xzoom", "yzoom", "rotate", "zpos", "xanchor", "yanchor"];
+    numericKeys.forEach((key) => {
+      this.inputs[key].addEventListener("input", () => {
+        const val = Number(this.inputs[key].value);
+        if (!Number.isFinite(val)) return;
+        this._patchActivePose({ enabled: true, [key]: val });
+      });
+    });
+
+    // Blur & Cut-in Crop controls
     this.inputs.blur.addEventListener("input", () => {
       const val = roundFloat(clamp(Number(this.inputs.blur.value) || 0, 0, 100), 1);
       this.inputs.blurVal.textContent = `${val}`;
-      this._patchActivePose({ blur: val, enabled: true });
+      this._patchActivePose({ enabled: true, blur: val });
     });
 
-    const bindCropInputs = () => {
+    const applyCropInputs = () => {
       const nextCrop = normalizeStageCrop({
-        x: Number(this.inputs.cropX.value),
-        y: Number(this.inputs.cropY.value),
-        w: Number(this.inputs.cropW.value),
-        h: Number(this.inputs.cropH.value),
+        x: Number(this.inputs.cropX.value) || 0,
+        y: Number(this.inputs.cropY.value) || 0,
+        w: Number(this.inputs.cropW.value) || 1,
+        h: Number(this.inputs.cropH.value) || 1,
       });
-      this._patchActivePose({ crop: nextCrop, enabled: true });
+      this._patchActivePose({ enabled: true, crop: nextCrop });
     };
     ["cropX", "cropY", "cropW", "cropH"].forEach((k) => {
-      this.inputs[k].addEventListener("input", bindCropInputs);
+      this.inputs[k].addEventListener("input", applyCropInputs);
     });
-
     this.backdropEl.querySelector("#dirCropFullBtn").addEventListener("click", () => {
-      this._patchActivePose({ crop: null, enabled: true });
+      this._patchActivePose({ enabled: true, crop: null });
     });
     this.backdropEl.querySelector("#dirCropCutinBtn").addEventListener("click", () => {
-      this._patchActivePose({ crop: { x: 0, y: 0.14, w: 1, h: 0.42 }, enabled: true });
+      this._patchActivePose({ enabled: true, crop: { x: 0, y: 0.14, w: 1, h: 0.42 } });
     });
     this.backdropEl.querySelector("#dirCropPortraitBtn").addEventListener("click", () => {
-      this._patchActivePose({ crop: { x: 0.1, y: 0.0, w: 0.8, h: 0.58 }, enabled: true });
+      this._patchActivePose({ enabled: true, crop: { x: 0, y: 0, w: 1, h: 0.55 } });
     });
 
-    // Color mood quick buttons
+    // Color mood presets & sliders
     const colorPresetsEl = this.backdropEl.querySelector("#directorColorPresets");
-    COLOR_MOOD_PRESETS.forEach((item) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.dataset.colorPreset = item.id;
-      btn.textContent = this._pickLabel(item);
+    colorPresetsEl.innerHTML = COLOR_MOOD_PRESETS.map((c) => (
+      `<button type="button" data-color-preset="${c.id}">${esc(this._pickLabel(c))}</button>`
+    )).join("");
+    colorPresetsEl.querySelectorAll("[data-color-preset]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        this._patchActivePose({ matrixcolor: { ...item.mc }, enabled: true });
+        const preset = COLOR_MOOD_PRESETS.find((c) => c.id === btn.dataset.colorPreset);
+        if (!preset) return;
+        this._patchActivePose({ enabled: true, matrixcolor: { ...preset.mc } });
       });
-      colorPresetsEl.appendChild(btn);
     });
 
-    const bindMc = () => {
-      const mc = {
+    const syncMcFromSliders = () => {
+      const mc = normalizeMatrixColor({
         brightness: Number(this.inputs.mcBright.value),
         saturation: Number(this.inputs.mcSat.value),
         contrast: Number(this.inputs.mcContrast.value),
         sepia: Number(this.inputs.mcSepia.value),
         tint: this.inputs.mcTint.value,
-      };
-      this._patchActivePose({ matrixcolor: mc, enabled: true });
+      });
+      this._patchActivePose({ enabled: true, matrixcolor: mc });
     };
-    ["mcBright", "mcSat", "mcContrast", "mcSepia", "mcTint"].forEach((k) => {
-      this.inputs[k].addEventListener("input", bindMc);
+    ["mcBright", "mcSat", "mcContrast", "mcSepia", "mcTint"].forEach((key) => {
+      this.inputs[key].addEventListener("input", syncMcFromSliders);
     });
 
     // Motion mode tabs
     this.backdropEl.querySelectorAll("[data-motion-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const nextMode = btn.dataset.motionMode;
+        this.viewport.stopPlayback();
+        this.isPlaying = false;
+        this._syncPlayButton();
+
+        if (nextMode === "channels" && this.draftMotion.mode === "keyframes" && this.draftMotion.keyframes.length && !hasAnyChannelKeyframes(this.draftMotion)) {
+          this.draftMotion.channels = convertKeyframesToChannels(this.draftMotion.keyframes, this.draftTransform);
+        }
+
         this.draftMotion.mode = nextMode;
         if (nextMode === "preset" && !this.draftMotion.presetId) {
-          const fallback = this.isCamera ? "cam_zoom_in" : "slide_left_in";
-          const preset = getMotionPresetById(fallback);
-          this.draftMotion.presetId = fallback;
-          this.draftMotion.presetDuration = preset?.defaultDuration || 0.45;
-          this.draftMotion.presetWarper = preset?.defaultWarper || "easeout_quad";
-        } else if (nextMode === "keyframes" && !this.draftMotion.keyframes.length) {
-          const base = this.draftTransform;
+          this.draftMotion.presetId = this.isCamera ? "cam_zoom_in" : "slide_left_in";
+          const preset = getMotionPresetById(this.draftMotion.presetId);
+          if (preset) {
+            this.draftMotion.presetDuration = preset.defaultDuration;
+            this.draftMotion.presetWarper = preset.defaultWarper;
+          }
+        }
+        if (nextMode === "keyframes" && !this.draftMotion.keyframes.length) {
           this.draftMotion.keyframes = [
-            createKeyframe(0, { duration: 0.5, warper: "easeout_quad", props: { xpos: base.xpos, ypos: base.ypos, zoom: base.zoom, alpha: 1 } }),
+            createKeyframe(0, {
+              duration: 0.5,
+              warper: "easeout_quad",
+              props: {
+                xpos: this.draftTransform.xpos,
+                ypos: this.draftTransform.ypos,
+                zoom: this.draftTransform.zoom,
+                alpha: this.draftTransform.alpha,
+              },
+            }),
           ];
           this.activeTrackId = "main";
           this.selectedKeyframeIndex = 0;
         }
-        if (nextMode !== "keyframes") {
-          this.selectedKeyframeIndex = -1;
-          this.activeTrackId = "main";
+        if (nextMode !== "channels" && nextMode !== "keyframes") {
+          this.choreographyMode = false;
+          this.choreoBtn.classList.remove("is-active");
         }
         this._markActiveActorDirty();
         this._syncAllUi();
       });
     });
 
+    // Export mode & save reusable transform
     this.exportModeSelect.addEventListener("change", () => {
       this.draftMotion.exportMode = this.exportModeSelect.value === "transform" ? "transform" : "inline";
       this._markActiveActorDirty();
@@ -578,62 +1011,86 @@ export class StageDirectorModal {
     });
 
     this.backdropEl.querySelector("#directorSaveTransformBtn").addEventListener("click", () => {
-      const rawName = this.saveTransformNameInput.value.trim() || (this.isCamera ? "cam_motion" : "sprite_motion");
+      const rawName = this.saveTransformNameInput.value.trim() || `${this.activeTargetKey || "stage"}_motion`;
       const safeName = sanitizeTransformName(rawName);
       this.saveTransformNameInput.value = safeName;
-      const saved = this.studio.upsertTransform({
+      this.studio.upsertTransform({
         name: safeName,
         scope: this.isCamera ? "camera" : "sprite",
         stageTransform: structuredClone(this.draftTransform),
-        stageMotion: structuredClone({ ...this.draftMotion, exportMode: "inline", transformRef: "" }),
+        stageMotion: structuredClone(this.draftMotion),
       }, `Saved reusable transform "${safeName}".`);
       this.draftMotion.exportMode = "transform";
-      this.draftMotion.transformRef = saved.name;
+      this.draftMotion.transformRef = safeName;
       this.exportModeSelect.value = "transform";
       this._markActiveActorDirty();
       this._syncAtlPreview();
     });
+  }
 
-    this.transformNameInput.addEventListener("input", () => {
-      this.draftTransformName = this.transformNameInput.value;
-      this._syncAtlPreview();
+  _bindRotationDial() {
+    if (!this.rotateDialEl) return;
+    const updateFromPointer = (ev) => {
+      const rect = this.rotateDialEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let deg = (Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180) / Math.PI;
+      if (ev.shiftKey) {
+        deg = Math.round(deg / 15) * 15;
+      }
+      deg = roundFloat(deg, 1);
+      this._patchActivePose({ enabled: true, rotate: deg });
+    };
+    this.rotateDialEl.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      updateFromPointer(e);
+      const onMove = (ev) => updateFromPointer(ev);
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+    this.rotateDialEl.addEventListener("dblclick", () => {
+      this._patchActivePose({ enabled: true, rotate: 0 });
     });
   }
 
   _bindGlobalKeys() {
     window.addEventListener("keydown", (event) => {
       if (!this.isOpen) return;
-      const tag = event.target?.tagName;
-      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
-
+      const tag = document.activeElement?.tagName;
+      const isTyping = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
       if (event.key === "Escape") {
-        const pop = this.motionBodyEl.querySelector(".ve-dir-popover:not(.hidden)");
-        if (pop) {
-          pop.classList.add("hidden");
-          return;
-        }
         event.preventDefault();
-        this.close(true);
+        this.close(false);
         return;
       }
-      if (typing) return;
-
-      if (event.code === "Space") {
+      if (event.key === " " && !isTyping) {
         event.preventDefault();
         this.togglePlayback();
         return;
       }
-      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+      if (!isTyping && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
         event.preventDefault();
         const step = event.shiftKey ? 10 : 1;
-        const cur = this._getActiveEditablePose();
-        const stageW = this.viewport.stageW;
-        const stageH = this.viewport.stageH;
         const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
         const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
-        const nextX = cur.coordMode === "pixel" ? Math.round(cur.xpos + dx) : roundFloat(cur.xpos + dx / stageW, 4);
-        const nextY = cur.coordMode === "pixel" ? Math.round(cur.ypos + dy) : roundFloat(cur.ypos + dy / stageH, 4);
-        this._patchActivePose({ xpos: nextX, ypos: nextY, enabled: true });
+        const cur = this._getActiveEditablePose();
+        this._patchActivePose({
+          enabled: true,
+          xoffset: cur.xoffset + dx,
+          yoffset: cur.yoffset + dy,
+        });
+      }
+    });
+
+    window.addEventListener("click", (e) => {
+      if (!this.isOpen) return;
+      if (!e.target.closest(".ve-dir-pop-anchor")) {
+        this.backdropEl.querySelectorAll(".ve-dir-popover").forEach((el) => el.classList.add("hidden"));
       }
     });
   }
@@ -714,6 +1171,8 @@ export class StageDirectorModal {
     this.isCamera = target.type === "camera";
     this.activeTrackId = "main";
     this.selectedKeyframeIndex = -1;
+    this.selectedChannelId = null;
+    this.selectedChannelKfId = null;
     this.playheadTime = 0;
 
     this.snapshot = buildStageContextSnapshot(state, graph, target.id, this.assetLoader);
@@ -735,9 +1194,14 @@ export class StageDirectorModal {
       this.draftMotion = normalizeStageMotion(target.stageMotion);
     }
 
+    // Default to CapCut per-property Channels dock if static so user immediately sees ruler + playhead + `< ◇ >` workflow
+    if (this.draftMotion.mode === "none") {
+      this.draftMotion.mode = "channels";
+    }
     if (this.draftMotion.mode === "keyframes" && this.draftMotion.keyframes.length) {
       this.selectedKeyframeIndex = this.draftMotion.keyframes.length - 1;
     }
+    this.uniformScale = Math.abs(Math.abs(this.draftTransform.xzoom) - Math.abs(this.draftTransform.yzoom)) < 0.005;
 
     const display = this.studio.getNodeDisplay?.(target);
     this.targetTitleEl.textContent = display?.title || "Stage Director";
@@ -765,6 +1229,9 @@ export class StageDirectorModal {
     this.draftTransformName = def.name || "custom_transform";
     this.activeTrackId = "main";
     this.selectedKeyframeIndex = -1;
+    this.selectedChannelId = null;
+    this.selectedChannelKfId = null;
+    this.playheadTime = 0;
     this.choreographyMode = false;
     this.choreoBtn.classList.remove("is-active");
     this.choreoBtn.classList.add("hidden");
@@ -773,9 +1240,13 @@ export class StageDirectorModal {
     this.draftTransform = normalizeStageTransform(def.stageTransform || { enabled: true }, this.isCamera ? "truecenter" : "center");
     this.draftTransform.enabled = true;
     this.draftMotion = normalizeStageMotion(def.stageMotion);
+    if (this.draftMotion.mode === "none") {
+      this.draftMotion.mode = "channels";
+    }
     if (this.draftMotion.mode === "keyframes" && this.draftMotion.keyframes.length) {
       this.selectedKeyframeIndex = this.draftMotion.keyframes.length - 1;
     }
+    this.uniformScale = Math.abs(Math.abs(this.draftTransform.xzoom) - Math.abs(this.draftTransform.yzoom)) < 0.005;
 
     const isStaticDef = (img) => !img.definitionType || img.definitionType === "static" || img.type === "static";
     const isBgDef = (img) => img.category === "bg" || /^bg\b/i.test(`${img.name || ""}`.trim());
@@ -842,6 +1313,12 @@ export class StageDirectorModal {
         btn.textContent = this._pickLabel(item);
       }
     });
+    this.backdropEl.querySelectorAll("[data-blend-opt]").forEach((opt) => {
+      const item = BLEND_MODE_META.find((b) => b.id === opt.dataset.blendOpt);
+      if (item) {
+        opt.textContent = this._pickLabel(item);
+      }
+    });
   }
 
   _openModal() {
@@ -868,6 +1345,14 @@ export class StageDirectorModal {
   }
 
   _commitChanges() {
+    const cleanMotionForSave = (m) => {
+      const cloned = structuredClone(m);
+      if (cloned.mode === "channels" && !hasAnyChannelKeyframes(cloned) && !(cloned.parallelTracks || []).length) {
+        cloned.mode = "none";
+      }
+      return cloned;
+    };
+
     if (this.mode === "transform" && this.targetTransformId) {
       const safeName = sanitizeTransformName(this.draftTransformName || "custom_transform");
       this.studio.upsertTransform({
@@ -875,7 +1360,7 @@ export class StageDirectorModal {
         name: safeName,
         scope: this.isCamera ? "camera" : "sprite",
         stageTransform: structuredClone(this.draftTransform),
-        stageMotion: structuredClone(this.draftMotion),
+        stageMotion: cleanMotionForSave(this.draftMotion),
       }, `Updated transform "${safeName}".`);
       this.onApplied?.();
       return;
@@ -890,7 +1375,7 @@ export class StageDirectorModal {
           entry.nodeId,
           {
             stageTransform: structuredClone(entry.stageTransform),
-            stageMotion: structuredClone(entry.stageMotion),
+            stageMotion: cleanMotionForSave(entry.stageMotion),
           },
           isLast ? "Updated 16:9 Stage position and motion." : "",
         );
@@ -909,7 +1394,6 @@ export class StageDirectorModal {
     if (this.mode !== "node" || !nodeId || nodeId === this.targetNodeId) return;
     if (`${nodeId}`.startsWith("__")) return;
 
-    // Seamless in-session actor switching (preserves edits across all actors for Multi-Actor Choreography!)
     const actor = this.actorDrafts.get(nodeId);
     if (actor) {
       this._saveActiveActorDraft();
@@ -920,10 +1404,16 @@ export class StageDirectorModal {
       this.isCamera = actor.isCamera;
       this.draftTransform = structuredClone(actor.stageTransform);
       this.draftMotion = structuredClone(actor.stageMotion);
+      if (this.draftMotion.mode === "none") {
+        this.draftMotion.mode = "channels";
+      }
       this.activeTrackId = "main";
+      this.selectedChannelId = null;
+      this.selectedChannelKfId = null;
       this.selectedKeyframeIndex = this.draftMotion.mode === "keyframes" && this.draftMotion.keyframes.length
         ? this.draftMotion.keyframes.length - 1
         : -1;
+      this.uniformScale = Math.abs(Math.abs(this.draftTransform.xzoom) - Math.abs(this.draftTransform.yzoom)) < 0.005;
       if (this.snapshot) {
         this.snapshot.activeSpriteKey = this.activeTargetKey;
       }
@@ -992,6 +1482,13 @@ export class StageDirectorModal {
   }
 
   _getActiveEditablePose() {
+    if (this.draftMotion.mode === "channels" && hasAnyChannelKeyframes(this.draftMotion)) {
+      const compiled = compileStageMotion(this.draftMotion, this.draftTransform);
+      return normalizeStageTransform(
+        evaluateMotionAtTime(compiled, this.draftTransform, this.playheadTime),
+        this._getDefaultPresetName(),
+      );
+    }
     if (this._isEditingSelectedKeyframe()) {
       const compiled = compileStageMotion(this.draftMotion, this.draftTransform);
       const trk = this._getActiveTrack();
@@ -1004,24 +1501,161 @@ export class StageDirectorModal {
     return this.draftTransform;
   }
 
+  // Ensure channels mode is active (migrating legacy keyframes seamlessly if user clicks `< ◇ >`)
+  _ensureChannelsMode() {
+    if (this.draftMotion.mode === "keyframes" && this.draftMotion.keyframes.length && !hasAnyChannelKeyframes(this.draftMotion)) {
+      this.draftMotion.channels = convertKeyframesToChannels(this.draftMotion.keyframes, this.draftTransform);
+    }
+    this.draftMotion.mode = "channels";
+  }
+
+  _toggleChannelKfAtPlayhead(channelId) {
+    this.viewport.stopPlayback();
+    this.isPlaying = false;
+    this._ensureChannelsMode();
+    const existing = findChannelKeyframeAtTime(this.draftMotion, channelId, this.playheadTime, 0.03);
+    if (existing) {
+      removeChannelKeyframe(this.draftMotion, channelId, existing.kf.id);
+      if (this.selectedChannelKfId === existing.kf.id) {
+        this.selectedChannelKfId = null;
+      }
+    } else {
+      const curPose = this._getActiveEditablePose();
+      const created = upsertChannelKeyframe(this.draftMotion, channelId, this.playheadTime, curPose);
+      this.draftTransform.enabled = true;
+      this.selectedChannelId = channelId;
+      this.selectedChannelKfId = created?.id || null;
+    }
+    this._markActiveActorDirty();
+    this._syncAllUi();
+  }
+
+  _toggleGroupKfAtPlayhead(channelIds) {
+    this.viewport.stopPlayback();
+    this.isPlaying = false;
+    this._ensureChannelsMode();
+    const allHave = channelIds.every((cid) => Boolean(findChannelKeyframeAtTime(this.draftMotion, cid, this.playheadTime, 0.03)));
+    const curPose = this._getActiveEditablePose();
+    if (allHave) {
+      channelIds.forEach((cid) => removeChannelKeyframe(this.draftMotion, cid, this.playheadTime));
+    } else {
+      channelIds.forEach((cid) => {
+        const created = upsertChannelKeyframe(this.draftMotion, cid, this.playheadTime, curPose);
+        if (created) {
+          this.selectedChannelId = cid;
+          this.selectedChannelKfId = created.id;
+        }
+      });
+      this.draftTransform.enabled = true;
+    }
+    this._markActiveActorDirty();
+    this._syncAllUi();
+  }
+
+  _jumpChannelKf(channelId, dir) {
+    const { prevTime, nextTime } = getPrevNextChannelKeyframeTime(this.draftMotion, channelId, this.playheadTime);
+    const targetTime = dir === "prev" ? prevTime : nextTime;
+    if (targetTime === null) return;
+    this.selectedChannelId = channelId;
+    const hit = findChannelKeyframeAtTime(this.draftMotion, channelId, targetTime, 0.02);
+    this.selectedChannelKfId = hit?.kf?.id || null;
+    this._scrubToTime(targetTime);
+    this._syncMotionTabsAndDock();
+    this._syncInspectorFields();
+  }
+
+  _jumpGroupKf(channelIds, dir) {
+    let candidate = null;
+    let bestChannel = channelIds[0];
+    channelIds.forEach((cid) => {
+      const { prevTime, nextTime } = getPrevNextChannelKeyframeTime(this.draftMotion, cid, this.playheadTime);
+      const t = dir === "prev" ? prevTime : nextTime;
+      if (t === null) return;
+      if (candidate === null || (dir === "prev" ? t > candidate : t < candidate)) {
+        candidate = t;
+        bestChannel = cid;
+      }
+    });
+    if (candidate === null) return;
+    this.selectedChannelId = bestChannel;
+    const hit = findChannelKeyframeAtTime(this.draftMotion, bestChannel, candidate, 0.02);
+    this.selectedChannelKfId = hit?.kf?.id || null;
+    this._scrubToTime(candidate);
+    this._syncMotionTabsAndDock();
+    this._syncInspectorFields();
+  }
+
   _patchActivePose(patch) {
     this.viewport.stopPlayback();
     this.isPlaying = false;
+
+    const touchedChannels = new Set();
+    Object.keys(patch).forEach((k) => {
+      if (PROP_TO_CHANNEL[k]) touchedChannels.add(PROP_TO_CHANNEL[k]);
+    });
+
+    if (this.draftMotion.mode === "channels") {
+      // Auto-keyframe any channel that ALREADY has >= 1 keyframe!
+      const curPose = this._getActiveEditablePose();
+      const nextPose = normalizeStageTransform({
+        ...curPose,
+        ...patch,
+        crop: patch.crop !== undefined ? (patch.crop === null ? null : normalizeStageCrop(patch.crop)) : curPose.crop,
+        matrixcolor: patch.matrixcolor ? normalizeMatrixColor(patch.matrixcolor) : curPose.matrixcolor,
+      }, this._getDefaultPresetName());
+
+      let updatedAnyChannel = false;
+      touchedChannels.forEach((cid) => {
+        const list = this.draftMotion.channels?.[cid] || [];
+        if (list.length > 0) {
+          const kf = upsertChannelKeyframe(this.draftMotion, cid, this.playheadTime, nextPose);
+          this.selectedChannelId = cid;
+          if (kf) this.selectedChannelKfId = kf.id;
+          updatedAnyChannel = true;
+        }
+      });
+
+      // Always keep base transform updated for non-keyframed channels & static props (blend, anchor, coordMode, zpos)
+      const basePatch = {};
+      Object.entries(patch).forEach(([k, v]) => {
+        const cid = PROP_TO_CHANNEL[k];
+        if (!cid || !(this.draftMotion.channels?.[cid]?.length > 0) || this.playheadTime <= 0.01) {
+          basePatch[k] = v;
+        }
+      });
+      this.draftTransform = normalizeStageTransform({
+        ...this.draftTransform,
+        ...basePatch,
+        enabled: true,
+        crop: basePatch.crop !== undefined ? (basePatch.crop === null ? null : normalizeStageCrop(basePatch.crop)) : this.draftTransform.crop,
+        matrixcolor: basePatch.matrixcolor ? normalizeMatrixColor(basePatch.matrixcolor) : this.draftTransform.matrixcolor,
+      }, this._getDefaultPresetName());
+
+      this._markActiveActorDirty();
+      this._syncStagePreview();
+      this._syncInspectorFields();
+      if (updatedAnyChannel) {
+        this._syncMotionTabsAndDock();
+      }
+      this._syncMotionPathOverlay();
+      this._syncOnionSkin();
+      this._syncAtlPreview();
+      return;
+    }
 
     if (this._isEditingSelectedKeyframe()) {
       const kfs = this._getActiveKeyframesList();
       const kf = kfs[this.selectedKeyframeIndex];
       const nextProps = { ...(kf.props || {}) };
       Object.entries(patch).forEach(([k, v]) => {
-        if (k === "enabled" || k === "coordMode") return;
+        if (k === "enabled" || k === "coordMode" || k === "blend") return;
         if (k === "matrixcolor") nextProps[k] = normalizeMatrixColor(v);
         else if (k === "crop") nextProps[k] = v === null ? null : normalizeStageCrop(v);
         else nextProps[k] = v;
       });
       kf.props = nextProps;
-      if (patch.coordMode) {
-        this.draftTransform.coordMode = patch.coordMode;
-      }
+      if (patch.coordMode) this.draftTransform.coordMode = patch.coordMode;
+      if (patch.blend !== undefined) this.draftTransform.blend = normalizeBlendMode(patch.blend);
       this.draftTransform.enabled = true;
     } else {
       this.draftTransform = normalizeStageTransform({
@@ -1041,6 +1675,46 @@ export class StageDirectorModal {
   }
 
   _handleStageDrag(nextTransform, isCommit) {
+    if (this.draftMotion.mode === "channels") {
+      const prevPose = this._getActiveEditablePose();
+      const patch = { enabled: true };
+      if (Math.abs(nextTransform.xpos - prevPose.xpos) > 0.0001 || Math.abs(nextTransform.ypos - prevPose.ypos) > 0.0001) {
+        patch.xpos = nextTransform.xpos;
+        patch.ypos = nextTransform.ypos;
+      }
+      if (Math.abs(nextTransform.zoom - prevPose.zoom) > 0.0005) {
+        patch.zoom = nextTransform.zoom;
+      }
+      if (Math.abs(nextTransform.rotate - prevPose.rotate) > 0.02) {
+        patch.rotate = nextTransform.rotate;
+      }
+      // Apply directly without re-rendering heavy DOM on every mousemove; full sync on commit
+      let touchedChannel = false;
+      Object.keys(patch).forEach((k) => {
+        const cid = PROP_TO_CHANNEL[k];
+        if (cid && (this.draftMotion.channels?.[cid]?.length > 0)) {
+          const kf = upsertChannelKeyframe(this.draftMotion, cid, this.playheadTime, nextTransform);
+          this.selectedChannelId = cid;
+          if (kf) this.selectedChannelKfId = kf.id;
+          touchedChannel = true;
+        }
+      });
+      if (!touchedChannel || this.playheadTime <= 0.01) {
+        this.draftTransform = normalizeStageTransform({ ...this.draftTransform, ...patch, enabled: true }, this._getDefaultPresetName());
+      } else {
+        this.draftTransform.enabled = true;
+      }
+      this._markActiveActorDirty();
+      this._syncInspectorFields();
+      this._syncMotionPathOverlay();
+      if (isCommit) {
+        this._syncOnionSkin();
+        this._syncMotionTabsAndDock();
+        this._syncAtlPreview();
+      }
+      return;
+    }
+
     if (this._isEditingSelectedKeyframe()) {
       const kfs = this._getActiveKeyframesList();
       const kf = kfs[this.selectedKeyframeIndex];
@@ -1058,32 +1732,34 @@ export class StageDirectorModal {
     this._markActiveActorDirty();
     this._syncInspectorFields();
     this._syncMotionPathOverlay();
-    this._syncOnionSkin();
     if (isCommit) {
+      this._syncOnionSkin();
+      this._syncMotionTabsAndDock();
       this._syncAtlPreview();
     }
   }
 
   _handleMotionKnotDrag(kfIdx, stagePt, isCommit) {
-    if (this.draftMotion.mode !== "keyframes" || this.activeTrackId !== "main") return;
-    const kf = this.draftMotion.keyframes[kfIdx];
-    if (!kf) return;
+    let targetKf = null;
+    if (this.draftMotion.mode === "channels") {
+      const posKfs = this.draftMotion.channels?.position || [];
+      targetKf = posKfs[kfIdx] || null;
+    } else if (this.draftMotion.mode === "keyframes") {
+      const kfs = this._getActiveKeyframesList();
+      targetKf = kfs[kfIdx] || null;
+    }
+    if (!targetKf) return;
+
     if (!stagePt) {
-      kf.knot = null;
+      targetKf.knot = null;
     } else {
       const isPx = this.draftTransform.coordMode === "pixel";
-      kf.knot = isPx
-        ? { x: Math.round(stagePt.stageX), y: Math.round(stagePt.stageY) }
-        : { x: roundFloat(stagePt.stageX / this.viewport.stageW, 4), y: roundFloat(stagePt.stageY / this.viewport.stageH, 4) };
-      if (kf.props.xpos === undefined || kf.props.ypos === undefined) {
-        const compiled = compileStageMotion(this.draftMotion, this.draftTransform);
-        const seg = compiled.segments.filter((s) => s.kind !== "pause")[kfIdx];
-        if (seg?.to) {
-          kf.props.xpos = seg.to.xpos;
-          kf.props.ypos = seg.to.ypos;
-        }
-      }
+      targetKf.knot = {
+        x: isPx ? Math.round(stagePt.stageX) : roundFloat(stagePt.stageX / this.viewport.stageW, 4),
+        y: isPx ? Math.round(stagePt.stageY) : roundFloat(stagePt.stageY / this.viewport.stageH, 4),
+      };
     }
+    this.draftTransform.enabled = true;
     this._markActiveActorDirty();
     this._syncMotionPathOverlay();
     if (isCommit) {
@@ -1092,102 +1768,155 @@ export class StageDirectorModal {
     }
   }
 
-  _switchCoordMode(nextMode) {
-    this.draftTransform = convertTransformCoordMode(
-      this.draftTransform,
-      nextMode,
-      this.viewport.stageW,
-      this.viewport.stageH,
-    );
-    this._markActiveActorDirty();
+  _syncAllUi() {
+    this._syncInspectorTabs();
+    this._syncLayersList();
+    this._syncStagePreview();
     this._syncInspectorFields();
+    this._syncMotionTabsAndDock();
+    this._syncMotionPathOverlay();
+    this._syncOnionSkin();
     this._syncAtlPreview();
   }
 
-  _syncAllUi() {
-    this._syncLayersList();
-    this._syncInspectorFields();
-    this._syncMotionTabsAndDock();
-    this._syncStagePreview();
-    this._syncPlayButton();
-    this._syncAtlPreview();
+  _syncInspectorTabs() {
+    this.backdropEl.querySelectorAll("[data-insp-tab]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.inspTab === this.activeInspectorTab);
+    });
+    this.backdropEl.querySelectorAll("[data-insp-panel]").forEach((panel) => {
+      panel.classList.toggle("hidden", panel.dataset.inspPanel !== this.activeInspectorTab);
+    });
   }
 
   _syncLayersList() {
-    const snap = this.snapshot;
-    if (!snap) return;
+    if (!this.snapshot) return;
     const rows = [];
+    const camNodeId = this.snapshot.camera?.nodeId || "";
+    const camDirty = camNodeId && this.actorDrafts.get(camNodeId)?.dirty;
     rows.push({
-      key: "__camera__",
-      nodeId: snap.camera?.nodeId || "",
-      label: "Camera",
-      meta: snap.camera?.perspective ? "3D" : "2D",
+      label: `Camera${camDirty ? " •" : ""}`,
+      active: this.activeTargetKey === "__camera__",
+      nodeId: camNodeId,
     });
-    (snap.sprites || []).forEach((s) => {
+    (this.snapshot.sprites || []).forEach((s) => {
+      const d = s.nodeId && this.actorDrafts.get(s.nodeId)?.dirty;
       rows.push({
-        key: s.key,
+        label: `${s.name || s.key}${d ? " •" : ""}`,
+        active: this.activeTargetKey === s.key,
         nodeId: s.nodeId || "",
-        label: s.name || s.key,
-        meta: `z:${s.zorder || 0}`,
       });
     });
-    if (snap.background) {
+    if (this.snapshot.background) {
+      const bgId = this.snapshot.background.nodeId || "";
+      const d = bgId && this.actorDrafts.get(bgId)?.dirty;
       rows.push({
-        key: "__background__",
-        nodeId: snap.background.nodeId || "",
-        label: snap.background.name || "Background",
-        meta: "bg",
+        label: `${this.snapshot.background.name || "BG"}${d ? " •" : ""}`,
+        active: this.activeTargetKey === "__background__",
+        nodeId: bgId,
       });
     }
-    this.layersListEl.innerHTML = rows.map((row) => {
-      const clickable = this.mode === "node" && row.nodeId && !`${row.nodeId}`.startsWith("__") && row.key !== this.activeTargetKey;
-      const draft = this.actorDrafts.get(row.nodeId);
-      const dirtyDot = draft?.dirty ? " •" : "";
+
+    this.layersListEl.innerHTML = rows.map((r) => {
+      const canSwitch = this.mode === "node" && Boolean(r.nodeId) && !`${r.nodeId}`.startsWith("__") && !r.active;
       return `
-        <div class="ve-dir-layer-item ${row.key === this.activeTargetKey ? "is-active" : ""} ${clickable ? "is-clickable" : ""}" data-layer-node-id="${esc(row.nodeId)}">
-          <span>${esc(row.label)}${dirtyDot}</span>
-          <code>${esc(row.meta)}</code>
-        </div>
+        <button type="button" class="ve-cc-layer-pill ${r.active ? "is-active" : ""}" ${canSwitch ? `data-layer-node-id="${esc(r.nodeId)}"` : ""}>
+          ${esc(r.label)}
+        </button>
       `;
     }).join("");
 
-    this.layersListEl.querySelectorAll(".ve-dir-layer-item.is-clickable").forEach((el) => {
-      el.addEventListener("click", () => {
-        this._handleSwitchToLayerNode(el.dataset.layerNodeId);
-      });
+    this.layersListEl.querySelectorAll("[data-layer-node-id]").forEach((el) => {
+      el.addEventListener("click", () => this._handleSwitchToLayerNode(el.dataset.layerNodeId));
     });
+  }
+
+  _syncStagePreview() {
+    if (!this.activeTargetKey) return;
+    if (this.choreographyMode && this.mode === "node") {
+      this.actorDrafts.forEach((actor) => {
+        if (actor.nodeId === this.targetNodeId) return;
+        const comp = compileStageMotion(actor.stageMotion, actor.stageTransform);
+        const pose = evaluateMotionAtTime(comp, actor.stageTransform, this.playheadTime);
+        this.viewport.activeOverrides.set(actor.targetKey, pose);
+      });
+    }
+    const pose = this._getActiveEditablePose();
+    this.viewport.setActiveTransformOverride(this.activeTargetKey, pose);
   }
 
   _syncInspectorFields() {
     const pose = this._getActiveEditablePose();
-    const isPx = this.draftTransform.coordMode === "pixel";
-    this.coordRelBtn.classList.toggle("is-active", !isPx);
-    this.coordPxBtn.classList.toggle("is-active", isPx);
+    const isPx = pose.coordMode === "pixel";
+    this.backdropEl.querySelector("#directorCoordRelBtn").classList.toggle("is-active", !isPx);
+    this.backdropEl.querySelector("#directorCoordPxBtn").classList.toggle("is-active", isPx);
     this.inputs.xpos.step = isPx ? "1" : "0.01";
     this.inputs.ypos.step = isPx ? "1" : "0.01";
 
-    this.inputs.xpos.value = `${pose.xpos}`;
-    this.inputs.ypos.value = `${pose.ypos}`;
-    this.inputs.xoffset.value = `${pose.xoffset}`;
-    this.inputs.yoffset.value = `${pose.yoffset}`;
-    this.inputs.zoom.value = `${pose.zoom}`;
-    this.inputs.xzoom.value = `${pose.xzoom}`;
-    this.inputs.yzoom.value = `${pose.yzoom}`;
-    this.inputs.rotate.value = `${pose.rotate}`;
-    this.inputs.alpha.value = `${pose.alpha}`;
-    this.inputs.zpos.value = `${pose.zpos}`;
-    this.inputs.xanchor.value = `${pose.xanchor}`;
-    this.inputs.yanchor.value = `${pose.yanchor}`;
+    this.inputs.xpos.value = `${roundFloat(pose.xpos, isPx ? 0 : 3)}`;
+    this.inputs.ypos.value = `${roundFloat(pose.ypos, isPx ? 0 : 3)}`;
+    this.inputs.xoffset.value = `${Math.round(pose.xoffset)}`;
+    this.inputs.yoffset.value = `${Math.round(pose.yoffset)}`;
 
-    this.inputs.blur.value = `${pose.blur || 0}`;
-    this.inputs.blurVal.textContent = `${pose.blur || 0}`;
+    // Scale % & Uniform Scale sync
+    const zoomPct = Math.round(pose.zoom * 100);
+    this.inputs.zoom.value = `${roundFloat(pose.zoom, 3)}`;
+    this.inputs.zoomSlider.value = `${clamp(zoomPct, 10, 300)}`;
+    this.inputs.zoomPct.value = `${zoomPct}`;
 
-    const crop = pose.crop || { x: 0, y: 0, w: 1, h: 1 };
-    this.inputs.cropX.value = `${crop.x}`;
-    this.inputs.cropY.value = `${crop.y}`;
-    this.inputs.cropW.value = `${crop.w}`;
-    this.inputs.cropH.value = `${crop.h}`;
+    const xZoomPct = Math.round(Math.abs(pose.xzoom) * 100);
+    const yZoomPct = Math.round(Math.abs(pose.yzoom) * 100);
+    this.inputs.xzoom.value = `${roundFloat(pose.xzoom, 3)}`;
+    this.inputs.yzoom.value = `${roundFloat(pose.yzoom, 3)}`;
+    this.inputs.xzoomSlider.value = `${clamp(xZoomPct, 10, 300)}`;
+    this.inputs.xzoomPct.value = `${xZoomPct}`;
+    this.inputs.yzoomSlider.value = `${clamp(yZoomPct, 10, 300)}`;
+    this.inputs.yzoomPct.value = `${yZoomPct}`;
+    this.uniformScaleToggle.checked = this.uniformScale;
+    this.nonUniformScaleWrap.classList.toggle("hidden", this.uniformScale);
 
+    // Rotation & 360° Dial hand
+    const rot = roundFloat(pose.rotate, 1);
+    this.inputs.rotate.value = `${rot}`;
+    if (this.rotateDialHandEl) {
+      const rad = (rot * Math.PI) / 180;
+      const x2 = 16 + Math.cos(rad) * 12;
+      const y2 = 16 + Math.sin(rad) * 12;
+      this.rotateDialHandEl.setAttribute("x2", `${x2.toFixed(2)}`);
+      this.rotateDialHandEl.setAttribute("y2", `${y2.toFixed(2)}`);
+    }
+
+    // Flip button highlights
+    this.backdropEl.querySelector("#dirFlipHBtn")?.classList.toggle("is-active", pose.xzoom < 0);
+    this.backdropEl.querySelector("#dirFlipVBtn")?.classList.toggle("is-active", pose.yzoom < 0);
+
+    // Blend & Opacity %
+    const alphaPct = Math.round(pose.alpha * 100);
+    this.inputs.alpha.value = `${roundFloat(pose.alpha, 3)}`;
+    this.inputs.alphaSlider.value = `${clamp(alphaPct, 0, 100)}`;
+    this.inputs.alphaPct.value = `${alphaPct}`;
+    this.inputs.blend.value = normalizeBlendMode(this.draftTransform.blend);
+
+    this.inputs.zpos.value = `${Math.round(pose.zpos)}`;
+    this.inputs.xanchor.value = `${roundFloat(pose.xanchor, 2)}`;
+    this.inputs.yanchor.value = `${roundFloat(pose.yanchor, 2)}`;
+
+    // Blur & Crop
+    this.inputs.blur.value = `${roundFloat(pose.blur || 0, 1)}`;
+    this.inputs.blurVal.textContent = `${roundFloat(pose.blur || 0, 1)}`;
+    const c = pose.crop || { x: 0, y: 0, w: 1, h: 1 };
+    this.inputs.cropX.value = `${roundFloat(c.x, 3)}`;
+    this.inputs.cropY.value = `${roundFloat(c.y, 3)}`;
+    this.inputs.cropW.value = `${roundFloat(c.w, 3)}`;
+    this.inputs.cropH.value = `${roundFloat(c.h, 3)}`;
+
+    // Anchor 9-grid
+    this.backdropEl.querySelectorAll(".ve-dir-anchor-cell").forEach((btn) => {
+      const ax = Number(btn.dataset.ax);
+      const ay = Number(btn.dataset.ay);
+      btn.classList.toggle("is-active", Math.abs(pose.xanchor - ax) < 0.04 && Math.abs(pose.yanchor - ay) < 0.04);
+    });
+
+    // MatrixColor
     const mc = normalizeMatrixColor(pose.matrixcolor);
     this.inputs.mcBright.value = `${mc.brightness}`;
     this.inputs.mcBrightVal.textContent = `${mc.brightness}`;
@@ -1200,22 +1929,48 @@ export class StageDirectorModal {
     this.inputs.mcTint.value = mc.tint;
     this.inputs.mcTintVal.textContent = mc.tint;
 
-    this.backdropEl.querySelectorAll(".ve-dir-anchor-cell").forEach((cell) => {
-      const match = Math.abs(Number(cell.dataset.ax) - pose.xanchor) < 0.02
-        && Math.abs(Number(cell.dataset.ay) - pose.yanchor) < 0.02;
-      cell.classList.toggle("is-active", match);
+    // Sync EVERY CapCut `< ◇ >` Keyframe Widget state!
+    this._syncKfWidgets();
+  }
+
+  _syncKfWidgets() {
+    this.backdropEl.querySelectorAll("[data-kf-channel]").forEach((wrap) => {
+      const cid = wrap.dataset.kfChannel;
+      const list = this.draftMotion.channels?.[cid] || [];
+      const atNow = Boolean(findChannelKeyframeAtTime(this.draftMotion, cid, this.playheadTime, 0.03));
+      const { prevTime, nextTime } = getPrevNextChannelKeyframeTime(this.draftMotion, cid, this.playheadTime);
+      const prevBtn = wrap.querySelector("[data-kf-nav='prev']");
+      const dotBtn = wrap.querySelector("[data-kf-nav='toggle']");
+      const nextBtn = wrap.querySelector("[data-kf-nav='next']");
+      if (prevBtn) prevBtn.disabled = prevTime === null;
+      if (nextBtn) nextBtn.disabled = nextTime === null;
+      if (dotBtn) {
+        dotBtn.classList.toggle("is-on-kf", atNow);
+        dotBtn.classList.toggle("has-track-kfs", list.length > 0 && !atNow);
+      }
+    });
+
+    this.backdropEl.querySelectorAll("[data-kf-group]").forEach((wrap) => {
+      const grp = wrap.dataset.kfGroup;
+      const chList = grp === "transform" ? ["position", "scale", "rotate"] : ["opacity"];
+      const anyTrack = chList.some((cid) => (this.draftMotion.channels?.[cid]?.length || 0) > 0);
+      const anyAtNow = chList.some((cid) => Boolean(findChannelKeyframeAtTime(this.draftMotion, cid, this.playheadTime, 0.03)));
+      const hasPrev = chList.some((cid) => getPrevNextChannelKeyframeTime(this.draftMotion, cid, this.playheadTime).prevTime !== null);
+      const hasNext = chList.some((cid) => getPrevNextChannelKeyframeTime(this.draftMotion, cid, this.playheadTime).nextTime !== null);
+      const prevBtn = wrap.querySelector("[data-kf-nav='prev']");
+      const dotBtn = wrap.querySelector("[data-kf-nav='toggle']");
+      const nextBtn = wrap.querySelector("[data-kf-nav='next']");
+      if (prevBtn) prevBtn.disabled = !hasPrev;
+      if (nextBtn) nextBtn.disabled = !hasNext;
+      if (dotBtn) {
+        dotBtn.classList.toggle("is-on-kf", anyAtNow);
+        dotBtn.classList.toggle("has-track-kfs", anyTrack && !anyAtNow);
+      }
     });
   }
 
-  _syncStagePreview() {
-    const pose = this._getActiveEditablePose();
-    this.viewport.setActiveTransformOverride(this.activeTargetKey, pose);
-    this._syncMotionPathOverlay();
-    this._syncOnionSkin();
-  }
-
   _syncOnionSkin() {
-    if (!this.showOnionSkin || this.isCamera || this.draftMotion.mode !== "keyframes") {
+    if (!this.showOnionSkin || this.isCamera || (this.draftMotion.mode !== "keyframes" && this.draftMotion.mode !== "channels")) {
       this.viewport.setOnionSkin(null);
       return;
     }
@@ -1225,22 +1980,35 @@ export class StageDirectorModal {
       return;
     }
     const compiled = compileStageMotion(this.draftMotion, this.draftTransform);
+    const ghosts = [];
+
+    if (this.draftMotion.mode === "channels" && compiled.totalDuration > 0) {
+      const prevT = Math.max(0, roundFloat(this.playheadTime - 0.25, 2));
+      const nextT = Math.min(compiled.totalDuration, roundFloat(this.playheadTime + 0.25, 2));
+      if (this.playheadTime > 0.05) {
+        ghosts.push({ kind: "prev", pose: evaluateMotionAtTime(compiled, this.draftTransform, prevT), opacity: 0.34 });
+      }
+      if (nextT > this.playheadTime + 0.05) {
+        ghosts.push({ kind: "next", pose: evaluateMotionAtTime(compiled, this.draftTransform, nextT), opacity: 0.24 });
+      }
+      this.viewport.setOnionSkin(ghosts.length ? { item, ghosts } : null);
+      return;
+    }
+
     const trk = this._getActiveTrack();
     const segs = (trk
       ? (compiled.parallelTracks || []).find((ct) => ct.id === trk.id)?.segments || []
-      : compiled.segments
-    ).filter((s) => s.kind !== "pause");
+      : compiled.segments).filter((s) => s.kind !== "pause");
 
-    const ghosts = [];
     if (this.selectedKeyframeIndex === -1) {
-      if (segs[0]?.to) ghosts.push({ kind: "next", pose: segs[0].to, opacity: 0.24 });
-    } else {
+      if (segs[0]?.to) ghosts.push({ kind: "next", pose: segs[0].to, opacity: 0.28 });
+    } else if (this.selectedKeyframeIndex >= 0) {
       const prevPose = this.selectedKeyframeIndex === 0 ? this.draftTransform : segs[this.selectedKeyframeIndex - 1]?.to;
       const nextPose = segs[this.selectedKeyframeIndex + 1]?.to;
-      if (prevPose) ghosts.push({ kind: "prev", pose: prevPose, opacity: 0.30 });
-      if (nextPose) ghosts.push({ kind: "next", pose: nextPose, opacity: 0.20 });
+      if (prevPose) ghosts.push({ kind: "prev", pose: prevPose, opacity: 0.34 });
+      if (nextPose) ghosts.push({ kind: "next", pose: nextPose, opacity: 0.24 });
     }
-    this.viewport.setOnionSkin({ item, ghosts });
+    this.viewport.setOnionSkin(ghosts.length ? { item, ghosts } : null);
   }
 
   _syncMotionPathOverlay() {
@@ -1252,8 +2020,46 @@ export class StageDirectorModal {
     const nat = this._getActiveNaturalSize();
     const stageW = this.viewport.stageW;
     const stageH = this.viewport.stageH;
-    const baseRect = computeSpriteRect(this.draftTransform, nat.w, nat.h, stageW, stageH);
 
+    if (this.draftMotion.mode === "channels") {
+      const posKfs = this.draftMotion.channels?.position || [];
+      if (posKfs.length < 2) {
+        this.viewport.setMotionPath(null);
+        return;
+      }
+      const points = [];
+      const segments = [];
+      let prevPt = null;
+      posKfs.forEach((kf, idx) => {
+        const pose = { ...this.draftTransform, ...kf.props };
+        const rect = computeSpriteRect(pose, nat.w, nat.h, stageW, stageH);
+        const pt = { x: rect.anchorStageX, y: rect.anchorStageY };
+        points.push(pt);
+        if (idx > 0 && prevPt) {
+          let knotStage = null;
+          if (kf.knot) {
+            const isPx = this.draftTransform.coordMode === "pixel";
+            knotStage = {
+              x: isPx ? kf.knot.x : kf.knot.x * stageW,
+              y: isPx ? kf.knot.y : kf.knot.y * stageH,
+            };
+          }
+          segments.push({
+            from: prevPt,
+            to: pt,
+            knot: knotStage,
+            keyframeIndex: idx,
+            active: this.selectedChannelId === "position" && this.selectedChannelKfId === kf.id,
+          });
+        }
+        prevPt = pt;
+      });
+      const activePtIdx = posKfs.findIndex((k) => k.id === this.selectedChannelKfId);
+      this.viewport.setMotionPath({ points, segments, activeIndex: activePtIdx });
+      return;
+    }
+
+    const baseRect = computeSpriteRect(this.draftTransform, nat.w, nat.h, stageW, stageH);
     const points = [{ x: baseRect.anchorStageX, y: baseRect.anchorStageY }];
     const segments = [];
     let prevPt = points[0];
@@ -1334,6 +2140,11 @@ export class StageDirectorModal {
       return;
     }
 
+    if (this.draftMotion.mode === "channels" && !this.choreographyMode) {
+      this._renderChannelsDock(compiled, payloads, totalDur);
+      return;
+    }
+
     this._renderKeyframesDock(compiled, payloads, totalDur);
   }
 
@@ -1372,6 +2183,7 @@ export class StageDirectorModal {
           </label>
           <div class="ve-dir-preset-footer">
             <label class="ve-dir-check"><input id="dirPresetRepeat" type="checkbox" ${this.draftMotion.repeat ? "checked" : ""} /> <span>Repeat loop</span></label>
+            <button id="dirConvertChannelsBtn" class="primary ve-dir-mini-btn" type="button">${esc(st("stage.cc.convert_channels"))}</button>
             <button id="dirConvertKfBtn" class="secondary ve-dir-mini-btn" type="button">${esc(st("stage.director.convert_keyframes"))}</button>
           </div>
         </div>
@@ -1422,6 +2234,15 @@ export class StageDirectorModal {
       this._syncAtlPreview();
     });
 
+    this.motionBodyEl.querySelector("#dirConvertChannelsBtn").addEventListener("click", () => {
+      const compiled = compileStageMotion(this.draftMotion, this.draftTransform);
+      this.draftMotion.channels = convertKeyframesToChannels(compiled.keyframes, this.draftTransform);
+      this.draftMotion.mode = "channels";
+      this.draftMotion.repeat = compiled.mainRepeat;
+      this._markActiveActorDirty();
+      this._syncAllUi();
+    });
+
     this.motionBodyEl.querySelector("#dirConvertKfBtn").addEventListener("click", () => {
       const compiled = compileStageMotion(this.draftMotion, this.draftTransform);
       this.draftMotion.mode = "keyframes";
@@ -1443,6 +2264,410 @@ export class StageDirectorModal {
       ticks.push(`<span class="ve-tl-tick" style="left:${pct.toFixed(2)}%">${t.toFixed(1)}s</span>`);
     }
     return ticks.join("");
+  }
+
+  _formatChannelKfValueTip(channelId, kf) {
+    const p = kf.props || {};
+    if (channelId === "scale") return `${Math.round((p.zoom ?? 1) * 100)}%`;
+    if (channelId === "opacity") return `${Math.round((p.alpha ?? 1) * 100)}%`;
+    if (channelId === "rotate") return `${roundFloat(p.rotate ?? 0, 1)}°`;
+    if (channelId === "blur") return `${roundFloat(p.blur ?? 0, 1)}px`;
+    if (channelId === "position") return `(${roundFloat(p.xpos ?? 0, 2)}, ${roundFloat(p.ypos ?? 0, 2)})`;
+    return `${kf.time.toFixed(2)}s`;
+  }
+
+  _renderChannelsDock(compiled, payloads, maxDuration) {
+    this.rulerMaxSec = Math.max(2.0, Math.ceil((Math.max(maxDuration, this.playheadTime, 0.8) + 0.5) * 2) / 2);
+    const playheadPct = clamp((this.playheadTime / this.rulerMaxSec) * 100, 0, 100);
+
+    const activeRepeatInfinite = this.draftMotion.repeat;
+    const activeRepeatCount = this.draftMotion.repeatCount || 0;
+    const loopMode = activeRepeatInfinite ? "infinite" : (activeRepeatCount > 0 ? "count" : "none");
+
+    const parallelTemplatesHtml = PARALLEL_TRACK_TEMPLATES.map((tpl) => `
+      <button type="button" class="ve-dir-pop-item" data-add-parallel="${tpl.id}">${esc(this._pickLabel(tpl))}</button>
+    `).join("");
+
+    // Resolve currently selected channel keyframe (if any)
+    let selectedChDef = null;
+    let selectedChKf = null;
+    if (this.selectedChannelId && this.selectedChannelKfId) {
+      const list = this.draftMotion.channels?.[this.selectedChannelId] || [];
+      const found = list.find((k) => k.id === this.selectedChannelKfId);
+      if (found) {
+        selectedChDef = getChannelDef(this.selectedChannelId);
+        selectedChKf = found;
+      }
+    }
+
+    const activeChannels = CHANNEL_DEFS.filter((def) => (this.draftMotion.channels?.[def.id]?.length || 0) > 0);
+    let lanesHtml = "";
+
+    activeChannels.forEach((def) => {
+      const list = this.draftMotion.channels[def.id] || [];
+      const isSelectedLane = this.selectedChannelId === def.id;
+      const segsHtml = [];
+      for (let i = 1; i < list.length; i += 1) {
+        const leftPct = Math.min(100, (list[i - 1].time / this.rulerMaxSec) * 100);
+        const rightPct = Math.min(100, (list[i].time / this.rulerMaxSec) * 100);
+        const widthPct = Math.max(0, rightPct - leftPct);
+        segsHtml.push(`<div class="ve-tl-seg-bar ${list[i].knot ? "is-curved" : ""}" style="left:${leftPct.toFixed(2)}%;width:${widthPct.toFixed(2)}%"></div>`);
+      }
+      const dotsHtml = list.map((kf, idx) => {
+        const pct = Math.min(100, (kf.time / this.rulerMaxSec) * 100);
+        const isAct = isSelectedLane && this.selectedChannelKfId === kf.id;
+        const tip = `${this._pickLabel(def)} ${this._formatChannelKfValueTip(def.id, kf)} @ ${kf.time.toFixed(2)}s`;
+        return `
+          <button type="button" class="ve-kf-diamond ve-kf-ch-diamond ${isAct ? "is-active" : ""} ${kf.knot ? "has-knot" : ""}"
+            style="left:${pct.toFixed(2)}%"
+            data-ch-id="${def.id}"
+            data-ch-kf-id="${esc(kf.id)}"
+            data-ch-kf-idx="${idx}"
+            title="${esc(tip)}">
+            <span></span>
+          </button>
+        `;
+      }).join("");
+
+      lanesHtml += `
+        <div class="ve-tl-lane ${isSelectedLane ? "is-active-lane" : ""}">
+          <div class="ve-tl-lane-label">
+            <button type="button" class="ve-tl-lane-select" data-focus-channel="${def.id}">
+              <strong>${esc(this._pickLabel(def))}</strong>
+              <span>${list.length}◇</span>
+            </button>
+            <button type="button" class="ve-tl-lane-icon" data-ch-add-now="${def.id}" title="${esc(st("stage.kf.toggle"))}">+</button>
+            <button type="button" class="ve-tl-lane-icon is-danger" data-ch-clear="${def.id}" title="${esc(st("stage.cc.clear_channel"))}">×</button>
+          </div>
+          <div class="ve-tl-lane-track" data-ch-lane-track="${def.id}">
+            <div class="ve-dir-kf-rail"></div>
+            ${segsHtml.join("")}
+            ${dotsHtml}
+          </div>
+        </div>
+      `;
+    });
+
+    // Also render any added parallel template tracks cleanly below channels
+    (this.draftMotion.parallelTracks || []).forEach((trk) => {
+      const loopTag = trk.repeat ? "∞" : (trk.repeatCount > 0 ? `×${trk.repeatCount}` : "");
+      lanesHtml += `
+        <div class="ve-tl-lane ${trk.enabled ? "" : "is-muted"}">
+          <div class="ve-tl-lane-label">
+            <span class="ve-tl-lane-select"><strong>${esc(trk.name)}</strong><span>${trk.keyframes.length}kf ${loopTag}</span></span>
+            <button type="button" class="ve-tl-lane-icon" data-toggle-track="${esc(trk.id)}">${trk.enabled ? "●" : "○"}</button>
+            <button type="button" class="ve-tl-lane-icon is-danger" data-del-track="${esc(trk.id)}">×</button>
+          </div>
+          <div class="ve-tl-lane-track">
+            <div class="ve-dir-kf-rail"></div>
+            ${this._buildDiamondsHtml(trk.keyframes, trk.id, this.rulerMaxSec, { showStart: false, isActiveTrack: false })}
+          </div>
+        </div>
+      `;
+    });
+
+    if (!lanesHtml) {
+      lanesHtml = `
+        <div class="ve-tl-empty-channel-hint">
+          <span>${esc(st("stage.cc.empty_channels_hint"))}</span>
+        </div>
+      `;
+    }
+
+    const activeWarper = selectedChKf?.warper || "easeout_quad";
+    const warperOpts = WARPER_LIST.map((w) => (
+      `<option value="${w}" ${activeWarper === w ? "selected" : ""}>${w}</option>`
+    )).join("");
+    const warperCurveCardsHtml = WARPER_LIST.map((w) => `
+      <button type="button" class="ve-curve-card ${activeWarper === w ? "is-active" : ""}" data-pick-ch-warper="${w}">
+        <svg viewBox="0 0 64 34" aria-hidden="true">
+          <line class="ve-curve-ref" x1="4" y1="30" x2="60" y2="4" />
+          <path class="ve-curve-path" d="${sampleWarperSvgPath(w, 64, 34, 4, 20)}" />
+        </svg>
+        <span>${w}</span>
+      </button>
+    `).join("");
+
+    this.motionBodyEl.innerHTML = `
+      <div class="ve-dir-kf-layout">
+        <div class="ve-dir-kf-toolbar">
+          <button id="dirChKeyAllBtn" class="primary ve-dir-mini-btn" type="button">${esc(st("stage.cc.key_all_now"))}</button>
+          <div class="ve-dir-pop-anchor">
+            <button id="dirAddParallelBtn" class="secondary ve-dir-mini-btn" type="button">${esc(st("stage.director.add_parallel"))}</button>
+            <div id="dirParallelMenu" class="ve-dir-popover hidden">${parallelTemplatesHtml}</div>
+          </div>
+          <div class="ve-dir-sep"></div>
+          <label class="ve-dir-field-inline">
+            <span>${esc(st("stage.director.loop_label"))}</span>
+            <select id="dirLoopModeSelect" class="ve-dir-select">
+              <option value="none" ${loopMode === "none" ? "selected" : ""}>${esc(st("stage.director.loop_once"))}</option>
+              <option value="infinite" ${loopMode === "infinite" ? "selected" : ""}>${esc(st("stage.director.loop_infinite"))}</option>
+              <option value="count" ${loopMode === "count" ? "selected" : ""}>${esc(st("stage.director.loop_count"))}</option>
+            </select>
+          </label>
+          <input id="dirRepeatCountInput" class="ve-dir-count-input ${loopMode === "count" ? "" : "hidden"}" type="number" min="1" max="99" step="1" value="${activeRepeatCount || 2}" />
+          <span class="ve-cc-auto-badge" title="${esc(st("stage.cc.auto_kf_tip"))}">● ${esc(st("stage.cc.auto_kf"))}</span>
+          <input id="dirKfScrubber" class="ve-dir-scrubber" type="range" min="0" max="${this.rulerMaxSec}" step="0.01" value="${this.playheadTime}" />
+        </div>
+
+        <div class="ve-tl-shell">
+          <div class="ve-tl-ruler-row">
+            <div class="ve-tl-ruler-corner">${esc(st("stage.cc.channels_label"))}</div>
+            <div id="dirTimelineRuler" class="ve-tl-ruler" title="Click or drag to move Playhead">
+              ${this._buildRulerTicksHtml(this.rulerMaxSec)}
+            </div>
+          </div>
+          <div class="ve-tl-lanes-wrap">
+            ${lanesHtml}
+            <div id="dirPlayhead" class="ve-tl-playhead" style="left:calc(168px + (100% - 168px) * ${(playheadPct / 100).toFixed(4)})"></div>
+          </div>
+        </div>
+
+        ${selectedChKf && selectedChDef ? `
+          <div class="ve-dir-kf-editor">
+            <span class="ve-dir-kf-badge">${esc(this._pickLabel(selectedChDef))} · ${this._formatChannelKfValueTip(selectedChDef.id, selectedChKf)}</span>
+            <label class="ve-dir-field-inline"><span>${esc(st("stage.cc.kf_time"))}</span><input id="dirChKfTime" type="number" step="0.05" min="0" value="${selectedChKf.time}" /></label>
+            <label class="ve-dir-field-inline">
+              <span>Warper</span>
+              <select id="dirChKfWarper" class="ve-dir-select">${warperOpts}</select>
+            </label>
+            <div class="ve-dir-pop-anchor">
+              <button id="dirWarperCurveBtn" class="secondary ve-dir-curve-btn" type="button" title="${esc(st("stage.director.curve_picker"))}">
+                <svg viewBox="0 0 64 34" aria-hidden="true">
+                  <path class="ve-curve-path" d="${sampleWarperSvgPath(activeWarper, 64, 34, 4, 18)}" />
+                </svg>
+                <span>${esc(st("stage.director.curve_btn"))}</span>
+              </button>
+              <div id="dirWarperPopover" class="ve-dir-popover ve-curve-popover hidden">${warperCurveCardsHtml}</div>
+            </div>
+            ${selectedChKf.knot ? `<button id="dirClearKnotBtn" class="secondary ve-dir-mini-btn" type="button">${esc(st("stage.director.clear_arc"))}</button>` : ""}
+            <button id="dirChKfDelBtn" class="danger-button ve-dir-mini-btn" type="button">${esc(st("transforms.delete"))}</button>
+            <span class="ve-dir-kf-tip">${esc(st("stage.cc.ch_drag_tip"))}</span>
+          </div>
+        ` : `
+          <div class="ve-dir-kf-editor">
+            <span class="ve-dir-kf-badge is-start">${this.playheadTime.toFixed(2)}s</span>
+            <span class="ve-dir-kf-tip">${esc(st("stage.cc.playhead_tip"))}</span>
+          </div>
+        `}
+      </div>
+    `;
+
+    this._bindChannelsDockEvents(payloads, selectedChDef, selectedChKf);
+  }
+
+  _bindChannelsDockEvents(payloads, selectedChDef, selectedChKf) {
+    // Keyframe All Basic Properties at Playhead
+    this.motionBodyEl.querySelector("#dirChKeyAllBtn")?.addEventListener("click", () => {
+      this._toggleGroupKfAtPlayhead(["position", "scale", "rotate", "opacity"]);
+    });
+
+    // Ruler click/drag & Scrubber
+    const rulerEl = this.motionBodyEl.querySelector("#dirTimelineRuler");
+    const scrubber = this.motionBodyEl.querySelector("#dirKfScrubber");
+    const scrubFromClientX = (clientX) => {
+      if (!rulerEl) return;
+      const rect = rulerEl.getBoundingClientRect();
+      if (rect.width <= 10) return;
+      const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
+      const t = roundFloat(Math.round((ratio * this.rulerMaxSec) / 0.05) * 0.05, 2);
+      this._scrubToTime(t, payloads);
+      this._syncInspectorFields();
+    };
+    rulerEl?.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      scrubFromClientX(e.clientX);
+      const onMove = (ev) => scrubFromClientX(ev.clientX);
+      const onUp = () => {
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        this._syncMotionTabsAndDock();
+      };
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+    });
+    scrubber?.addEventListener("input", () => {
+      this._scrubToTime(roundFloat(Number(scrubber.value) || 0, 2), payloads);
+      this._syncInspectorFields();
+    });
+    scrubber?.addEventListener("change", () => {
+      this._syncMotionTabsAndDock();
+    });
+
+    // Parallel template menu
+    const addParBtn = this.motionBodyEl.querySelector("#dirAddParallelBtn");
+    const parMenu = this.motionBodyEl.querySelector("#dirParallelMenu");
+    addParBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
+      parMenu?.classList.toggle("hidden");
+    });
+    parMenu?.querySelectorAll("[data-add-parallel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tpl = PARALLEL_TRACK_TEMPLATES.find((t) => t.id === btn.dataset.addParallel);
+        if (!tpl) return;
+        const idx = (this.draftMotion.parallelTracks || []).length;
+        this.draftMotion.parallelTracks.push(createParallelTrack(idx, tpl.build(this.draftTransform)));
+        this._markActiveActorDirty();
+        this._syncAllUi();
+      });
+    });
+
+    // Toggle / remove parallel template tracks
+    this.motionBodyEl.querySelectorAll("[data-toggle-track]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const trk = (this.draftMotion.parallelTracks || []).find((t) => t.id === btn.dataset.toggleTrack);
+        if (!trk) return;
+        trk.enabled = !trk.enabled;
+        this._markActiveActorDirty();
+        this._syncAllUi();
+      });
+    });
+    this.motionBodyEl.querySelectorAll("[data-del-track]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this.draftMotion.parallelTracks = (this.draftMotion.parallelTracks || []).filter((t) => t.id !== btn.dataset.delTrack);
+        this._markActiveActorDirty();
+        this._syncAllUi();
+      });
+    });
+
+    // Channel lane quick buttons (+ add at playhead, x clear channel)
+    this.motionBodyEl.querySelectorAll("[data-ch-add-now]").forEach((btn) => {
+      btn.addEventListener("click", () => this._toggleChannelKfAtPlayhead(btn.dataset.chAddNow));
+    });
+    this.motionBodyEl.querySelectorAll("[data-ch-clear]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const cid = btn.dataset.chClear;
+        if (this.draftMotion.channels?.[cid]) {
+          this.draftMotion.channels[cid] = [];
+        }
+        if (this.selectedChannelId === cid) {
+          this.selectedChannelId = null;
+          this.selectedChannelKfId = null;
+        }
+        this._markActiveActorDirty();
+        this._syncAllUi();
+      });
+    });
+
+    // Drag or click any channel keyframe diamond!
+    this.motionBodyEl.querySelectorAll(".ve-kf-ch-diamond").forEach((btn) => {
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        const cid = btn.dataset.chId;
+        const kfId = btn.dataset.chKfId;
+        const list = this.draftMotion.channels?.[cid] || [];
+        const kf = list.find((k) => k.id === kfId);
+        if (!kf) return;
+
+        this.selectedChannelId = cid;
+        this.selectedChannelKfId = kfId;
+        this.playheadTime = kf.time;
+
+        const laneEl = btn.closest(".ve-tl-lane-track");
+        const laneRect = laneEl?.getBoundingClientRect();
+        const startX = e.clientX;
+        const origTime = kf.time;
+        let moved = false;
+
+        const onMove = (ev) => {
+          if (!laneRect || laneRect.width < 20) return;
+          const dx = ev.clientX - startX;
+          if (!moved && Math.abs(dx) < 4) return;
+          moved = true;
+          const dt = (dx / laneRect.width) * this.rulerMaxSec;
+          const snap = ev.altKey ? 0.01 : 0.05;
+          kf.time = Math.max(0, roundFloat(Math.round((origTime + dt) / snap) * snap, 2));
+          this.playheadTime = kf.time;
+          btn.style.left = `${clamp((kf.time / this.rulerMaxSec) * 100, 0, 100).toFixed(2)}%`;
+          const timeIn = this.motionBodyEl.querySelector("#dirChKfTime");
+          if (timeIn) timeIn.value = `${kf.time}`;
+          this._updatePlayheadDom(kf.time, this.rulerMaxSec);
+        };
+
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          if (moved) {
+            list.sort((a, b) => a.time - b.time);
+            this._markActiveActorDirty();
+          }
+          this._scrubToTime(kf.time, payloads);
+          this._syncAllUi();
+        };
+
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      });
+    });
+
+    // Loop mode
+    const loopSel = this.motionBodyEl.querySelector("#dirLoopModeSelect");
+    const countIn = this.motionBodyEl.querySelector("#dirRepeatCountInput");
+    const applyLoop = () => {
+      const mode = loopSel?.value || "none";
+      if (mode === "infinite") {
+        this.draftMotion.repeat = true;
+        this.draftMotion.repeatCount = 0;
+        countIn?.classList.add("hidden");
+      } else if (mode === "count") {
+        this.draftMotion.repeat = false;
+        this.draftMotion.repeatCount = Math.max(1, Math.round(Number(countIn?.value) || 2));
+        countIn?.classList.remove("hidden");
+      } else {
+        this.draftMotion.repeat = false;
+        this.draftMotion.repeatCount = 0;
+        countIn?.classList.add("hidden");
+      }
+      this._markActiveActorDirty();
+      this._syncAtlPreview();
+    };
+    loopSel?.addEventListener("change", applyLoop);
+    countIn?.addEventListener("input", applyLoop);
+    countIn?.addEventListener("change", applyLoop);
+
+    // Selected channel KF editor controls
+    if (selectedChKf && selectedChDef) {
+      this.motionBodyEl.querySelector("#dirChKfTime")?.addEventListener("change", (e) => {
+        selectedChKf.time = Math.max(0, roundFloat(Number(e.target.value) || 0, 2));
+        this.draftMotion.channels[selectedChDef.id].sort((a, b) => a.time - b.time);
+        this.playheadTime = selectedChKf.time;
+        this._markActiveActorDirty();
+        this._syncAllUi();
+      });
+      this.motionBodyEl.querySelector("#dirChKfWarper")?.addEventListener("change", (e) => {
+        selectedChKf.warper = e.target.value;
+        this._markActiveActorDirty();
+        this._syncMotionTabsAndDock();
+        this._syncAtlPreview();
+      });
+      const curveBtn = this.motionBodyEl.querySelector("#dirWarperCurveBtn");
+      const curvePop = this.motionBodyEl.querySelector("#dirWarperPopover");
+      curveBtn?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        curvePop?.classList.toggle("hidden");
+      });
+      curvePop?.querySelectorAll("[data-pick-ch-warper]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedChKf.warper = btn.dataset.pickChWarper;
+          this._markActiveActorDirty();
+          this._syncMotionTabsAndDock();
+          this._syncAtlPreview();
+        });
+      });
+      this.motionBodyEl.querySelector("#dirClearKnotBtn")?.addEventListener("click", () => {
+        selectedChKf.knot = null;
+        this._markActiveActorDirty();
+        this._syncAllUi();
+      });
+      this.motionBodyEl.querySelector("#dirChKfDelBtn")?.addEventListener("click", () => {
+        removeChannelKeyframe(this.draftMotion, selectedChDef.id, selectedChKf.id);
+        this.selectedChannelKfId = null;
+        this._markActiveActorDirty();
+        this._syncAllUi();
+      });
+    }
   }
 
   _buildDiamondsHtml(keyframes, trackId, rulerMax, { showStart = false, isActiveTrack = false } = {}) {
@@ -1515,7 +2740,6 @@ export class StageDirectorModal {
       </button>
     `).join("");
 
-    // Build lanes: either Multi-Actor Choreography lanes OR Single-Actor Main + Parallel ATL lanes
     let lanesHtml = "";
     if (this.choreographyMode && this.mode === "node" && payloads.length > 0) {
       lanesHtml = payloads.map((actor) => {
@@ -1653,7 +2877,6 @@ export class StageDirectorModal {
     const kfs = this._getActiveKeyframesList();
     const selectedKf = this.selectedKeyframeIndex >= 0 ? kfs[this.selectedKeyframeIndex] : null;
 
-    // Track switching
     this.motionBodyEl.querySelectorAll("[data-select-track]").forEach((btn) => {
       btn.addEventListener("click", () => {
         this.activeTrackId = btn.dataset.selectTrack;
@@ -1663,14 +2886,10 @@ export class StageDirectorModal {
       });
     });
 
-    // Choreography actor lane selection
     this.motionBodyEl.querySelectorAll("[data-choreo-select]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        this._handleSwitchToLayerNode(btn.dataset.choreoSelect);
-      });
+      btn.addEventListener("click", () => this._handleSwitchToLayerNode(btn.dataset.choreoSelect));
     });
 
-    // Toggle / delete parallel track
     this.motionBodyEl.querySelectorAll("[data-toggle-track]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const trk = (this.draftMotion.parallelTracks || []).find((t) => t.id === btn.dataset.toggleTrack);
@@ -1693,7 +2912,6 @@ export class StageDirectorModal {
       });
     });
 
-    // Parallel track menu popover
     const addParBtn = this.motionBodyEl.querySelector("#dirAddParallelBtn");
     const parMenu = this.motionBodyEl.querySelector("#dirParallelMenu");
     addParBtn?.addEventListener("click", (e) => {
@@ -1725,7 +2943,6 @@ export class StageDirectorModal {
       });
     });
 
-    // Click & horizontal drag on Keyframe Diamonds!
     this.motionBodyEl.querySelectorAll(".ve-kf-diamond").forEach((btn) => {
       btn.addEventListener("pointerdown", (e) => {
         if (e.button !== 0) return;
@@ -1737,7 +2954,6 @@ export class StageDirectorModal {
           return;
         }
 
-        const wasDifferent = this.activeTrackId !== trkId || this.selectedKeyframeIndex !== idx;
         this.activeTrackId = trkId;
         this.selectedKeyframeIndex = idx;
 
@@ -1773,7 +2989,6 @@ export class StageDirectorModal {
           } else {
             kf.duration = snapVal(origDur + dt);
           }
-          // Live update diamond visual position smoothly
           let curT = 0;
           for (let i = 0; i <= idx; i += 1) {
             curT += (list[i].pauseBefore || 0) + (list[i].duration || 0);
@@ -1793,7 +3008,7 @@ export class StageDirectorModal {
           if (moved) {
             this._markActiveActorDirty();
             this._syncAllUi();
-          } else if (wasDifferent) {
+          } else {
             this._syncAllUi();
           }
         };
@@ -1803,13 +3018,14 @@ export class StageDirectorModal {
       });
     });
 
-    // Click & drag on Time Ruler to scrub Red Playhead
     const rulerEl = this.motionBodyEl.querySelector("#dirTimelineRuler");
+    const scrubber = this.motionBodyEl.querySelector("#dirKfScrubber");
     const scrubFromClientX = (clientX) => {
       if (!rulerEl) return;
       const rect = rulerEl.getBoundingClientRect();
-      const frac = clamp((clientX - rect.left) / Math.max(1, rect.width), 0, 1);
-      const t = roundFloat(frac * this.rulerMaxSec, 2);
+      if (rect.width <= 10) return;
+      const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
+      const t = roundFloat(ratio * this.rulerMaxSec, 2);
       this._scrubToTime(t, payloads);
     };
     rulerEl?.addEventListener("pointerdown", (e) => {
@@ -1824,14 +3040,10 @@ export class StageDirectorModal {
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", onUp);
     });
-
-    // Range scrubber (kept synced for keyboard accessibility & legacy test hooks)
-    const scrubber = this.motionBodyEl.querySelector("#dirKfScrubber");
     scrubber?.addEventListener("input", () => {
       this._scrubToTime(Number(scrubber.value) || 0, payloads);
     });
 
-    // Add / Duplicate / Delete keyframe
     this.motionBodyEl.querySelector("#dirKfAddBtn")?.addEventListener("click", () => {
       this.draftMotion.mode = "keyframes";
       const curPose = this._getActiveEditablePose();
@@ -1879,7 +3091,6 @@ export class StageDirectorModal {
       this._syncAllUi();
     });
 
-    // Loop mode (Off / Infinite / Repeat N)
     const loopSel = this.motionBodyEl.querySelector("#dirLoopModeSelect");
     const countIn = this.motionBodyEl.querySelector("#dirRepeatCountInput");
     const applyLoopSetting = () => {
@@ -1905,7 +3116,6 @@ export class StageDirectorModal {
     countIn?.addEventListener("input", applyLoopSetting);
     countIn?.addEventListener("change", applyLoopSetting);
 
-    // Selected keyframe fields & Visual SVG Easing Curve Picker
     if (selectedKf) {
       this.motionBodyEl.querySelector("#dirKfDur")?.addEventListener("input", (e) => {
         selectedKf.duration = Math.max(0, Number(e.target.value) || 0);
@@ -1942,19 +3152,66 @@ export class StageDirectorModal {
       this.motionBodyEl.querySelector("#dirClearKnotBtn")?.addEventListener("click", () => {
         selectedKf.knot = null;
         this._markActiveActorDirty();
-        this._syncMotionPathOverlay();
-        this._syncMotionTabsAndDock();
-        this._syncAtlPreview();
+        this._syncAllUi();
       });
     }
   }
 
+  _updatePlayheadDom(timeSec, totalSec) {
+    const pct = clamp((timeSec / Math.max(0.1, this.rulerMaxSec)) * 100, 0, 100);
+    const playhead = this.motionBodyEl.querySelector("#dirPlayhead");
+    if (playhead) {
+      playhead.style.left = `calc(168px + (100% - 168px) * ${(pct / 100).toFixed(4)})`;
+    }
+    const scrubber = this.motionBodyEl.querySelector("#dirKfScrubber");
+    if (scrubber) {
+      scrubber.value = `${roundFloat(timeSec, 2)}`;
+    }
+    this.timeReadoutEl.textContent = `${timeSec.toFixed(2)}s / ${totalSec.toFixed(2)}s`;
+  }
+
   _scrubToTime(timeSec, payloads = null) {
+    this.isPlaying = false;
+    this._syncPlayButton();
     this.playheadTime = Math.max(0, roundFloat(timeSec, 2));
     const list = payloads || this._getChoreographyPayloads();
     this.viewport.scrubChoreography(list, this.playheadTime);
-    const total = Math.max(0.01, ...list.map((p) => p.compiled.totalDuration || 0));
-    this._updatePlaybackReadout(this.playheadTime, total);
+    const maxDur = Math.max(0, ...list.map((p) => p.compiled.totalDuration || 0));
+    this._updatePlayheadDom(this.playheadTime, maxDur);
+    this._syncOnionSkin();
+  }
+
+  _syncAtlPreview() {
+    if (!this.showAtlPreview) return;
+    const lines = generateStageAtlLines(this.draftTransform, this.draftMotion, { isCamera: this.isCamera });
+    if (this.mode === "transform") {
+      const safeName = sanitizeTransformName(this.draftTransformName || "custom_transform");
+      this.atlCodeEl.textContent = `transform ${safeName}:\n${lines.map((l) => `    ${l}`).join("\n")}`;
+    } else if (this.draftMotion.exportMode === "transform" && this.draftMotion.transformRef) {
+      this.atlCodeEl.textContent = `at ${this.draftMotion.transformRef}\n\n# Reusable transform:\ntransform ${this.draftMotion.transformRef}:\n${lines.map((l) => `    ${l}`).join("\n")}`;
+    } else {
+      this.atlCodeEl.textContent = lines.length ? lines.join("\n") : "# Default static Ren'Py placement (no extra ATL emitted)";
+    }
+  }
+
+  _syncPlayButton() {
+    this.playBtn.classList.toggle("is-playing", this.isPlaying);
+    this.playLabelEl.textContent = this.isPlaying ? st("stage.director.stop") : st("stage.director.play");
+  }
+
+  _updatePlaybackReadout(cur, total) {
+    this.playheadTime = roundFloat(cur, 2);
+    this._updatePlayheadDom(cur, total);
+    if (this.draftMotion.mode === "channels") {
+      this._syncInspectorFields();
+    }
+  }
+
+  playMotionNow() {
+    const payloads = this._getChoreographyPayloads();
+    const started = this.viewport.playChoreography(payloads, { startTime: 0 });
+    this.isPlaying = Boolean(started);
+    this._syncPlayButton();
   }
 
   togglePlayback() {
@@ -1966,47 +3223,5 @@ export class StageDirectorModal {
       return;
     }
     this.playMotionNow();
-  }
-
-  playMotionNow() {
-    const payloads = this._getChoreographyPayloads();
-    const ok = this.viewport.playChoreography(payloads, { startTime: 0 });
-    if (!ok) return;
-    this.isPlaying = true;
-    this._syncPlayButton();
-  }
-
-  _syncPlayButton() {
-    this.playBtn.classList.toggle("is-playing", this.isPlaying);
-    this.playLabelEl.textContent = this.isPlaying ? st("stage.director.stop") : st("stage.director.play");
-  }
-
-  _updatePlaybackReadout(cur, total) {
-    this.playheadTime = Number(cur || 0);
-    this.timeReadoutEl.textContent = `${this.playheadTime.toFixed(2)}s / ${Number(total || 0).toFixed(2)}s`;
-    const scrubber = this.motionBodyEl.querySelector("#dirKfScrubber");
-    if (scrubber) {
-      scrubber.value = `${this.playheadTime}`;
-    }
-    const playhead = this.motionBodyEl.querySelector("#dirPlayhead");
-    if (playhead && this.rulerMaxSec > 0) {
-      const frac = clamp(this.playheadTime / this.rulerMaxSec, 0, 1);
-      playhead.style.left = `calc(168px + (100% - 168px) * ${frac.toFixed(4)})`;
-    }
-  }
-
-  _syncAtlPreview() {
-    if (!this.atlCodeEl) return;
-    const lines = generateStageAtlLines(this.draftTransform, this.draftMotion, { isCamera: this.isCamera });
-    if (this.mode === "transform") {
-      const safe = sanitizeTransformName(this.draftTransformName || "custom_transform");
-      this.atlCodeEl.textContent = lines.length
-        ? `transform ${safe}:\n${lines.map((l) => `    ${l}`).join("\n")}`
-        : `transform ${safe}:\n    subpixel True`;
-    } else if (this.draftMotion.exportMode === "transform" && this.draftMotion.transformRef) {
-      this.atlCodeEl.textContent = `# Uses reusable transform: at ${this.draftMotion.transformRef}\n` + lines.join("\n");
-    } else {
-      this.atlCodeEl.textContent = lines.length ? lines.join("\n") : "# Default placement (no inline ATL needed)";
-    }
   }
 }

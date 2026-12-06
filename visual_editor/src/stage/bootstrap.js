@@ -27,6 +27,13 @@ function summarizeStageMotionBadge(node) {
   if (m?.mode === "preset" && m.presetId) {
     return `${st("stage.cta.preset_prefix")} ${m.presetId}`;
   }
+  if (m?.mode === "channels") {
+    const chEntries = Object.values(m.channels || {}).filter((arr) => Array.isArray(arr) && arr.length > 0);
+    const totalKfs = chEntries.reduce((sum, arr) => sum + arr.length, 0);
+    if (totalKfs > 0) {
+      return `${chEntries.length}ch · ${totalKfs}kf`;
+    }
+  }
   if (m?.mode === "keyframes") {
     const kfCount = Array.isArray(m.keyframes) ? m.keyframes.length : 0;
     const pCount = Array.isArray(m.parallelTracks)
