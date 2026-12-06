@@ -48,7 +48,7 @@ export class StageSidebarPanels {
           presetId: "slide_left_in",
           presetDuration: 0.45,
           presetIntensity: 1.0,
-          presetWarper: "easeout_quad",
+          presetWarper: "easein_quad",
         },
       });
       this.renderTransforms();

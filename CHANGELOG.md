@@ -11,7 +11,7 @@
   - **可缩放画外工作区（Pasteboard）与 60 步弹窗内撤销/重做**：支持画布滚轮缩放（`35%–250%`）、中键 / `Alt+拖拽` 平移、画外半透明遮罩、实时拖拽 HUD，以及 `Ctrl+Z / Ctrl+Y`、`Delete`、`Ctrl+C / Ctrl+V` 关键帧复制粘贴与 `, / .` 步进。
   - **剪映式右侧「画面 | 动画」检查器**：`画面` 内含首屏全露的 `基础`（缩放、等比开关、位置、360° 旋钮、6 向对齐 & 翻转、标签滑动改数、Ren'Py 8.5.2 原生 `blend` 混合模式 `normal/add/multiply/min/max` 与不透明度）、`蒙版模糊`（`blur` 景深模糊 + `crop` 条形特写/上半身裁剪）与 `调色`（`matrixcolor`）；`动画` 收纳全部 `入场 / 反应/出场 / 循环` 预设与实时时长/幅度/曲线滑块，点击直接写入可编辑关键帧。
   - **统一固定比例多角色 NLE 时间轴**：多角色树状同屏合拍、可拖右边缘伸缩的实体片段时长条、展开分属性独立轨道 + `parallel:` 无限循环轨、贝塞尔 `knot` 弧线轨迹、洋葱皮预览、点击连线段弹出 12 宫格 SVG 缓动曲线选择器，以及 `repeat` / `repeat N` 循环模式。
-  - **自定义转场与屏幕 VFX 工坊**：在转场节点提供 18 预设与可视化自定义构建器（`Dissolve`、带色/停留 `Fade`、`ImageDissolve` 灰度遮罩、`CropMove`、`Pixellate`、`AlphaDissolve`、`MultipleTransition`），支持快捷 VFX 芯片与实时预览。
+  - **自定义转场与屏幕 VFX 工坊**：在转场节点提供 18 预设与可视化自定义构建器（`Dissolve`、带色/停留 `Fade`、`ImageDissolve` 灰度遮罩、`CropMove`、`PushMove`、`Pixellate`、`MoveTransition`），支持快捷 VFX 芯片与实时预览。
   - **图像定义内建「序列帧与随机眨眼工坊」**：支持批量选图、单帧停留时间配置、一键生成标准 `choice: pause ...` + `repeat` 随机眨眼 ATL，并与原始 ATL 步骤无缝切换。
   - **GUI 编辑器默认入口与检查器精简**：点击「打开 GUI 编辑器」默认直接打开 **GUI 设计器（`guiStudioSection`）**；移除图片/镜头属性面板冗余的舞台入口大卡片，统一通过右上角 16:9 画中画预览双击或展开进入舞台导演。
 - **GitHub Pages 四语交互式官方在线手册（[docs/index.html](docs/index.html)）**：
@@ -24,7 +24,7 @@
   - 默认切换为高质感 **Porcelain Light（瓷白浅色）** 视觉系统，支持在顶栏一键以 View Transitions 圆形扩散动效切至 **Obsidian Dark（曜黑深色）**，并同步刷新多语言按钮提示。
   - 为侧边栏的 Live2D、变量、成就与图像定义补齐统一的右键删除上下文菜单，并修复长文件名导致的侧边栏横向溢出。
 - **真实 Ren'Py 8.5.2 编译与 1:1 像素级位置校准回归（[test_real_renpy_position_and_compile_parity.mjs](tests/visual_editor/test_real_renpy_position_and_compile_parity.mjs)）**：
-  - 新增直接驱动真实 `renpy.exe` Cython 渲染树的端到端自动化校验，逐项验证 `.rpy` 语法编译、零警告 `lint` 以及舞台立绘、旋转枢轴、镜头运镜、气泡区域、官方 GUI 与自定义 Screen 控件的像素级坐标一致性。
+  - 新增直接驱动真实 `renpy.exe` Cython 渲染树的端到端自动化校验，逐项验证 `.rpy` 语法编译、零警告 `lint` 以及舞台立绘、旋转枢轴、裁剪锚点、12 条 ATL 缓动曲线、5 种原生 `blend` 模式、贝塞尔 `knot` 轨迹、多轨 `parallel:` / `repeat`、17 种自定义转场、眨眼/序列帧 ATL、镜头运镜、气泡区域（含回滚检查点与发布模式）、官方 GUI 与自定义 Screen 控件的像素级一致性。
 
 ### Changed
 
@@ -35,7 +35,11 @@
 
 ### Fixed
 
-- **10 项真实 Ren'Py 8.5.2 编译与舞台 / GUI 像素坐标一致性修复**：
+- **14 项真实 Ren'Py 8.5.2 编译与舞台 / 动效 / GUI 真机渲染一致性修复**：
+  - 修复部分怀旧色（`0 < sepia < 1`）导出 `SepiaMatrix(0.75)` 在 Ren'Py 8.5.2 运行期抛出 `TypeError: 'float' object is not iterable` 的崩溃（`SepiaMatrix` 参数为颜色值而非浮点强度），改为完整怀旧输出 `SepiaMatrix()`、部分怀旧输出等价平滑插值 `TintMatrix(...) * SaturationMatrix(1 - sepia)`。
+  - 修复舞台预演与曲线选择器中 8 条二次/三次/回弹/弹跳缓动曲线（`easein_quad` / `easeout_quad` / `easein_cubic` / `easeout_cubic` / `easein_back` / `easeout_back` / `easein_bounce` / `easeout_bounce`）与 Ren'Py 8.5.2 `000atl.rpy` 官方反向命名不一致的问题，实现全 12 条 ATL 曲线与真机 `4.34e-19` 数学一致，并校准默认入场/退场预设曲线。
+  - 修复 `crop` 裁剪特写在浏览器中仅用 `clip-path` 未先按裁剪尺寸重算锚点导致的 `352px` 垂直偏差，对齐 `renpy/display/accelerator.pyx` 裁剪锚点算法，真机误差归零（`0.00px`）。
+  - 修复气泡台词 `bubble.db` 同步语句误用 `dict.update(...)`（在 Ren'Py `store` 中 `dict` 为 `RevertableDict`）导致真机回滚激活时抛出 `AttributeError: '_JSONDBDict' object has no attribute '_clean'` 的运行期崩溃，改用官方非回滚 `python_dict.update(...)`。
   - 修复自定义 Screen 的 `tag` 误加引号导致 `slparser.py` 编译报错的问题，以及无参 Screen 补齐 `():` 消除 `lint` 警告。
   - 修复未接管原版 GUI 时误覆盖 `game/screens.rpy` 样式化 `screen confirm` 的问题。
   - 修复 `kind=bubble` 角色缺省 `image` 启动异常，并为气泡台词导出确定性 `id` 与 `bubble.db` 同步，确保 `retain=True` 及发布模式（`config.developer = False`）下气泡位置与舞台拖拽完全一致。

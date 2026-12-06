@@ -720,7 +720,7 @@ transform ve_eileen_slide_in:
     xanchor 0.5
     yanchor 1.0
     alpha 0.0
-    easeout_cubic 0.45 xpos 0.34 ypos 1.0 alpha 1.0
+    easein_cubic 0.45 xpos 0.34 ypos 1.0 alpha 1.0
 
 # 10_ve_story_start.rpy (opening scene excerpt)
 label start:

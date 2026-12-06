@@ -3,10 +3,32 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
-import { computeSpriteRect } from "../../visual_editor/src/stage/stage_math.js";
-import { generateStageAtlLines } from "../../visual_editor/src/stage/atl_engine.js";
+import { computeSpriteRect, normalizeStageTransform } from "../../visual_editor/src/stage/stage_math.js";
+import {
+  MOTION_PRESETS,
+  PARALLEL_TRACK_TEMPLATES,
+  WARPER_LIST,
+  compileStageMotion,
+  convertKeyframesToChannels,
+  createParallelTrack,
+  evaluateMotionAtTime,
+  evaluateWarper,
+  generateStageAtlLines,
+  normalizeStageMotion,
+  upsertChannelKeyframe,
+} from "../../visual_editor/src/stage/atl_engine.js";
+import {
+  PUSHMOVE_MODES,
+  QUICK_VFX_PRESETS,
+  buildTransitionExpression,
+} from "../../visual_editor/src/core/transition_builder.js";
+import {
+  buildBlinkSequenceSteps,
+  formatSingleFrameOrChoiceAtlLines,
+} from "../../visual_editor/src/stage/frame_anim_editor.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..", "..");
@@ -152,6 +174,50 @@ function assertClose(actual, expected, tol, label) {
     diff <= tol,
     `${label}: expected ${expected.toFixed(2)}, got ${actual.toFixed(2)} (diff ${diff.toFixed(2)}px > ${tol}px)`,
   );
+}
+
+function makeSolidPng(width, height, rgb = [128, 128, 128]) {
+  const crcTable = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    crcTable[n] = c >>> 0;
+  }
+  function crc32(buf) {
+    let c = 0xffffffff;
+    for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function chunk(tag, data) {
+    const tagBuf = Buffer.from(tag, "ascii");
+    const lenBuf = Buffer.alloc(4);
+    lenBuf.writeUInt32BE(data.length, 0);
+    const crcBuf = Buffer.alloc(4);
+    crcBuf.writeUInt32BE(crc32(Buffer.concat([tagBuf, data])), 0);
+    return Buffer.concat([lenBuf, tagBuf, data, crcBuf]);
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 2;
+  const rows = [];
+  for (let y = 0; y < height; y++) {
+    const row = Buffer.alloc(1 + width * 3);
+    row[0] = 0;
+    for (let x = 0; x < width; x++) {
+      row[1 + x * 3] = rgb[0] === -1 ? Math.floor((x / width) * 255) : rgb[0];
+      row[2 + x * 3] = rgb[1] === -1 ? Math.floor((x / width) * 255) : rgb[1];
+      row[3 + x * 3] = rgb[2] === -1 ? Math.floor((x / width) * 255) : rgb[2];
+    }
+    rows.push(row);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", ihdr),
+    chunk("IDAT", zlib.deflateSync(Buffer.concat(rows))),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 const chromeExe = findChrome();
@@ -393,18 +459,140 @@ try {
       return {
         hasFallbackConfirm: Boolean(guiArt?.code?.includes("screen confirm(")),
         bubbleNoImgHasImageArg: Boolean(defArt?.code?.includes('image="b_noimg"')),
-        storyHasBubbleDbUpdate: Boolean(storyArt?.code?.includes('dict.update(bubble.db["ve_bubble_label_start_n_bubble"]')),
+        storyHasBubbleDbUpdate: Boolean(storyArt?.code?.includes('python_dict.update(bubble.db["ve_bubble_label_start_n_bubble"]')),
         storyHasBubbleSayId: Boolean(storyArt?.code?.includes("id ve_bubble_label_start_n_bubble")),
       };
     `);
     assert.equal(mainCheck.hasFallbackConfirm, false, "Must NOT overwrite project's screen confirm when legacy GUI not taken over");
     assert.equal(mainCheck.bubbleNoImgHasImageArg, true, "BubbleCharacter without image must auto-emit image='<id>'");
-    assert.equal(mainCheck.storyHasBubbleDbUpdate, true, "Bubble dialogue must emit bubble.db dict.update for retain=True parity");
+    assert.equal(mainCheck.storyHasBubbleDbUpdate, true, "Bubble dialogue must emit bubble.db python_dict.update for retain=True + rollback parity");
     assert.equal(mainCheck.storyHasBubbleSayId, true, "Bubble dialogue must emit deterministic say id");
 
     cdp.close();
 
     // 4. Write ATL transforms from OUR real `generateStageAtlLines` into a probe .rpy and run REAL Ren'Py 8.5.2!
+    fs.writeFileSync(path.join(projDir, "game", "images", "ve_wipe_mask.png"), makeSolidPng(128, 128, [-1, -1, -1]));
+    fs.writeFileSync(path.join(projDir, "game", "images", "ve_blink_open.png"), makeSolidPng(400, 800, [200, 120, 100]));
+    fs.writeFileSync(path.join(projDir, "game", "images", "ve_blink_half.png"), makeSolidPng(400, 800, [180, 120, 120]));
+    fs.writeFileSync(path.join(projDir, "game", "images", "ve_blink_closed.png"), makeSolidPng(400, 800, [160, 100, 140]));
+
+    const cropCases = [
+      { id: "crop_cutin", t: normalizeStageTransform({ enabled: true, xpos: 0.5, ypos: 1.0, xanchor: 0.5, yanchor: 1.0, crop: { x: 0.0, y: 0.14, w: 1.0, h: 0.42 } }) },
+      { id: "crop_cutin_zoom", t: normalizeStageTransform({ enabled: true, xpos: 0.5, ypos: 1.0, xanchor: 0.5, yanchor: 1.0, zoom: 1.5, crop: { x: 0.0, y: 0.14, w: 1.0, h: 0.42 } }) },
+      { id: "crop_custom_anchor", t: normalizeStageTransform({ enabled: true, xpos: 0.3, ypos: 0.6, xanchor: 0.25, yanchor: 0.75, zoom: 1.2, crop: { x: 0.1, y: 0.2, w: 0.7, h: 0.5 } }) },
+    ];
+    const blendModes = ["normal", "add", "multiply", "min", "max"];
+    const v10AtlCases = [];
+    const addV10Atl = (id, baseRaw, motionRaw, { isCamera = false, sampleTimes = [0.0, 0.25, 0.5, 1.0] } = {}) => {
+      const tNorm = normalizeStageTransform(baseRaw, isCamera ? "truecenter" : "center");
+      const mNorm = normalizeStageMotion(motionRaw);
+      const lines = generateStageAtlLines(tNorm, mNorm, { isCamera });
+      v10AtlCases.push({ id, lines, isCamera, sampleTimes, tNorm, mNorm });
+    };
+
+    for (const blend of blendModes) {
+      addV10Atl(`blend_${blend}`, { enabled: true, xpos: 0.5, ypos: 1.0, xanchor: 0.5, yanchor: 1.0, blend, alpha: 0.85 }, null, { sampleTimes: [0.0] });
+    }
+    addV10Atl("sepia_partial", { enabled: true, xpos: 0.5, ypos: 1.0, xanchor: 0.5, yanchor: 1.0, matrixcolor: { sepia: 0.75, brightness: -0.05 } }, null, { sampleTimes: [0.0] });
+    addV10Atl("sepia_full", { enabled: true, xpos: 0.5, ypos: 1.0, xanchor: 0.5, yanchor: 1.0, matrixcolor: { sepia: 1.0 } }, null, { sampleTimes: [0.0] });
+
+    // Multi-channel NLE + repeat 3 + infinite repeat + sepia + blur + crop + blend
+    const multiChBase = normalizeStageTransform({ enabled: true, xpos: 0.3, ypos: 1.0, xanchor: 0.5, yanchor: 1.0, blend: "add" });
+    const multiChMotion = normalizeStageMotion({ mode: "channels", repeatCount: 3 });
+    upsertChannelKeyframe(multiChMotion, "position", 0, { xpos: 0.2, ypos: 1.0 });
+    upsertChannelKeyframe(multiChMotion, "position", 0.6, { xpos: 0.7, ypos: 0.9 }, { warper: "easein_back" });
+    upsertChannelKeyframe(multiChMotion, "scale", 0, { zoom: 1.0, xzoom: 1.0, yzoom: 1.0 });
+    upsertChannelKeyframe(multiChMotion, "scale", 0.8, { zoom: 1.3, xzoom: -1.0, yzoom: 1.0 }, { warper: "easein_cubic" });
+    upsertChannelKeyframe(multiChMotion, "rotate", 0, { rotate: 0 });
+    upsertChannelKeyframe(multiChMotion, "rotate", 0.5, { rotate: 15 }, { warper: "ease" });
+    upsertChannelKeyframe(multiChMotion, "opacity", 0, { alpha: 0.2 });
+    upsertChannelKeyframe(multiChMotion, "opacity", 0.4, { alpha: 1.0 }, { warper: "linear" });
+    upsertChannelKeyframe(multiChMotion, "blur", 0, { blur: 10.0 });
+    upsertChannelKeyframe(multiChMotion, "blur", 0.7, { blur: 0.0 }, { warper: "easein_quad" });
+    upsertChannelKeyframe(multiChMotion, "crop", 0, { crop: { x: 0, y: 0.14, w: 1, h: 0.42 } });
+    upsertChannelKeyframe(multiChMotion, "crop", 0.5, { crop: null }, { warper: "easein_cubic" });
+    upsertChannelKeyframe(multiChMotion, "color", 0, { matrixcolor: { brightness: -0.2, saturation: 0.7, contrast: 1.1, sepia: 0.5, tint: "#ffeed4" } });
+    upsertChannelKeyframe(multiChMotion, "color", 0.6, { matrixcolor: { brightness: 0, saturation: 1, contrast: 1, sepia: 0, tint: "#ffffff" } }, { warper: "ease" });
+    addV10Atl("multi_ch_repeat3", multiChBase, multiChMotion, { sampleTimes: [0.0, 0.3, 0.6, 0.8, 1.2] });
+
+    const multiChInf = structuredClone(multiChMotion);
+    multiChInf.repeat = true;
+    multiChInf.repeatCount = 0;
+    addV10Atl("multi_ch_repeat_inf", multiChBase, multiChInf, { sampleTimes: [0.0, 0.4, 1.2] });
+
+    // Bézier knot motion paths (both relative and pixel)
+    const bezRelM = normalizeStageMotion({ mode: "channels" });
+    upsertChannelKeyframe(bezRelM, "position", 0, { xpos: 0.2, ypos: 0.9 });
+    upsertChannelKeyframe(bezRelM, "position", 0.8, { xpos: 0.8, ypos: 0.9 }, { warper: "linear", knot: { x: 0.5, y: 0.3 } });
+    addV10Atl("bezier_rel", { enabled: true, coordMode: "relative", xpos: 0.2, ypos: 0.9, xanchor: 0.5, yanchor: 1.0 }, bezRelM, { sampleTimes: [0.0, 0.4, 0.8] });
+
+    const bezPxM = normalizeStageMotion({ mode: "channels" });
+    upsertChannelKeyframe(bezPxM, "position", 0, { xpos: 384, ypos: 972 });
+    upsertChannelKeyframe(bezPxM, "position", 0.8, { xpos: 1536, ypos: 972 }, { warper: "linear", knot: { x: 960, y: 324 } });
+    addV10Atl("bezier_px", { enabled: true, coordMode: "pixel", xpos: 384, ypos: 972, xanchor: 0.5, yanchor: 1.0 }, bezPxM, { sampleTimes: [0.0, 0.4, 0.8] });
+
+    // All 6 parallel track templates & all 18 motion presets via convertKeyframesToChannels
+    for (const tpl of PARALLEL_TRACK_TEMPLATES) {
+      const b = normalizeStageTransform({ enabled: true, xpos: 0.5, ypos: 1.0, xanchor: 0.5, yanchor: 1.0 });
+      const m = normalizeStageMotion({ mode: "channels" });
+      upsertChannelKeyframe(m, "position", 0, { xpos: 0.3, ypos: 1.0 });
+      upsertChannelKeyframe(m, "position", 0.5, { xpos: 0.5, ypos: 1.0 });
+      m.parallelTracks.push(createParallelTrack(0, tpl.build(b)));
+      addV10Atl(`parallel_${tpl.id}`, b, m, { sampleTimes: [0.0, 0.3, 1.0] });
+    }
+    for (const preset of MOTION_PRESETS) {
+      const isCam = preset.scope === "camera";
+      const b = normalizeStageTransform({ enabled: true }, isCam ? "truecenter" : "center");
+      const built = preset.build(b, { duration: preset.defaultDuration, intensity: 1.0, warper: preset.defaultWarper });
+      const m = normalizeStageMotion({
+        mode: "channels",
+        presetId: preset.id,
+        channels: convertKeyframesToChannels(built.keyframes, b),
+        repeat: Boolean(built.repeat),
+      });
+      addV10Atl(`preset_${preset.id}`, b, m, { isCamera: isCam, sampleTimes: [0.0, 0.2, 0.5, 1.0] });
+    }
+
+    // All Custom Transitions & Screen VFX
+    const transitionCases = [
+      ...QUICK_VFX_PRESETS.map((q) => ({ id: `vfx_${q.id}`, expr: buildTransitionExpression({ transitionMode: "custom", transitionCustom: q.custom }) })),
+      { id: "img_dissolve", expr: buildTransitionExpression({ transitionMode: "custom", transitionCustom: { type: "ImageDissolve", duration: 0.6, maskImage: "images/ve_wipe_mask.png", ramplen: 24, reverse: false } }) },
+      { id: "img_dissolve_rev", expr: buildTransitionExpression({ transitionMode: "custom", transitionCustom: { type: "ImageDissolve", duration: 0.6, maskImage: "images/ve_wipe_mask.png", ramplen: 16, reverse: true } }) },
+      { id: "move_trans", expr: buildTransitionExpression({ transitionMode: "custom", transitionCustom: { type: "MoveTransition", duration: 0.5 } }) },
+      ...["wiperight", "irisout", "slideawayleft"].map((cm) => ({ id: `cropmove_${cm}`, expr: buildTransitionExpression({ transitionMode: "custom", transitionCustom: { type: "CropMove", duration: 0.4, mode: cm } }) })),
+      ...PUSHMOVE_MODES.map((pm) => ({ id: `pushmove_${pm}`, expr: buildTransitionExpression({ transitionMode: "custom", transitionCustom: { type: "PushMove", duration: 0.4, pushMode: pm } }) })),
+    ];
+
+    // Frame-sequence & Random Blink Image ATL
+    const blinkAtlLines = [];
+    for (const s of buildBlinkSequenceSteps({
+      openImage: "images/ve_blink_open.png",
+      halfImage: "images/ve_blink_half.png",
+      closedImage: "images/ve_blink_closed.png",
+      minPause: 2.0,
+      midPause: 3.5,
+      maxPause: 5.0,
+      halfDuration: 0.06,
+      closedDuration: 0.12,
+      repeat: true,
+    })) {
+      blinkAtlLines.push(...(s.type === "repeat" ? ["    repeat"] : formatSingleFrameOrChoiceAtlLines(s)));
+    }
+    const dissolveFrameLines = [
+      ...formatSingleFrameOrChoiceAtlLines({ type: "frame", image: "images/ve_blink_open.png", duration: "0.2", transition: "dissolve", transitionDuration: "0.1" }),
+      ...formatSingleFrameOrChoiceAtlLines({ type: "frame", image: "images/ve_blink_closed.png", duration: "0.2", transition: "dissolve", transitionDuration: "0.1" }),
+      "    repeat",
+    ];
+
+    const inlineSpriteLines = generateStageAtlLines(multiChBase, multiChMotion, { isCamera: false });
+    const inlineCamBase = normalizeStageTransform({ enabled: true, perspective: true, zpos: -120, zoom: 1.15 }, "truecenter");
+    const inlineCamMotion = normalizeStageMotion({ mode: "channels" });
+    upsertChannelKeyframe(inlineCamMotion, "position", 0, { xpos: 0.5, ypos: 0.5, zpos: 0 });
+    upsertChannelKeyframe(inlineCamMotion, "position", 0.6, { xpos: 0.45, ypos: 0.48, zpos: -120 }, { warper: "easein_cubic" });
+    upsertChannelKeyframe(inlineCamMotion, "blur", 0, { blur: 6.0 });
+    upsertChannelKeyframe(inlineCamMotion, "blur", 0.6, { blur: 0.0 }, { warper: "easein_quad" });
+    const inlineCamLines = generateStageAtlLines(inlineCamBase, inlineCamMotion, { isCamera: true });
+
     const atlDefs = [
       ...stageCases.map((c) => {
         const lines = generateStageAtlLines(c.t, null, { isCamera: false });
@@ -414,7 +602,17 @@ try {
         const lines = generateStageAtlLines(c.t, null, { isCamera: true });
         return `transform ve_test_${c.id}:\n${lines.map((l) => `    ${l}`).join("\n")}`;
       }),
+      ...cropCases.map((c) => {
+        const lines = generateStageAtlLines(c.t, null, { isCamera: false });
+        return `transform ve_test_${c.id}:\n${lines.map((l) => `    ${l}`).join("\n")}`;
+      }),
+      ...v10AtlCases.map((c) => {
+        const body = c.lines.length ? c.lines.map((l) => `    ${l}`).join("\n") : "    subpixel True";
+        return `transform ve_v10_${c.id}:\n${body}`;
+      }),
     ].join("\n\n");
+
+    const transDefs = transitionCases.map((tc) => `define ve_tr_${tc.id} = ${tc.expr}`).join("\n");
 
     const screenNamesToMeasure = [
       ...guiBrowser.templates.filter((t) => t.domRect).map((t) => t.screenName),
@@ -425,14 +623,34 @@ try {
     const probeRpy = `
 ${atlDefs}
 
+${transDefs}
+
+image ve_audit_blink:
+${blinkAtlLines.join("\n")}
+
+image ve_audit_frames:
+${dissolveFrameLines.join("\n")}
+
 define ve_audit_b_noimg = Character(_("Ghost"), kind=bubble, retain=True, image="ve_audit_b_noimg")
 
+label ve_audit_inline_blocks:
+    camera:
+        perspective True
+${inlineCamLines.map((l) => `        ${l}`).join("\n")}
+    show ve_audit_blink:
+${inlineSpriteLines.map((l) => `        ${l}`).join("\n")}
+    with ve_tr_vfx_white_flash
+    return
+
 init 999 python:
-    import json, os
+    import json, os, traceback
 
     def _bbox(r, ox=0.0, oy=0.0):
         def walk(node):
             children = getattr(node, "children", None) or []
+            if (getattr(node, "xclipping", False) or getattr(node, "yclipping", False)) and hasattr(node, "width") and hasattr(node, "height"):
+                w, h = float(node.width), float(node.height)
+                return [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]
             if not children:
                 if hasattr(node, "width") and hasattr(node, "height"):
                     w, h = float(node.width), float(node.height)
@@ -463,6 +681,7 @@ init 999 python:
 
         W, H = config.screen_width, config.screen_height
         nat_w, nat_h = 400, 800
+        v10_errors = []
 
         stage_out = {}
         for cid in ${JSON.stringify(stageCases.map((c) => c.id))}:
@@ -472,6 +691,14 @@ init 999 python:
             c_ren, cx, cy, _, _ = ren.children[0]
             stage_out[cid] = _bbox(c_ren, float(cx), float(cy))
 
+        crop_out = {}
+        for cid in ${JSON.stringify(cropCases.map((c) => c.id))}:
+            tf = globals()["ve_test_" + cid]
+            root = Fixed(At(Solid("#fff", xsize=nat_w, ysize=nat_h), tf), xsize=W, ysize=H)
+            ren = renpy.display.render.render(root, W, H, 0, 0)
+            c_ren, cx, cy, _, _ = ren.children[0]
+            crop_out[cid] = _bbox(c_ren, float(cx), float(cy))
+
         cam_out = {}
         for cid in ${JSON.stringify(camCases.map((c) => c.id))}:
             tf = globals()["ve_test_" + cid]
@@ -480,13 +707,75 @@ init 999 python:
             ren = renpy.display.render.render(root, W, H, 0, 0)
             cam_out[cid] = _bbox(ren)
 
-        # Bubble retain=True + config.developer=False test!
+        v10_atl_out = {}
+        for spec in json.loads(${JSON.stringify(JSON.stringify(v10AtlCases.map((c) => ({ id: c.id, isCamera: c.isCamera, sampleTimes: c.sampleTimes }))))}):
+            cid = spec["id"]
+            tf = globals()["ve_v10_" + cid]
+            v10_atl_out[cid] = {}
+            try:
+                child = Solid("#ff8844", xsize=nat_w, ysize=nat_h)
+                if spec["isCamera"]:
+                    layer = Fixed(At(child, center), xsize=W, ysize=H)
+                    root = Fixed(At(layer, tf), xsize=W, ysize=H)
+                else:
+                    root = Fixed(At(child, tf), xsize=W, ysize=H)
+                ren0 = renpy.display.render.render(root, W, H, 0.0, 0.0)
+                for st in spec["sampleTimes"]:
+                    ren = ren0 if float(st) == 0.0 else renpy.display.render.render(root, W, H, float(st), float(st))
+                    c_node = ren.children[0][0] if (not spec["isCamera"] and ren.children) else ren
+                    box = _bbox(c_node, float(ren.children[0][1]), float(ren.children[0][2])) if (not spec["isCamera"] and ren.children) else _bbox(ren)
+                    blend_val = None
+                    if not spec["isCamera"] and root.children:
+                        st_obj = getattr(root.children[0], "state", None)
+                        blend_val = getattr(st_obj, "blend", None) if st_obj is not None else None
+                    v10_atl_out[cid][str(st)] = {"ok": True, "box": box, "blend": blend_val}
+            except Exception as ex:
+                v10_errors.append({"kind": "atl", "id": cid, "error": traceback.format_exc()})
+
+        warper_out = {}
+        for wname in ${JSON.stringify(WARPER_LIST)}:
+            wfn = renpy.atl.warpers.get(wname)
+            if wfn is None:
+                v10_errors.append({"kind": "warper", "id": wname, "error": "missing"})
+                continue
+            warper_out[wname] = {"%.2f" % t: float(wfn(t)) for t in [0.0, 0.15, 0.25, 0.5, 0.75, 0.9, 1.0]}
+
+        old_w = Solid("#223344", xsize=W, ysize=H)
+        new_w = Solid("#eeddcc", xsize=W, ysize=H)
+        old_layer = Fixed(old_w, xsize=W, ysize=H)
+        new_layer = Fixed(new_w, xsize=W, ysize=H)
+        trans_ok = {}
+        for tid in ${JSON.stringify(transitionCases.map((t) => t.id))}:
+            try:
+                tr_fn = globals()["ve_tr_" + tid]
+                disp = tr_fn(old_widget=old_layer, new_widget=new_layer) if tid == "move_trans" else tr_fn(old_widget=old_w, new_widget=new_w)
+                renpy.display.render.render(disp, W, H, 0.0, 0.0)
+                renpy.display.render.render(disp, W, H, 0.15, 0.15)
+                renpy.display.render.render(disp, W, H, 0.6, 0.6)
+                trans_ok[tid] = True
+            except Exception:
+                v10_errors.append({"kind": "transition", "id": tid, "error": traceback.format_exc()})
+                trans_ok[tid] = False
+
+        img_atl_ok = {}
+        for img_name in ["ve_audit_blink", "ve_audit_frames"]:
+            try:
+                d = renpy.display.im.image(img_name)
+                for st in [0.0, 0.15, 2.5, 5.5]:
+                    renpy.display.render.render(d, W, H, st, st)
+                img_atl_ok[img_name] = True
+            except Exception:
+                v10_errors.append({"kind": "image_atl", "id": img_name, "error": traceback.format_exc()})
+                img_atl_ok[img_name] = False
+
+        # Bubble retain=True + config.developer=False + active RollbackLog checkpoint test!
         bubble.tag_properties = {}
         bubble.current_dialogue = []
         orig_dev = config.developer
         config.developer = False
+        renpy.game.log.begin(force=True)
         tlid = "ve_bubble_label_start_n_bubble"
-        dict.update(bubble.db[tlid], {"area": (720, 140, 520, 180), "properties": "bottom_left"})
+        python_dict.update(bubble.db[tlid], {"area": (720, 140, 520, 180), "properties": "bottom_left"})
         captured = []
         orig_super = renpy.character.ADVCharacter.do_show
         orig_get_tlid = renpy.get_translation_identifier
@@ -527,7 +816,13 @@ init 999 python:
             json.dump({
                 "W": W, "H": H,
                 "stage": stage_out,
+                "crop": crop_out,
                 "camera": cam_out,
+                "v10_errors": v10_errors,
+                "v10_atl": v10_atl_out,
+                "warpers": warper_out,
+                "transitions_ok": trans_ok,
+                "images_ok": img_atl_ok,
                 "bubble_retain_dev_false_area": captured[0].get("window_area") if captured else None,
                 "gui_custom": gui_out,
             }, f, indent=2)
@@ -589,10 +884,56 @@ init 999 python:
     assertClose(real.gui_custom.ve_test_dragged.left, guiBrowser.draggedAfter.left, 1, "gui.ve_test_dragged.left");
     assertClose(real.gui_custom.ve_test_dragged.top, guiBrowser.draggedAfter.top, 1, "gui.ve_test_dragged.top");
 
+    // 10. Assert v1.0 Real-Ren'Py Rendering Parity: 12 Warpers, Crop, 5 Blend Modes, Sepia, Multi-Channel, Bézier Knots, 18 Presets, 6 Parallel Tracks, 17 Transitions, Frame/Blink ATL
+    assert.deepEqual(real.v10_errors, [], `v1.0 real Ren'Py render errors:\n${JSON.stringify(real.v10_errors, null, 2)}`);
+
+    for (const wname of WARPER_LIST) {
+      for (const t of [0.0, 0.15, 0.25, 0.5, 0.75, 0.9, 1.0]) {
+        const jsVal = evaluateWarper(wname, t);
+        const rpVal = real.warpers[wname][t.toFixed(2)];
+        assert.ok(Number.isFinite(rpVal) && Math.abs(jsVal - rpVal) < 1e-4, `warper.${wname}(${t}): JS=${jsVal} vs RenPy=${rpVal}`);
+      }
+    }
+
+    for (const c of cropCases) {
+      const jsRect = computeSpriteRect(c.t, 400, 800, real.W, real.H);
+      const rBox = real.crop[c.id];
+      assertClose(rBox.left, jsRect.croppedLeft, 0.5, `crop.${c.id}.left`);
+      assertClose(rBox.top, jsRect.croppedTop, 0.5, `crop.${c.id}.top`);
+      assertClose(rBox.width, jsRect.croppedWidth, 0.5, `crop.${c.id}.width`);
+      assertClose(rBox.height, jsRect.croppedHeight, 0.5, `crop.${c.id}.height`);
+    }
+
+    for (const blend of blendModes) {
+      const expectedBlend = blend === "normal" ? null : blend;
+      assert.equal(real.v10_atl[`blend_${blend}`]?.["0.0"]?.blend ?? real.v10_atl[`blend_${blend}`]?.["0"]?.blend, expectedBlend, `blend_${blend} TransformState.blend`);
+    }
+
+    for (const bid of ["bezier_rel", "bezier_px"]) {
+      const spec = v10AtlCases.find((c) => c.id === bid);
+      const compiled = compileStageMotion(spec.mNorm, spec.tNorm);
+      for (const st of [0.0, 0.4, 0.8]) {
+        const pose = evaluateMotionAtTime(compiled, spec.tNorm, st);
+        const jsRect = computeSpriteRect(pose, 400, 800, real.W, real.H);
+        const entry = real.v10_atl[bid][String(st)] || real.v10_atl[bid][st.toFixed(1)];
+        const rBox = entry.box;
+        assertClose(rBox.left, jsRect.left, 0.5, `${bid}@${st}.left`);
+        assertClose(rBox.top, jsRect.top, 0.5, `${bid}@${st}.top`);
+      }
+    }
+
+    assert.ok(Object.values(real.transitions_ok).every(Boolean), `Some transitions failed: ${JSON.stringify(real.transitions_ok)}`);
+    assert.ok(Object.values(real.images_ok).every(Boolean), `Some image ATLs failed: ${JSON.stringify(real.images_ok)}`);
+
     console.log("ALL_REAL_RENPY_POSITION_AND_COMPILE_PARITY_PASSED", {
       resolution: `${real.W}x${real.H}`,
       stageCases: stageCases.length,
+      cropCases: cropCases.length,
       cameraCases: camCases.length,
+      v10AtlCases: v10AtlCases.length,
+      warpersChecked: WARPER_LIST.length,
+      transitionsRendered: transitionCases.length,
+      imageAtlsRendered: Object.keys(real.images_ok).length,
       customGuiScreens: screenNamesToMeasure.length,
       bubbleRetainArea: real.bubble_retain_dev_false_area,
       compileExit: compileRes.code,

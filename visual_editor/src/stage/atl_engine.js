@@ -19,7 +19,10 @@ import {
 } from "./stage_math.js";
 
 /**
- * Exact mathematical parity with Ren'Py built-in ATL warpers (renpy/atl.py).
+ * Exact mathematical parity with Ren'Py 8.5.2 built-in ATL warpers (renpy/common/000atl.rpy).
+ * Note Ren'Py's official ATL convention:
+ *   - easein_*  = fast start, smooth deceleration into resting pose (CSS ease-out)
+ *   - easeout_* = slow start, accelerates out of starting pose (CSS ease-in)
  */
 export const WARPER_LIST = Object.freeze([
   "linear",
@@ -36,18 +39,25 @@ export const WARPER_LIST = Object.freeze([
   "easeout_bounce",
 ]);
 
-function bounceOut(t) {
-  if (t < 1 / 2.75) return 7.5625 * t * t;
-  if (t < 2 / 2.75) {
-    const u = t - 1.5 / 2.75;
-    return 7.5625 * u * u + 0.75;
+function renpyEaseoutBack(t) {
+  const s = 1.7015;
+  return t * t * ((s + 1) * t - s);
+}
+
+function renpyEaseinBounce(t) {
+  const p = 2.75;
+  const s = p * p;
+  if (t < 1 / p) return s * t * t;
+  if (t < 2 / p) {
+    const u = t - 1.5 / p;
+    return 1 + s * (u * u - 0.25 / s);
   }
-  if (t < 2.5 / 2.75) {
-    const u = t - 2.25 / 2.75;
-    return 7.5625 * u * u + 0.9375;
+  if (t < 2.5 / p) {
+    const u = t - 2.25 / p;
+    return 1 + s * (u * u - 0.0625 / s);
   }
-  const u = t - 2.625 / 2.75;
-  return 7.5625 * u * u + 0.984375;
+  const u = t - 2.625 / p;
+  return 1 + s * (u * u - 0.015625 / s);
 }
 
 export function evaluateWarper(warperName, rawT) {
@@ -63,27 +73,22 @@ export function evaluateWarper(warperName, rawT) {
       return Math.cos((1 - t) * (Math.PI / 2));
     case "easeout":
       return 1 - Math.cos(t * (Math.PI / 2));
-    case "easein_quad":
-      return t * t;
     case "easeout_quad":
+      return t * t;
+    case "easein_quad":
       return 1 - (1 - t) * (1 - t);
-    case "easein_cubic":
-      return t * t * t;
     case "easeout_cubic":
+      return t * t * t;
+    case "easein_cubic":
       return 1 - (1 - t) ** 3;
-    case "easein_back": {
-      const s = 1.70158;
-      return t * t * ((s + 1) * t - s);
-    }
-    case "easeout_back": {
-      const s = 1.70158;
-      const u = t - 1;
-      return u * u * ((s + 1) * u + s) + 1;
-    }
-    case "easeout_bounce":
-      return bounceOut(t);
+    case "easeout_back":
+      return renpyEaseoutBack(t);
+    case "easein_back":
+      return 1 - renpyEaseoutBack(1 - t);
     case "easein_bounce":
-      return 1 - bounceOut(1 - t);
+      return renpyEaseinBounce(t);
+    case "easeout_bounce":
+      return 1 - renpyEaseinBounce(1 - t);
     default:
       return 0.5 - Math.cos(Math.PI * t) / 2;
   }
@@ -102,7 +107,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "左侧滑入",
     labelJa: "左からスライドイン",
     defaultDuration: 0.48,
-    defaultWarper: "easeout_quad",
+    defaultWarper: "easein_quad",
     build(base, { duration, intensity, warper }) {
       const offset = Math.round(280 * intensity);
       return {
@@ -123,7 +128,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "右侧滑入",
     labelJa: "右からスライドイン",
     defaultDuration: 0.48,
-    defaultWarper: "easeout_quad",
+    defaultWarper: "easein_quad",
     build(base, { duration, intensity, warper }) {
       const offset = Math.round(280 * intensity);
       return {
@@ -144,7 +149,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "底部升起",
     labelJa: "下から浮上",
     defaultDuration: 0.45,
-    defaultWarper: "easeout_cubic",
+    defaultWarper: "easein_cubic",
     build(base, { duration, intensity, warper }) {
       const dy = Math.round(140 * intensity);
       return {
@@ -165,7 +170,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "淡入放大",
     labelJa: "フェード＆ズームイン",
     defaultDuration: 0.42,
-    defaultWarper: "easeout_quad",
+    defaultWarper: "easein_quad",
     build(base, { duration, intensity, warper }) {
       const startZoom = roundFloat(Math.max(0.4, base.zoom * (1 - 0.12 * intensity)), 3);
       return {
@@ -188,7 +193,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "向左滑出",
     labelJa: "左へスライドアウト",
     defaultDuration: 0.42,
-    defaultWarper: "easein_quad",
+    defaultWarper: "easeout_quad",
     build(base, { duration, intensity, warper }) {
       const offset = Math.round(280 * intensity);
       return {
@@ -208,7 +213,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "向右滑出",
     labelJa: "右へスライドアウト",
     defaultDuration: 0.42,
-    defaultWarper: "easein_quad",
+    defaultWarper: "easeout_quad",
     build(base, { duration, intensity, warper }) {
       const offset = Math.round(280 * intensity);
       return {
@@ -271,7 +276,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "惊讶小跳",
     labelJa: "驚きジャンプ",
     defaultDuration: 0.34,
-    defaultWarper: "easeout_quad",
+    defaultWarper: "easein_quad",
     build(base, { duration, intensity }) {
       const dy = Math.round(46 * intensity);
       const up = roundFloat(Math.max(0.06, duration * 0.42), 3);
@@ -280,8 +285,8 @@ export const MOTION_PRESETS = Object.freeze([
         startFromCurrent: true,
         repeat: false,
         keyframes: [
-          { id: "kf_1", duration: up, warper: "easeout_quad", pauseBefore: 0, props: { yoffset: base.yoffset - dy } },
-          { id: "kf_2", duration: down, warper: "easein_quad", pauseBefore: 0, props: { yoffset: base.yoffset } },
+          { id: "kf_1", duration: up, warper: "easein_quad", pauseBefore: 0, props: { yoffset: base.yoffset - dy } },
+          { id: "kf_2", duration: down, warper: "easeout_quad", pauseBefore: 0, props: { yoffset: base.yoffset } },
         ],
       };
     },
@@ -306,7 +311,7 @@ export const MOTION_PRESETS = Object.freeze([
           { id: "kf_2", duration: step, warper: "linear", pauseBefore: 0, props: { xoffset: base.xoffset + dx } },
           { id: "kf_3", duration: step, warper: "linear", pauseBefore: 0, props: { xoffset: base.xoffset - Math.round(dx * 0.6) } },
           { id: "kf_4", duration: step, warper: "linear", pauseBefore: 0, props: { xoffset: base.xoffset + Math.round(dx * 0.4) } },
-          { id: "kf_5", duration: step, warper: "easeout", pauseBefore: 0, props: { xoffset: base.xoffset } },
+          { id: "kf_5", duration: step, warper: "easein", pauseBefore: 0, props: { xoffset: base.xoffset } },
         ],
       };
     },
@@ -319,7 +324,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "凑近镜头",
     labelJa: "一歩近づく",
     defaultDuration: 0.45,
-    defaultWarper: "easeout_cubic",
+    defaultWarper: "easein_cubic",
     build(base, { duration, intensity, warper }) {
       const nextZoom = roundFloat(base.zoom * (1 + 0.14 * intensity), 3);
       const dy = Math.round(24 * intensity);
@@ -391,7 +396,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "聚焦提亮复位",
     labelJa: "話者ハイライト復帰",
     defaultDuration: 0.22,
-    defaultWarper: "easeout_quad",
+    defaultWarper: "easein_quad",
     build(base, { duration, intensity, warper }) {
       const nextZoom = roundFloat(base.zoom * (1 + 0.03 * intensity), 3);
       return {
@@ -450,7 +455,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "镜头推进特写",
     labelJa: "カメラズームイン",
     defaultDuration: 0.8,
-    defaultWarper: "easeout_cubic",
+    defaultWarper: "easein_cubic",
     build(base, { duration, intensity, warper }) {
       const nextZoom = roundFloat(base.zoom * (1 + 0.18 * intensity), 3);
       return {
@@ -470,7 +475,7 @@ export const MOTION_PRESETS = Object.freeze([
     labelZh: "镜头拉远复位",
     labelJa: "カメラズームアウト",
     defaultDuration: 0.8,
-    defaultWarper: "easeout_cubic",
+    defaultWarper: "easein_cubic",
     build(_base, { duration, warper }) {
       return {
         startFromCurrent: true,
@@ -502,7 +507,7 @@ export const MOTION_PRESETS = Object.freeze([
           { id: "kf_2", duration: step, warper: "linear", pauseBefore: 0, props: { xoffset: base.xoffset + dx, yoffset: base.yoffset + dy } },
           { id: "kf_3", duration: step, warper: "linear", pauseBefore: 0, props: { xoffset: base.xoffset - Math.round(dx * 0.5), yoffset: base.yoffset + Math.round(dy * 0.5) } },
           { id: "kf_4", duration: step, warper: "linear", pauseBefore: 0, props: { xoffset: base.xoffset + Math.round(dx * 0.35), yoffset: base.yoffset - Math.round(dy * 0.35) } },
-          { id: "kf_5", duration: step, warper: "easeout", pauseBefore: 0, props: { xoffset: base.xoffset, yoffset: base.yoffset } },
+          { id: "kf_5", duration: step, warper: "easein", pauseBefore: 0, props: { xoffset: base.xoffset, yoffset: base.yoffset } },
         ],
       };
     },
@@ -608,7 +613,7 @@ export const PARALLEL_TRACK_TEMPLATES = Object.freeze([
         repeatCount: 0,
         keyframes: [
           createKeyframe(0, { duration: 0, warper: "linear", props: { alpha: 0 } }),
-          createKeyframe(1, { duration: 0.55, warper: "easeout", props: { alpha: base.alpha } }),
+          createKeyframe(1, { duration: 0.55, warper: "easein", props: { alpha: base.alpha } }),
         ],
       };
     },
@@ -628,7 +633,7 @@ export const PARALLEL_TRACK_TEMPLATES = Object.freeze([
         repeatCount: 0,
         keyframes: [
           createKeyframe(0, { duration: 0, warper: "linear", props: { blur: 16 } }),
-          createKeyframe(1, { duration: 0.7, warper: "easeout_cubic", props: { blur: 0 } }),
+          createKeyframe(1, { duration: 0.7, warper: "easein_cubic", props: { blur: 0 } }),
         ],
       };
     },
@@ -648,7 +653,7 @@ export const PARALLEL_TRACK_TEMPLATES = Object.freeze([
         repeatCount: 0,
         keyframes: [
           createKeyframe(0, { duration: 0, warper: "linear", props: { crop: { x: 0, y: 0.34, w: 1, h: 0.06 } } }),
-          createKeyframe(1, { duration: 0.32, warper: "easeout_cubic", props: { crop: { x: 0, y: 0.14, w: 1, h: 0.42 } } }),
+          createKeyframe(1, { duration: 0.32, warper: "easein_cubic", props: { crop: { x: 0, y: 0.14, w: 1, h: 0.42 } } }),
         ],
       };
     },
@@ -660,7 +665,7 @@ export function createKeyframe(index = 0, overrides = {}) {
   return {
     id: overrides.id || `kf_${Date.now()}_${index}`,
     duration: roundFloat(Math.max(0, toFiniteNumber(overrides.duration, index === 0 ? 0 : 0.45)), 3),
-    warper: WARPER_LIST.includes(overrides.warper) ? overrides.warper : "easeout_quad",
+    warper: WARPER_LIST.includes(overrides.warper) ? overrides.warper : "easein_quad",
     pauseBefore: roundFloat(Math.max(0, toFiniteNumber(overrides.pauseBefore, 0)), 3),
     knot,
     props: normalizeKeyframeProps(overrides.props),
@@ -773,7 +778,7 @@ export function createChannelKeyframe(channelId, index = 0, overrides = {}) {
   return {
     id: overrides.id || `ckf_${channelId}_${Date.now()}_${index}`,
     time: roundFloat(Math.max(0, toFiniteNumber(overrides.time, 0)), 2),
-    warper: WARPER_LIST.includes(overrides.warper) ? overrides.warper : "easeout_quad",
+    warper: WARPER_LIST.includes(overrides.warper) ? overrides.warper : "easein_quad",
     knot: channelId === "position" ? normalizeKnot(overrides.knot) : null,
     props: filteredProps,
   };
@@ -853,7 +858,7 @@ export function upsertChannelKeyframe(motion, channelId, timeSec, poseOrProps, {
 
   const created = createChannelKeyframe(channelId, list.length, {
     time: t,
-    warper: warper || "easeout_quad",
+    warper: warper || "easein_quad",
     knot: channelId === "position" ? knot : null,
     props,
   });
@@ -907,7 +912,7 @@ export function convertChannelToSequentialKeyframes(channelKfs = [], channelId =
       id: cur.id,
       duration,
       pauseBefore,
-      warper: cur.warper || "easeout_quad",
+      warper: cur.warper || "easein_quad",
       knot: channelId === "position" ? cur.knot : null,
       props: cur.props,
     }));
@@ -958,7 +963,7 @@ export function convertKeyframesToChannels(keyframes = [], baseTransform = null)
       if (def.keys.some((k) => props[k] !== undefined)) {
         channels[def.id].push(createChannelKeyframe(def.id, idx + 1, {
           time: cursor,
-          warper: kf.warper || "easeout_quad",
+          warper: kf.warper || "easein_quad",
           knot: def.id === "position" ? kf.knot : null,
           props: extractChannelProps(running, def.id),
         }));
@@ -981,7 +986,7 @@ export function normalizeStageMotion(raw = null) {
       presetId: "",
       presetDuration: 0.45,
       presetIntensity: 1.0,
-      presetWarper: "easeout_quad",
+      presetWarper: "easein_quad",
       startFromCurrent: false,
       repeat: false,
       repeatCount: 0,
@@ -1009,7 +1014,7 @@ export function normalizeStageMotion(raw = null) {
     presetId: `${raw.presetId || ""}`.trim(),
     presetDuration: roundFloat(clamp(toFiniteNumber(raw.presetDuration, 0.45), 0.05, 20), 3),
     presetIntensity: roundFloat(clamp(toFiniteNumber(raw.presetIntensity, 1.0), 0.1, 3.0), 2),
-    presetWarper: WARPER_LIST.includes(raw.presetWarper) ? raw.presetWarper : "easeout_quad",
+    presetWarper: WARPER_LIST.includes(raw.presetWarper) ? raw.presetWarper : "easein_quad",
     startFromCurrent: Boolean(raw.startFromCurrent),
     repeat,
     repeatCount,
@@ -1071,7 +1076,7 @@ function compileKeyframeSequence(keyframes, base) {
       startTime: cursor,
       endTime: cursor + duration,
       duration,
-      warper: kf.warper || "easeout_quad",
+      warper: kf.warper || "easein_quad",
       knot: normalizeKnot(kf.knot),
       from: fromState,
       to: toState,

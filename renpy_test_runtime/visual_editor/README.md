@@ -19,7 +19,7 @@ This directory is the source of truth for the browser-based **Ren'Py Visual Edit
   - `gui_bootstrap.js`, `gui_studio.js`, `screen_preview.js`, `official_props_panel.js`, `theme_and_artwork_panels.js`, `screen_templates.js`, `gui_png_generator.js`, `nine_slice.js`, `gui_state_helpers.js`, `gui_preview_launcher.js`, `gui_i18n.js`: Unified single-canvas 3-column GUI Studio (10 official screens, 6 custom templates, 31 artwork slots, 1-click 25-PNG theme recolor, 4/8-arg `Borders(...)` 9-slice editor, strict `init offset = -2 / -1 / 0` `02_ve_gui.rpy` export).
 - `src/workbench/`: Graph multi-select/alignment, group comment boxes, batch script importer, lint diagnostics jump drawer, and asset drag-and-drop.
 - `src/core/`:
-  - `transition_builder.js`: **Custom Transition & Screen VFX Studio** (18 presets + visual builder for `Dissolve`, `Fade`, `ImageDissolve`, `CropMove`, `Pixellate`, `AlphaDissolve`, `MultipleTransition` with live preview).
+  - `transition_builder.js`: **Custom Transition & Screen VFX Studio** (18 presets + visual builder for `Dissolve`, `Fade`, `ImageDissolve`, `CropMove`, `PushMove`, `Pixellate`, `MoveTransition` with live preview).
   - `v09_features.js`: Narrative feature helpers (Speech Bubbles, NVL, Dual dialogue, Splashscreen, `AudioFilter`, `persistent.*`) and 4-locale i18n.
 - `styles/`: Modular stylesheets (`stage.css`, `gui_workbench.css`, `workbench.css`).
 

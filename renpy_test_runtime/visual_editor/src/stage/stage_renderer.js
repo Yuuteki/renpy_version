@@ -698,12 +698,14 @@ export class StageViewport {
   }
 
   _applyRectToElement(el, rect, transform, extraDepthScale = 1, eff = null) {
-    el.style.left = `${rect.left}px`;
-    el.style.top = `${rect.top}px`;
+    const domLeft = rect.left + (rect.cropShiftX || 0);
+    const domTop = rect.top + (rect.cropShiftY || 0);
+    el.style.left = `${domLeft}px`;
+    el.style.top = `${domTop}px`;
     el.style.width = `${rect.width}px`;
     el.style.height = `${rect.height}px`;
     el.style.opacity = `${rect.alpha}`;
-    el.style.transformOrigin = `${rect.anchorLocalX}px ${rect.anchorLocalY}px`;
+    el.style.transformOrigin = `${rect.anchorStageX - domLeft}px ${rect.anchorStageY - domTop}px`;
 
     const flipX = Boolean(rect.flipX) !== Boolean(eff?.defFlipX);
     const flipY = Boolean(rect.flipY) !== Boolean(eff?.defFlipY);

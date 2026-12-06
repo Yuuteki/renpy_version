@@ -148,7 +148,7 @@ lucy "縁起でもないこと言わないで。一緒に行くんだから。"`
 label start:
     # @ve:node=label_start:dialogue_3
     $ bubble.tag_properties["eb"] = { "area": (720, 140, 520, 180), "properties": "bottom_left" }
-    $ if getattr(bubble, "db", None) is not None: dict.update(bubble.db["ve_bubble_label_start_dialogue_3"], { "area": (720, 140, 520, 180), "properties": "bottom_left" })
+    $ if getattr(bubble, "db", None) is not None: python_dict.update(bubble.db["ve_bubble_label_start_dialogue_3"], { "area": (720, 140, 520, 180), "properties": "bottom_left" })
     eb "16:9 ステージ上で吹き出しの位置とサイズをそのままドラッグ調整できます！" id ve_bubble_label_start_dialogue_3`,
       },
       {

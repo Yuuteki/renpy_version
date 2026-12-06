@@ -430,7 +430,7 @@ function formatDialogueBubbleSetupLines(imageTag, area, tail, sayId = "") {
   const lines = [`$ bubble.tag_properties[${keyExpr}] = ${dictExpr}`];
   const cleanSayId = `${sayId || ""}`.trim().replace(/[^A-Za-z0-9_]/g, "_");
   if (cleanSayId) {
-    lines.push(`$ if getattr(bubble, "db", None) is not None: dict.update(bubble.db["${cleanSayId}"], ${dictExpr})`);
+    lines.push(`$ if getattr(bubble, "db", None) is not None: python_dict.update(bubble.db["${cleanSayId}"], ${dictExpr})`);
   }
   return lines;
 }

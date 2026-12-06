@@ -50,7 +50,7 @@ export function formatBubbleSetupStatement(imageTag, area, tail = "bottom_left",
   if (!cleanSayId) {
     return tagLine;
   }
-  return `${tagLine}\n$ if getattr(bubble, "db", None) is not None: dict.update(bubble.db["${cleanSayId}"], ${dictExpr})`;
+  return `${tagLine}\n$ if getattr(bubble, "db", None) is not None: python_dict.update(bubble.db["${cleanSayId}"], ${dictExpr})`;
 }
 
 export function formatAudioFilterStatement(channel = "music", presetId = "", replace = true) {

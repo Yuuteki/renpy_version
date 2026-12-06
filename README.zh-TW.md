@@ -95,7 +95,7 @@ Ren'Py 是極其成熟強大的視覺小說引擎，但調整立繪站位、手�
 | **節點畫布與長篇效率** | 多 Label 劇本圖（`start`、`splashscreen`、子標籤）、`menu` 分支與 `if/elif/else` 條件、`call/jump/return`、框選多選與自動對齊、跨 Label 複製貼上（`Ctrl+C / Ctrl+V`）、分組註釋框、60 步復原重做、指令面板（`Ctrl+K`）與毫秒級純文字/Markdown 劇本批次匯入。 |
 | **Ren'Py 高頻敘事特性** | 完整 **NVL** 堆疊與句前/句後 `nvl clear` · **對話氣泡**（`kind=bubble`、`retain=True`、舞台拖曳 `bubble.tag_properties`） · **雙人同屏對話**（`multiple=2`） · 一鍵建立 **`label splashscreen`** · 跨周目 **`persistent.*`** 持久變數 · 5 套零設定 **`AudioFilter`** 音訊濾鏡（回憶混響、電話通訊、門外悶音、水下夢境、廣播高通） · 自動包裹 `_("...")` 相容官方多語言翻譯。 |
 | **16:9 舞台與專業 ATL 演出** | 懸浮畫中畫預覽 + 全螢幕舞台導演（預設 **靜態** 滿版擺位 + 一鍵 **動畫** 展開統一 NLE 時間軸並靜默自動 K 格） · 可縮放畫外工作區與 60 步復原/重做 · 分屬性通道、`parallel:` 循環軌、貝茲 `knot` 弧線、洋蔥皮、12 曲線 SVG 選擇器 · 原生 `blend` / `blur` / `crop` 特寫 / `matrixcolor` 調色 · 入場/反應/循環預設庫 · 可重用 `transform` 庫 · LayeredImage / Live2D · `camera` / `pause` / `window`。 |
-| **轉場特效與序列格 / 眨眼工坊** | **自訂轉場與畫面 VFX 工坊**（18 預設 + 視覺化設定 `Dissolve`、帶色 `Fade`、`ImageDissolve` 灰階遮罩、`CropMove`、`Pixellate`、`AlphaDissolve`、`MultipleTransition` 及即時動畫預覽） · 圖像定義內建 **序列格與隨機眨眼工坊**（批次選圖、單格時長、一鍵產生 `choice: pause` + `repeat` 眨眼 ATL）。 |
+| **轉場特效與序列格 / 眨眼工坊** | **自訂轉場與畫面 VFX 工坊**（18 預設 + 視覺化設定 `Dissolve`、帶色 `Fade`、`ImageDissolve` 灰階遮罩、`CropMove`、`PushMove`、`Pixellate`、`MoveTransition` 及即時動畫預覽） · 圖像定義內建 **序列格與隨機眨眼工坊**（批次選圖、單格時長、一鍵產生 `choice: pause` + `repeat` 眨眼 ATL）。 |
 | **一體化 GUI 設計器** | 開啟 GUI 編輯器預設直達 **GUI 設計器** · 嚴格 `init offset = -2 / -1 / 0` 匯出（`02_ve_gui.rpy`） · 10 大官方介面 + 15 種自由拼裝元件 + 6 套範本 · 視覺化 `navigation` 導覽與 `quick_menu` 快捷列編輯器 · 台詞描邊/陰影設定 · 頂欄一鍵真機介面預覽與獨立匯出。 |
 | **真引擎聯調與工程安全** | 內建本地驗證橋接服務，真實 **`renpy.exe lint`** 錯誤精準定位至節點（`# @ve:node=...`）、一鍵**試玩**與**從此節點試玩（`--warp`）**、舊專案 `options/gui/screens` 匯入與自動備份、原子寫入與歷史快照還原、**預設素瓷淺色 / 深色主題徑向擴散動效切換**，以及 100% 純 UTF-8 四語介面（繁中 / 簡中 / 英文 / 日語）。 |
 

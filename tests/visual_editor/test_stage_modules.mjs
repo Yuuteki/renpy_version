@@ -102,7 +102,7 @@ const motion = {
     {
       id: "k1",
       duration: 0.5,
-      warper: "easeout_quad",
+      warper: "easein_quad",
       pauseBefore: 0.1,
       props: {
         xpos: 0.5,
@@ -115,7 +115,7 @@ const motion = {
 const lines = generateStageAtlLines(t0, motion);
 assert.equal(lines[0], "subpixel True");
 assert.ok(lines.some((l) => l.includes("pause 0.1")));
-assert.ok(lines.some((l) => l.includes("easeout_quad 0.5") && l.includes("IdentityMatrix()")), lines.join("\n"));
+assert.ok(lines.some((l) => l.includes("easein_quad 0.5") && l.includes("IdentityMatrix()")), lines.join("\n"));
 
 // 5. All built-in presets compile & produce valid ATL
 for (const preset of MOTION_PRESETS) {
@@ -392,7 +392,7 @@ const proMotion = {
     {
       id: "pk1",
       duration: 0.6,
-      warper: "easeout_back",
+      warper: "easein_back",
       pauseBefore: 0,
       knot: { x: 0.35, y: 0.55 },
       props: { xpos: 0.75, ypos: 0.95, xzoom: 1.15, yzoom: 0.9, blur: 4.5, crop: cutinCrop },
@@ -519,7 +519,7 @@ assert.equal(blendRect.cssBlendMode, "multiply");
 
 const chMotion = normalizeStageMotion(null);
 upsertChannelKeyframe(chMotion, "scale", 0.0, { zoom: 1.0, xzoom: 1.0, yzoom: 1.0 });
-upsertChannelKeyframe(chMotion, "scale", 0.8, { zoom: 1.3, xzoom: 1.0, yzoom: 1.0 }, { warper: "easeout_back" });
+upsertChannelKeyframe(chMotion, "scale", 0.8, { zoom: 1.3, xzoom: 1.0, yzoom: 1.0 }, { warper: "easein_back" });
 upsertChannelKeyframe(chMotion, "opacity", 0.2, { alpha: 0.0 });
 upsertChannelKeyframe(chMotion, "opacity", 0.6, { alpha: 1.0 }, { warper: "ease" });
 upsertChannelKeyframe(chMotion, "rotate", 0.0, { rotate: 0 });
@@ -533,7 +533,7 @@ const chAtl = generateStageAtlLines({ ...t0, enabled: true, blend: "add" }, chMo
 assert.ok(chAtl.includes('blend "add"'), chAtl);
 assert.ok(chAtl.includes("transform_anchor True"), chAtl);
 assert.ok(chAtl.includes("parallel:"), chAtl);
-assert.ok(chAtl.includes("easeout_back 0.8 zoom 1.3"), chAtl);
+assert.ok(chAtl.includes("easein_back 0.8 zoom 1.3"), chAtl);
 assert.ok(chAtl.includes("pause 0.2\n    ease 0.4 alpha 1.0"), chAtl);
 assert.ok(chAtl.includes("linear 1.0 rotate 18.0"), chAtl);
 

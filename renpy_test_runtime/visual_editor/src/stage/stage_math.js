@@ -282,6 +282,16 @@ export function computeSpriteRect(transform, naturalW, naturalH, stageW = 1920, 
   const left = anchorStageX - anchorLocalX;
   const top = anchorStageY - anchorLocalY;
 
+  // Match Ren'Py accelerator.pyx cropping(): crop shrinks the Transform's rendered box to
+  // (absW * crop.w, absH * crop.h) and anchors THAT cropped box at (xanchor, yanchor).
+  const c = t.crop;
+  const croppedWidth = c ? Math.max(1, absW * c.w) : absW;
+  const croppedHeight = c ? Math.max(1, absH * c.h) : absH;
+  const croppedLeft = c ? (anchorStageX - t.xanchor * croppedWidth) : left;
+  const croppedTop = c ? (anchorStageY - t.yanchor * croppedHeight) : top;
+  const cropShiftX = c ? (croppedLeft - c.x * absW - left) : 0;
+  const cropShiftY = c ? (croppedTop - c.y * absH - top) : 0;
+
   const mcFilter = buildCssFilterFromMatrixColor(t.matrixcolor);
   const blurPart = t.blur >= 0.05 ? `blur(${roundFloat(t.blur, 1)}px)` : "";
   const cssFilter = [mcFilter !== "none" ? mcFilter : "", blurPart].filter(Boolean).join(" ") || "none";
@@ -291,6 +301,12 @@ export function computeSpriteRect(transform, naturalW, naturalH, stageW = 1920, 
     top,
     width: absW,
     height: absH,
+    croppedLeft,
+    croppedTop,
+    croppedWidth,
+    croppedHeight,
+    cropShiftX,
+    cropShiftY,
     anchorStageX,
     anchorStageY,
     anchorLocalX,
@@ -499,7 +515,16 @@ export function formatRenpyMatrixColorExpr(mc, { emitIdentityIfNeutral = false }
     parts.push(`SaturationMatrix(${formatRenpyFloatLiteral(n.saturation, 3)})`);
   }
   if (n.sepia >= 0.001) {
-    parts.push(`SepiaMatrix(${formatRenpyFloatLiteral(n.sepia, 3)})`);
+    if (n.sepia >= 0.99) {
+      parts.push("SepiaMatrix()");
+    } else {
+      // Ren'Py's SepiaMatrix(tint="#ffeec2") takes a color, NOT a float amount.
+      // Emit an exact smooth interpolation toward SepiaMatrix() = TintMatrix("#ffeec2") * SaturationMatrix(0.0).
+      const g = Math.round(255 - (255 - 238) * n.sepia);
+      const b = Math.round(255 - (255 - 194) * n.sepia);
+      const hex = `#ff${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+      parts.push(`TintMatrix("${hex}") * SaturationMatrix(${formatRenpyFloatLiteral(1 - n.sepia, 3)})`);
+    }
   }
   if (n.tint !== "#ffffff") {
     parts.push(`TintMatrix("${n.tint}")`);

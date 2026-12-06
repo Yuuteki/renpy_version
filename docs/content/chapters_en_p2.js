@@ -148,7 +148,7 @@ lucy "Stop talking like that. We're going in together."`,
 label start:
     # @ve:node=label_start:dialogue_3
     $ bubble.tag_properties["eb"] = { "area": (720, 140, 520, 180), "properties": "bottom_left" }
-    $ if getattr(bubble, "db", None) is not None: dict.update(bubble.db["ve_bubble_label_start_dialogue_3"], { "area": (720, 140, 520, 180), "properties": "bottom_left" })
+    $ if getattr(bubble, "db", None) is not None: python_dict.update(bubble.db["ve_bubble_label_start_dialogue_3"], { "area": (720, 140, 520, 180), "properties": "bottom_left" })
     eb "You can drag and resize speech bubbles right on the 16:9 stage!" id ve_bubble_label_start_dialogue_3`,
       },
       {

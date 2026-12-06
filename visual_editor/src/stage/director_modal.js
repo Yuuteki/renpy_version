@@ -134,7 +134,7 @@ export class StageDirectorModal {
     this.activePresetId = "";
     this.presetDuration = 0.45;
     this.presetIntensity = 1.0;
-    this.presetWarper = "easeout_quad";
+    this.presetWarper = "easein_quad";
 
     this.uniformScale = true;
     this.blendSectionEnabled = true;
@@ -1604,7 +1604,7 @@ export class StageDirectorModal {
     this.activePresetId = this.draftMotion.presetId || "";
     this.presetDuration = this.draftMotion.presetDuration || 0.45;
     this.presetIntensity = this.draftMotion.presetIntensity || 1.0;
-    this.presetWarper = this.draftMotion.presetWarper || "easeout_quad";
+    this.presetWarper = this.draftMotion.presetWarper || "easein_quad";
     this.uniformScale = Math.abs(Math.abs(this.draftTransform.xzoom) - Math.abs(this.draftTransform.yzoom)) < 0.005;
     this.expandedActors.add(target.id);
     this.stashedMotionByActor.clear();
@@ -2633,7 +2633,7 @@ export class StageDirectorModal {
       return;
     }
     const { def, kf } = sel;
-    const activeWarper = kf.warper || "easeout_quad";
+    const activeWarper = kf.warper || "easein_quad";
     const warperCurveCardsHtml = WARPER_LIST.map((w) => `
       <button type="button" class="ve-curve-card ${activeWarper === w ? "is-active" : ""}" data-pick-ch-warper="${w}">
         <svg viewBox="0 0 64 34" aria-hidden="true">
