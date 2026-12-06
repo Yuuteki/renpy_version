@@ -24,6 +24,8 @@ export const BUILTIN_POSITIONS = Object.freeze({
     rotate: 0,
     alpha: 1.0,
     zpos: 0,
+    blur: 0,
+    crop: null,
   }),
 });
 
@@ -50,6 +52,8 @@ export const DEFAULT_STAGE_TRANSFORM = Object.freeze({
   rotate: 0,
   alpha: 1.0,
   zpos: 0,
+  blur: 0,
+  crop: null,
   matrixcolor: DEFAULT_MATRIX_COLOR,
 });
 
@@ -123,12 +127,52 @@ export function isNeutralMatrixColor(mc) {
   );
 }
 
+export function normalizeStageCrop(raw = null) {
+  if (!raw || typeof raw !== "object") {
+    return null;
+  }
+  const x = roundFloat(clamp(toFiniteNumber(raw.x, 0), 0, 0.95), 3);
+  const y = roundFloat(clamp(toFiniteNumber(raw.y, 0), 0, 0.95), 3);
+  const w = roundFloat(clamp(toFiniteNumber(raw.w, 1), 0.05, 1), 3);
+  const h = roundFloat(clamp(toFiniteNumber(raw.h, 1), 0.05, 1), 3);
+  if (x <= 0.001 && y <= 0.001 && w >= 0.999 && h >= 0.999) {
+    return null;
+  }
+  return { x, y, w, h };
+}
+
+export function isNeutralCrop(crop) {
+  return !normalizeStageCrop(crop);
+}
+
+export function buildCssClipPathFromCrop(crop) {
+  const c = normalizeStageCrop(crop);
+  if (!c) {
+    return "none";
+  }
+  const top = roundFloat(c.y * 100, 2);
+  const left = roundFloat(c.x * 100, 2);
+  const right = roundFloat(clamp((1 - (c.x + c.w)) * 100, 0, 100), 2);
+  const bottom = roundFloat(clamp((1 - (c.y + c.h)) * 100, 0, 100), 2);
+  return `inset(${top}% ${right}% ${bottom}% ${left}%)`;
+}
+
+export function formatRenpyCropExpr(crop) {
+  const c = normalizeStageCrop(crop);
+  if (!c) {
+    return "(0.0, 0.0, 1.0, 1.0)";
+  }
+  return `(${formatRenpyFloatLiteral(c.x, 3)}, ${formatRenpyFloatLiteral(c.y, 3)}, ${formatRenpyFloatLiteral(c.w, 3)}, ${formatRenpyFloatLiteral(c.h, 3)})`;
+}
+
 export function normalizeStageTransform(raw = null, fallbackPreset = "center") {
   const presetBase = BUILTIN_POSITIONS[fallbackPreset] || BUILTIN_POSITIONS.center;
   if (!raw || typeof raw !== "object") {
     return {
       ...DEFAULT_STAGE_TRANSFORM,
       ...presetBase,
+      blur: 0,
+      crop: null,
       matrixcolor: { ...DEFAULT_MATRIX_COLOR },
     };
   }
@@ -148,6 +192,8 @@ export function normalizeStageTransform(raw = null, fallbackPreset = "center") {
     rotate: roundFloat(toFiniteNumber(raw.rotate, 0), 2),
     alpha: roundFloat(clamp(toFiniteNumber(raw.alpha, 1), 0, 1), 3),
     zpos: Math.round(toFiniteNumber(raw.zpos, 0)),
+    blur: roundFloat(clamp(toFiniteNumber(raw.blur, 0), 0, 100), 1),
+    crop: normalizeStageCrop(raw.crop),
     matrixcolor: normalizeMatrixColor(raw.matrixcolor),
   };
 }
@@ -206,6 +252,10 @@ export function computeSpriteRect(transform, naturalW, naturalH, stageW = 1920, 
   const left = anchorStageX - anchorLocalX;
   const top = anchorStageY - anchorLocalY;
 
+  const mcFilter = buildCssFilterFromMatrixColor(t.matrixcolor);
+  const blurPart = t.blur >= 0.05 ? `blur(${roundFloat(t.blur, 1)}px)` : "";
+  const cssFilter = [mcFilter !== "none" ? mcFilter : "", blurPart].filter(Boolean).join(" ") || "none";
+
   return {
     left,
     top,
@@ -220,7 +270,10 @@ export function computeSpriteRect(transform, naturalW, naturalH, stageW = 1920, 
     rotate: t.rotate,
     alpha: t.alpha,
     zpos: t.zpos,
-    cssFilter: buildCssFilterFromMatrixColor(t.matrixcolor),
+    blur: t.blur,
+    crop: t.crop,
+    cssFilter,
+    cssClipPath: buildCssClipPathFromCrop(t.crop),
   };
 }
 

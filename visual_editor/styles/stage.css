@@ -24,6 +24,7 @@
 
 .ve-stage-camera,
 .ve-stage-bg-layer,
+.ve-stage-onion-layer,
 .ve-stage-sprites-layer,
 .ve-stage-grid-layer,
 .ve-stage-overlay-svg,
@@ -31,6 +32,23 @@
 .ve-stage-transition-curtain {
   position: absolute;
   inset: 0;
+}
+
+.ve-stage-onion-layer {
+  pointer-events: none;
+  z-index: 4;
+}
+
+.ve-stage-onion-ghost {
+  pointer-events: none;
+}
+
+.ve-stage-onion-ghost.ve-onion-prev {
+  filter: hue-rotate(175deg) saturate(1.4) brightness(1.06);
+}
+
+.ve-stage-onion-ghost.ve-onion-next {
+  filter: hue-rotate(-25deg) saturate(1.5) brightness(1.08);
 }
 
 .ve-stage-grid-layer,
@@ -250,9 +268,47 @@
 
 .ve-stage-motion-path {
   fill: none;
-  stroke: rgba(242, 109, 91, 0.8);
+  stroke: rgba(242, 109, 91, 0.72);
   stroke-width: 5;
   stroke-dasharray: 14 10;
+}
+
+.ve-stage-motion-path.is-active {
+  stroke: #ff7a66;
+  stroke-width: 6.5;
+  stroke-dasharray: none;
+}
+
+.ve-stage-knot-guide {
+  stroke: rgba(96, 165, 250, 0.65);
+  stroke-width: 2.5;
+  stroke-dasharray: 7 7;
+}
+
+.ve-stage-knot-handle {
+  position: absolute;
+  width: calc(13px * var(--handle-inv, 2));
+  height: calc(13px * var(--handle-inv, 2));
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: calc(2px * var(--handle-inv, 2)) solid #38bdf8;
+  background: rgba(15, 23, 42, 0.85);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  z-index: 66;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ve-stage-knot-handle:hover {
+  border-color: #ffffff;
+  background: #0284c7;
+}
+
+.ve-stage-knot-handle.is-curved {
+  background: #38bdf8;
+  border-color: #ffffff;
 }
 
 .ve-stage-motion-dot {
@@ -844,6 +900,10 @@
   border-bottom: 1px solid var(--panel-border);
 }
 
+.ve-dir-section.hidden {
+  display: none;
+}
+
 .ve-dir-section:last-child {
   border-bottom: none;
 }
@@ -1076,12 +1136,16 @@
 
 /* Bottom Motion & Keyframe Dock */
 .ve-director-dock {
-  height: 205px;
+  height: 256px;
+  min-height: 224px;
   flex-shrink: 0;
   border-top: 1px solid var(--panel-border);
   background: var(--surface-rail);
   display: flex;
   flex-direction: column;
+  overflow: visible;
+  position: relative;
+  z-index: 30;
 }
 
 .ve-director-dock-bar {
@@ -1140,7 +1204,7 @@
   flex: 1;
   min-height: 0;
   padding: 10px 14px;
-  overflow-y: auto;
+  overflow: visible;
 }
 
 .ve-dir-empty-dock {
@@ -1209,6 +1273,11 @@
   font-size: 11.5px;
   color: var(--text-secondary);
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.ve-dir-check.hidden {
+  display: none;
 }
 
 /* Keyframe Timeline */
@@ -1242,45 +1311,87 @@
   left: 0;
   right: 0;
   height: 2px;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--panel-border-strong);
+  border-radius: 2px;
 }
 
 .ve-kf-diamond {
   position: absolute;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid var(--accent-border);
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+  border: 1.5px solid var(--accent-border);
   background: var(--panel-solid);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10px;
+  font-weight: 600;
   transform: translateX(-50%) rotate(45deg);
-  cursor: pointer;
+  cursor: ew-resize;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
+  z-index: 6;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ve-kf-diamond:hover {
+  border-color: var(--accent);
 }
 
 .ve-kf-diamond span {
   transform: rotate(-45deg);
+  pointer-events: none;
 }
 
 .ve-kf-diamond.is-active {
   background: var(--accent);
   color: var(--accent-ink);
-  border-color: #ffffff;
+  border-color: var(--accent-strong);
+  z-index: 8;
+}
+
+.ve-kf-diamond.ve-kf-start {
+  border-radius: 50%;
+  transform: translateX(-50%);
+  cursor: pointer;
+  border-color: var(--good-border, rgba(16, 150, 93, 0.5));
+  background: var(--good-bg, rgba(16, 150, 93, 0.14));
+  color: var(--good, #10965d);
+}
+
+.ve-kf-diamond.ve-kf-start span {
+  transform: none;
+}
+
+.ve-kf-diamond.ve-kf-start.is-active {
+  background: var(--good, #10965d);
+  color: #ffffff;
+  border-color: var(--good, #10965d);
+}
+
+.ve-kf-diamond.has-knot::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  border: 1px solid var(--panel-solid);
 }
 
 .ve-dir-kf-editor {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   padding: 6px 10px;
-  border-radius: 7px;
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.04));
   border: 1px solid var(--panel-border);
 }
 
@@ -1289,6 +1400,883 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--accent-strong);
+}
+
+.ve-dir-kf-badge.is-start {
+  color: var(--good, #10965d);
+}
+
+/* Pro Multi-Track Keyframe Timeline & Choreography Shell */
+.ve-tl-shell {
+  position: relative;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--panel-solid);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ve-tl-ruler-row {
+  display: flex;
+  align-items: stretch;
+  height: 24px;
+  border-bottom: 1px solid var(--panel-border);
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.04));
+  user-select: none;
+}
+
+.ve-tl-ruler-corner {
+  width: 168px;
+  flex-shrink: 0;
+  padding: 0 10px;
+  border-right: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ve-tl-ruler {
+  position: relative;
+  flex: 1;
+  margin: 0 14px;
+  cursor: ew-resize;
+}
+
+.ve-tl-tick {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ve-tl-tick::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 1px;
+  height: 5px;
+  background: var(--panel-border-strong);
+}
+
+.ve-tl-lanes-wrap {
+  position: relative;
+  max-height: 112px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.ve-tl-lane {
+  display: flex;
+  align-items: stretch;
+  height: 36px;
+  border-bottom: 1px solid var(--panel-border);
+  transition: background-color 140ms ease;
+}
+
+.ve-tl-lane:last-of-type {
+  border-bottom: none;
+}
+
+.ve-tl-lane.is-active-lane {
+  background: var(--accent-soft);
+}
+
+.ve-tl-lane.is-muted {
+  opacity: 0.52;
+}
+
+.ve-tl-lane-label {
+  width: 168px;
+  flex-shrink: 0;
+  padding: 0 6px 0 8px;
+  border-right: 1px solid var(--panel-border);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ve-tl-lane-select {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  padding: 2px 4px;
+  border-radius: 5px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ve-tl-lane-select strong {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ve-tl-lane-select span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.ve-tl-lane-icon {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.ve-tl-lane-icon:hover {
+  background: var(--control-bg-hover);
+  color: var(--text);
+}
+
+.ve-tl-lane-icon.is-danger:hover {
+  color: var(--bad, #dc2626);
+}
+
+.ve-tl-lane-track {
+  position: relative;
+  flex: 1;
+  margin: 0 14px;
+  display: flex;
+  align-items: center;
+}
+
+.ve-tl-pause-bar {
+  position: absolute;
+  height: 6px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--panel-border-strong),
+    var(--panel-border-strong) 3px,
+    transparent 3px,
+    transparent 6px
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ve-tl-seg-bar {
+  position: absolute;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent-soft-hover, rgba(229, 84, 66, 0.24));
+  border: 1px solid var(--accent-border);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.ve-tl-seg-bar.is-curved {
+  background: rgba(56, 189, 248, 0.25);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.ve-tl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent, #e55442);
+  pointer-events: none;
+  z-index: 12;
+  transform: translateX(-1px);
+}
+
+.ve-tl-playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -4px;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 7px solid var(--accent, #e55442);
+}
+
+/* Timeline Popovers & Visual SVG Easing Curve Picker */
+.ve-dir-pop-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.ve-dir-popover {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  z-index: 150;
+  min-width: 204px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--panel-elevated);
+  border: 1px solid var(--panel-border-strong);
+  box-shadow: var(--shadow, 0 14px 34px rgba(0, 0, 0, 0.34));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ve-dir-popover.hidden {
+  display: none;
+}
+
+.ve-dir-pop-item {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.ve-dir-pop-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.ve-dir-curve-btn {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.ve-dir-curve-btn svg {
+  width: 28px;
+  height: 15px;
+  overflow: visible;
+}
+
+.ve-curve-popover {
+  width: 396px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+}
+
+.ve-curve-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 6px 5px;
+  border-radius: 7px;
+  border: 1px solid var(--panel-border);
+  background: var(--card);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, transform 120ms ease;
+}
+
+.ve-curve-card:hover {
+  border-color: var(--accent-border);
+  background: var(--card-hover);
+  color: var(--text);
+}
+
+.ve-curve-card:active {
+  transform: scale(0.97);
+}
+
+.ve-curve-card.is-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.ve-curve-card svg {
+  width: 64px;
+  height: 34px;
+  overflow: visible;
+}
+
+.ve-curve-card span {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.ve-curve-ref {
+  stroke: var(--panel-border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.ve-curve-path {
+  fill: none;
+  stroke: var(--accent, #e55442);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ve-dir-count-input {
+  width: 52px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--field-border);
+  background: var(--input);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.ve-dir-count-input.hidden {
+  display: none;
+}
+
+/* ==========================================================================
+   5. Inspector Stage CTA, Custom Transition Studio & Frame/Blink Studio
+   ========================================================================== */
+.ve-inspector-stage-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: var(--radius-sm, 9px);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+}
+
+.ve-inspector-stage-cta.hidden {
+  display: none;
+}
+
+.ve-inspector-stage-cta-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ve-inspector-stage-cta-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ve-inspector-stage-cta-badge {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--panel-solid);
+  border: 1px solid var(--panel-border-strong);
+  color: var(--text-secondary);
+  max-width: 155px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ve-inspector-stage-cta-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.ve-inspector-stage-cta-btn {
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--accent-strong);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+
+.ve-inspector-stage-cta-btn:hover {
+  background: var(--accent-strong);
+}
+
+.ve-inspector-stage-cta-btn:active {
+  transform: scale(0.98);
+}
+
+.ve-inspector-stage-cta-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Module B — Custom Transition & Screen VFX Studio */
+.ve-trans-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ve-trans-studio .hidden {
+  display: none !important;
+}
+
+.ve-trans-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.05));
+  border: 1px solid var(--panel-border);
+}
+
+.ve-trans-mode-tab {
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.ve-trans-mode-tab.is-active {
+  background: var(--panel-solid);
+  border-color: var(--panel-border-strong);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.ve-trans-quick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ve-trans-quick-chip {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.ve-trans-quick-chip:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
+}
+
+.ve-trans-quick-chip:active {
+  transform: scale(0.97);
+}
+
+.ve-trans-custom-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 9px;
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.035));
+  border: 1px solid var(--panel-border);
+}
+
+.ve-trans-custom-panel.hidden {
+  display: none;
+}
+
+.ve-trans-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ve-trans-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.ve-trans-color-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ve-trans-color-wrap .ve-trans-quick-chip {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ve-trans-color-wrap input[type="color"] {
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--field-border);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ve-trans-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--code-bg);
+  border: 1px solid var(--panel-border);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--code-text);
+  overflow-x: auto;
+}
+
+.ve-trans-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px;
+  border-radius: 9px;
+  background: var(--card);
+  border: 1px solid var(--panel-border);
+}
+
+.ve-trans-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ve-trans-preview-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #0d121c;
+  border: 1px solid var(--panel-border-strong);
+}
+
+.ve-trans-scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.ve-trans-scene-a {
+  background: linear-gradient(135deg, #1d2d44 0%, #3e5c76 55%, #748cab 100%);
+}
+
+.ve-trans-scene-b {
+  background: linear-gradient(135deg, #641e36 0%, #b84a39 55%, #f09d51 100%);
+  opacity: 0;
+}
+
+.ve-trans-fade-curtain {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Module C — Visual Frame-Sequence & Blink Studio */
+.ve-frame-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ve-frame-preview-box {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background:
+    linear-gradient(45deg, rgba(128, 128, 128, 0.14) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128, 128, 128, 0.14) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128, 128, 128, 0.14) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128, 128, 128, 0.14) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-color: var(--input);
+  border: 1px solid var(--panel-border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ve-frame-preview-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transition: opacity 120ms linear;
+}
+
+.ve-frame-preview-badge {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+
+.ve-frame-controls-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ve-frame-fps-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.ve-frame-fps-btn {
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.ve-frame-fps-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
+}
+
+.ve-frame-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ve-frame-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--panel-border);
+}
+
+.ve-frame-card.is-playing-step {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ve-frame-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--panel-border);
+  background: var(--input);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.ve-frame-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ve-frame-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ve-frame-card-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.ve-frame-card-row .ve-dir-mini-label {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ve-frame-card-row .ve-dir-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.ve-frame-card-row select,
+.ve-frame-card-row input[type="number"],
+.ve-frame-card-row input[type="text"] {
+  height: 26px;
+  font-size: 11.5px;
+  padding: 0 6px;
+}
+
+.ve-frame-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ve-frame-mini-icon {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--control-border);
+  background: var(--control-bg);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ve-frame-mini-icon:hover {
+  background: var(--control-bg-hover);
+  color: var(--text);
+}
+
+.ve-frame-mini-icon.is-danger:hover {
+  color: var(--bad, #dc2626);
+  border-color: var(--bad, #dc2626);
+}
+
+.ve-blink-panel {
+  padding: 9px;
+  border-radius: 8px;
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.04));
+  border: 1px dashed var(--accent-border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ve-blink-panel.hidden {
+  display: none;
+}
+
+.ve-blink-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+.ve-batch-picker-panel {
+  padding: 9px;
+  border-radius: 8px;
+  background: var(--surface-subtle, rgba(15, 23, 42, 0.04));
+  border: 1px solid var(--panel-border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ve-batch-picker-panel.hidden {
+  display: none;
+}
+
+.ve-batch-grid {
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ve-batch-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ve-batch-item:hover {
+  background: var(--control-bg);
 }
 
 .ve-dir-field-inline {

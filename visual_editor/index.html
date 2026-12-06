@@ -783,12 +783,21 @@
                   </label>
 
                   <div id="imageDefinitionAtlEditor" class="menu-choice-group hidden">
-                    <div class="menu-choice-group-header">
-                      <strong data-i18n="image-timeline">Timeline</strong>
-                      <button id="imageDefinitionAddAtlStepButton" class="secondary menu-choice-add-button" type="button">New Step</button>
+                    <div class="ve-trans-mode-tabs" id="imageAtlModeTabs">
+                      <button id="imageAtlTabVisualBtn" class="ve-trans-mode-tab is-active" type="button" data-image-atl-tab="visual" data-i18n="image-atl.tab.visual">Frames & Blink</button>
+                      <button id="imageAtlTabRawBtn" class="ve-trans-mode-tab" type="button" data-image-atl-tab="raw" data-i18n="image-atl.tab.raw">Raw ATL Steps</button>
                     </div>
 
-                    <div id="imageDefinitionAtlStepList" class="menu-choice-list"></div>
+                    <div id="imageAtlVisualStudioHost" class="ve-frame-studio"></div>
+
+                    <div id="imageAtlRawStepsPanel" class="hidden">
+                      <div class="menu-choice-group-header">
+                        <strong data-i18n="image-timeline">Timeline</strong>
+                        <button id="imageDefinitionAddAtlStepButton" class="secondary menu-choice-add-button" type="button">New Step</button>
+                      </div>
+
+                      <div id="imageDefinitionAtlStepList" class="menu-choice-list"></div>
+                    </div>
                   </div>
                 </div>
 
@@ -2285,6 +2294,18 @@
               </select>
             </label>
 
+            <div id="imageStageDirectorCta" class="ve-inspector-stage-cta">
+              <div class="ve-inspector-stage-cta-head">
+                <span class="ve-inspector-stage-cta-title" data-i18n="inspector.stage_cta.title">16:9 Stage & Animation</span>
+                <span id="imageStageDirectorBadge" class="ve-inspector-stage-cta-badge">Static</span>
+              </div>
+              <p class="ve-inspector-stage-cta-desc" data-i18n="inspector.stage_cta.desc">Drag position, build multi-track ATL keyframes, curved paths, blur, crop cut-ins, and multi-actor choreography.</p>
+              <button id="imageOpenStageDirectorBtn" class="ve-inspector-stage-cta-btn" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                <span data-i18n="inspector.stage_cta.open_btn">Open 16:9 Stage & Keyframe Timeline</span>
+              </button>
+            </div>
+
             <div id="imageNodeLive2DFields" class="definition-fields matrixcolor-builder hidden">
               <p class="section-label secondary-label" data-i18n="inspector.live2d-attributes">Live2D Attributes</p>
               <p id="imageNodeLive2DHelp" class="image-definition-help"></p>
@@ -2382,29 +2403,54 @@
               <input id="animationNodeTypeInput" type="text" readonly />
             </label>
 
-            <label>
-              <span data-i18n="inspector.preset">Preset</span>
-              <select id="animationNodeTransitionInput">
-                <option value="None" data-i18n="inspector.preset-none">None</option>
-                <option value="dissolve" data-i18n="inspector.preset-dissolve">dissolve</option>
-                <option value="fade" data-i18n="inspector.preset-fade">fade</option>
-                <option value="pixellate" data-i18n="inspector.preset-pixellate">pixellate</option>
-                <option value="move" data-i18n="inspector.preset-move">move</option>
-                <option value="ease" data-i18n="inspector.preset-ease">ease</option>
-                <option value="hpunch" data-i18n="inspector.preset-hpunch">hpunch</option>
-                <option value="vpunch" data-i18n="inspector.preset-vpunch">vpunch</option>
-                <option value="wiperight" data-i18n="inspector.preset-wiperight">wiperight</option>
-                <option value="wipeleft" data-i18n="inspector.preset-wipeleft">wipeleft</option>
-                <option value="wipeup" data-i18n="inspector.preset-wipeup">wipeup</option>
-                <option value="wipedown" data-i18n="inspector.preset-wipedown">wipedown</option>
-                <option value="slideright" data-i18n="inspector.preset-slideright">slideright</option>
-                <option value="slideleft" data-i18n="inspector.preset-slideleft">slideleft</option>
-                <option value="slideup" data-i18n="inspector.preset-slideup">slideup</option>
-                <option value="slidedown" data-i18n="inspector.preset-slidedown">slidedown</option>
-                <option value="irisin" data-i18n="inspector.preset-irisin">irisin</option>
-                <option value="irisout" data-i18n="inspector.preset-irisout">irisout</option>
-              </select>
-            </label>
+            <div id="animationTransitionStudio" class="ve-trans-studio">
+              <div class="ve-trans-mode-tabs" id="animationTransitionModeTabs">
+                <button id="animationModePresetBtn" class="ve-trans-mode-tab is-active" type="button" data-trans-mode="preset" data-i18n="inspector.trans.mode_preset">Quick Presets</button>
+                <button id="animationModeCustomBtn" class="ve-trans-mode-tab" type="button" data-trans-mode="custom" data-i18n="inspector.trans.mode_custom">Custom VFX</button>
+              </div>
+
+              <label id="animationPresetFieldWrap">
+                <span data-i18n="inspector.preset">Preset</span>
+                <select id="animationNodeTransitionInput">
+                  <option value="None" data-i18n="inspector.preset-none">None</option>
+                  <option value="dissolve" data-i18n="inspector.preset-dissolve">dissolve</option>
+                  <option value="fade" data-i18n="inspector.preset-fade">fade</option>
+                  <option value="pixellate" data-i18n="inspector.preset-pixellate">pixellate</option>
+                  <option value="move" data-i18n="inspector.preset-move">move</option>
+                  <option value="ease" data-i18n="inspector.preset-ease">ease</option>
+                  <option value="hpunch" data-i18n="inspector.preset-hpunch">hpunch</option>
+                  <option value="vpunch" data-i18n="inspector.preset-vpunch">vpunch</option>
+                  <option value="wiperight" data-i18n="inspector.preset-wiperight">wiperight</option>
+                  <option value="wipeleft" data-i18n="inspector.preset-wipeleft">wipeleft</option>
+                  <option value="wipeup" data-i18n="inspector.preset-wipeup">wipeup</option>
+                  <option value="wipedown" data-i18n="inspector.preset-wipedown">wipedown</option>
+                  <option value="slideright" data-i18n="inspector.preset-slideright">slideright</option>
+                  <option value="slideleft" data-i18n="inspector.preset-slideleft">slideleft</option>
+                  <option value="slideup" data-i18n="inspector.preset-slideup">slideup</option>
+                  <option value="slidedown" data-i18n="inspector.preset-slidedown">slidedown</option>
+                  <option value="irisin" data-i18n="inspector.preset-irisin">irisin</option>
+                  <option value="irisout" data-i18n="inspector.preset-irisout">irisout</option>
+                </select>
+              </label>
+
+              <div id="animationCustomBuilderHost" class="ve-trans-custom-panel hidden"></div>
+
+              <div class="ve-trans-code-row">
+                <code id="animationTransitionCodePreview">with dissolve</code>
+              </div>
+
+              <div class="ve-trans-preview-card">
+                <div class="ve-trans-preview-head">
+                  <span data-i18n="inspector.trans.live_preview">Transition Preview</span>
+                  <button id="animationTransitionReplayBtn" class="secondary ve-dir-mini-btn" type="button" data-i18n="inspector.trans.replay">Play</button>
+                </div>
+                <div id="animationTransitionPreviewStage" class="ve-trans-preview-stage">
+                  <div class="ve-trans-scene ve-trans-scene-a">SCENE A</div>
+                  <div class="ve-trans-scene ve-trans-scene-b">SCENE B</div>
+                  <div class="ve-trans-fade-curtain"></div>
+                </div>
+              </div>
+            </div>
 
             <div class="inspector-actions">
               <button id="animationDeleteNodeButton" class="danger-button" type="button" data-i18n="inspector.delete-block">Delete Block</button>
@@ -2416,6 +2462,18 @@
               <span data-i18n="inspector.node-type">Node Type</span>
               <input id="cameraNodeTypeInput" type="text" readonly />
             </label>
+
+            <div id="cameraStageDirectorCta" class="ve-inspector-stage-cta">
+              <div class="ve-inspector-stage-cta-head">
+                <span class="ve-inspector-stage-cta-title" data-i18n="inspector.stage_cta.camera_title">16:9 Camera Choreography</span>
+                <span id="cameraStageDirectorBadge" class="ve-inspector-stage-cta-badge">Static</span>
+              </div>
+              <p class="ve-inspector-stage-cta-desc" data-i18n="inspector.stage_cta.camera_desc">Animate camera pan, zoom, Dutch tilt, rack focus blur, and multi-actor choreography on the 16:9 stage.</p>
+              <button id="cameraOpenStageDirectorBtn" class="ve-inspector-stage-cta-btn" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                <span data-i18n="inspector.stage_cta.open_btn">Open 16:9 Stage & Keyframe Timeline</span>
+              </button>
+            </div>
 
             <label class="character-checkbox">
               <input id="cameraNodeResetInput" type="checkbox" />

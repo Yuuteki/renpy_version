@@ -909,6 +909,12 @@ const builtInTransformPresets = [
 ];
 
 const imageAtlStepTypeMeta = {
+  frame: {
+    label: "Frame Image",
+  },
+  choice_pause: {
+    label: "Random Pause (choice)",
+  },
   set: {
     label: "Set Properties",
   },
@@ -2269,6 +2275,19 @@ function normalizeGraphNode(node, graphIndex, nodeIndex) {
     };
   }
 
+  if (node.type === "animation") {
+    return {
+      ...node,
+      title: node.title || "Transition",
+      content: "",
+      animationTransition: `${node.animationTransition || "dissolve"}`.trim() || "dissolve",
+      transitionMode: node.transitionMode === "custom" ? "custom" : "preset",
+      transitionCustom: node.transitionCustom && typeof node.transitionCustom === "object"
+        ? structuredClone(node.transitionCustom)
+        : null,
+    };
+  }
+
   if (node.type === "pause") {
     const winAction = ["none", "hide", "show", "auto"].includes(node.pauseWindowAction)
       ? node.pauseWindowAction
@@ -3361,13 +3380,24 @@ function createImageAtlStep(index, overrides = {}) {
     ? "xalign 1.0"
     : "xalign 0.5";
 
+  const rawPauses = Array.isArray(overrides.pauses)
+    ? overrides.pauses.map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0)
+    : `${overrides.duration || ""}`.split(/[,\s]+/).map((n) => Number(n)).filter((n) => Number.isFinite(n) && n > 0);
+
   return {
     id: overrides.id || `atl_step_${Date.now()}_${index}`,
     type: normalizedType,
     warper: imageAtlWarperOptions.includes(overrides.warper) ? overrides.warper : "linear",
-    duration: `${overrides.duration || ""}`.trim() || "1.0",
+    duration: normalizedType === "frame"
+      ? `${overrides.duration ?? "0.12"}`.trim()
+      : (`${overrides.duration || ""}`.trim() || "1.0"),
     properties: `${overrides.properties || overrides.target || ""}`.trim() || defaultProperties,
     expression: `${overrides.expression || ""}`.trim() || "\"images/example.png\"",
+    image: `${overrides.image || ""}`.trim(),
+    transition: overrides.transition === "dissolve" ? "dissolve" : "",
+    transitionDuration: `${overrides.transitionDuration || "0.08"}`.trim() || "0.08",
+    pauses: rawPauses.length ? rawPauses : [2.2, 3.6, 5.0],
+    repeatCount: `${overrides.repeatCount ?? ""}`.trim(),
   };
 }
 
@@ -4931,6 +4961,9 @@ function buildAudioSourcePathFromSelection(fileName, channel, currentValue = "")
 }
 
 function getAnimationNodeTransition(node) {
+  if (window.__renpyStageEngine?.buildTransitionExpression) {
+    return window.__renpyStageEngine.buildTransitionExpression(node);
+  }
   return node.animationTransition || "dissolve";
 }
 
@@ -6332,9 +6365,12 @@ function getNodeDisplay(node) {
     }
 
     if (mode !== "hide" && node.stageMotion?.mode && node.stageMotion.mode !== "none") {
+      const parallelCount = Array.isArray(node.stageMotion.parallelTracks)
+        ? node.stageMotion.parallelTracks.filter((t) => t?.enabled !== false && (t?.keyframes?.length || 0) > 0).length
+        : 0;
       const motionLabel = node.stageMotion.mode === "preset"
         ? (node.stageMotion.presetId || "preset")
-        : `${(node.stageMotion.keyframes || []).length}kf`;
+        : `${(node.stageMotion.keyframes || []).length}kf${parallelCount ? `+${parallelCount}∥` : ""}`;
       detailParts.push(`motion:${motionLabel}`);
     }
 
@@ -6363,7 +6399,12 @@ function getNodeDisplay(node) {
       parts.push(`zoom:${z}`);
     }
     if (node.stageMotion?.mode && node.stageMotion.mode !== "none") {
-      parts.push(node.stageMotion.mode === "preset" ? (node.stageMotion.presetId || "preset") : `${(node.stageMotion.keyframes || []).length}kf`);
+      const pCount = Array.isArray(node.stageMotion.parallelTracks)
+        ? node.stageMotion.parallelTracks.filter((t) => t?.enabled !== false && (t?.keyframes?.length || 0) > 0).length
+        : 0;
+      parts.push(node.stageMotion.mode === "preset"
+        ? (node.stageMotion.presetId || "preset")
+        : `${(node.stageMotion.keyframes || []).length}kf${pCount ? `+${pCount}∥` : ""}`);
     }
     return {
       typeLabel: "camera",
@@ -10088,12 +10129,43 @@ function formatImageAtlStepLines(image) {
   }
 
   return normalizeImageAtlSteps(image.atlSteps).flatMap((step) => {
+    if (step.type === "frame") {
+      const imgPath = `${step.image || "images/frame_1.png"}`.trim().replace(/^["']+|["']+$/g, "").replaceAll("\\", "/");
+      const imgLiteral = `"${imgPath.replaceAll('"', '\\"')}"`;
+      const lines = [];
+      const tDur = Number(step.transitionDuration);
+      if (step.transition === "dissolve" && Number.isFinite(tDur) && tDur > 0) {
+        const tdStr = `${Math.round(tDur * 1000) / 1000}`;
+        lines.push(`    ${imgLiteral} with Dissolve(${tdStr.includes(".") ? tdStr : `${tdStr}.0`})`);
+      } else {
+        lines.push(`    ${imgLiteral}`);
+      }
+      const durNum = Number(step.duration);
+      if (Number.isFinite(durNum) && durNum > 0) {
+        const dStr = `${Math.round(durNum * 1000) / 1000}`;
+        lines.push(`    pause ${dStr.includes(".") ? dStr : `${dStr}.0`}`);
+      }
+      return lines;
+    }
+
+    if (step.type === "choice_pause") {
+      const pauses = Array.isArray(step.pauses) && step.pauses.length ? step.pauses : [2.2, 3.6, 5.0];
+      return pauses.flatMap((p) => {
+        const pStr = `${Math.round(Number(p) * 1000) / 1000}`;
+        return [
+          "    choice:",
+          `        pause ${pStr.includes(".") ? pStr : `${pStr}.0`}`,
+        ];
+      });
+    }
+
     if (step.type === "pause") {
       return [`    pause ${step.duration || "1.0"}`];
     }
 
     if (step.type === "repeat") {
-      return ["    repeat"];
+      const cnt = Math.floor(Number(step.repeatCount));
+      return [Number.isFinite(cnt) && cnt > 0 ? `    repeat ${cnt}` : "    repeat"];
     }
 
     if (step.type === "contains") {
@@ -10149,9 +10221,16 @@ function formatImageDefinitionCode(image) {
 
   const displayableExpression = formatImageDefinitionDisplayableExpression(image);
   const lines = [`${statementPrefix} ${safeName}:`];
+  const normalizedAtlSteps = image.atlEnabled ? normalizeImageAtlSteps(image.atlSteps) : [];
+  const startsWithFrameSequence = definitionType === "static"
+    && image.atlEnabled
+    && normalizedAtlSteps.length > 0
+    && normalizedAtlSteps[0].type === "frame";
 
   if (definitionType === "static") {
-    lines.push(`    ${displayableExpression}`);
+    if (!startsWithFrameSequence) {
+      lines.push(`    ${displayableExpression}`);
+    }
   } else {
     lines.push(...formatAtlExpression("contains", displayableExpression));
   }
@@ -10600,6 +10679,51 @@ function renderImageAtlStepWarperOptions(currentWarper) {
 }
 
 function renderImageAtlStepFields(step) {
+  if (step.type === "frame") {
+    return `
+      <div class="atl-step-fields">
+        <label>
+          Image Path
+          <input
+            type="text"
+            value="${escapeHtml(step.image || "")}"
+            placeholder="images/frame_1.png"
+            data-image-atl-step-id="${escapeHtml(step.id)}"
+            data-image-atl-step-field="image"
+          />
+        </label>
+        <label>
+          Duration (s)
+          <input
+            type="text"
+            value="${escapeHtml(step.duration ?? "0.12")}"
+            placeholder="0.12"
+            data-image-atl-step-id="${escapeHtml(step.id)}"
+            data-image-atl-step-field="duration"
+          />
+        </label>
+      </div>
+    `;
+  }
+
+  if (step.type === "choice_pause") {
+    const pauseList = Array.isArray(step.pauses) && step.pauses.length ? step.pauses.join(", ") : "2.2, 3.6, 5.0";
+    return `
+      <div class="atl-step-fields">
+        <label>
+          Random Pauses (s, comma-separated)
+          <input
+            type="text"
+            value="${escapeHtml(pauseList)}"
+            placeholder="2.2, 3.6, 5.0"
+            data-image-atl-step-id="${escapeHtml(step.id)}"
+            data-image-atl-step-field="duration"
+          />
+        </label>
+      </div>
+    `;
+  }
+
   if (step.type === "pause") {
     return `
       <div class="atl-step-fields">
@@ -10699,6 +10823,7 @@ function renderImageAtlStepList(image) {
   if (!image || !image.atlEnabled) {
     imageDefinitionAtlEditorEl.classList.add("hidden");
     imageDefinitionAtlStepListEl.innerHTML = "";
+    window.__renpyStageController?.syncFrameAnimStudio?.(null);
     return;
   }
 
@@ -10706,6 +10831,7 @@ function renderImageAtlStepList(image) {
 
   const steps = normalizeImageAtlSteps(image.atlSteps);
   image.atlSteps = steps;
+  window.__renpyStageController?.syncFrameAnimStudio?.(image);
 
   if (!steps.length) {
     imageDefinitionAtlStepListEl.innerHTML = `
@@ -12805,12 +12931,14 @@ function renderInspector() {
     imageZorderFieldEl.classList.toggle("hidden", imageMode !== "show");
     renderImageNodeLive2DInspector(selectedNode);
     renderImageNodeLayeredInspector(selectedNode);
+    window.__renpyStageController?.syncInspectorStudios?.(selectedNode);
     return;
   }
 
   if (selectedIsAnimation) {
     animationNodeTypeInput.value = "Transition (with)";
-    animationNodeTransitionInput.value = getAnimationNodeTransition(selectedNode);
+    animationNodeTransitionInput.value = selectedNode.animationTransition || "dissolve";
+    window.__renpyStageController?.syncInspectorStudios?.(selectedNode);
     return;
   }
 
@@ -12821,6 +12949,7 @@ function renderInspector() {
     cameraNodeLayerInput.value = selectedNode.cameraLayer || "";
     cameraNodeAtInput.value = selectedNode.cameraAt || "";
     renderImageNodeAtOptions();
+    window.__renpyStageController?.syncInspectorStudios?.(selectedNode);
     return;
   }
 
@@ -13367,10 +13496,17 @@ function handleImageDefinitionFieldChange(event) {
 
   if (field === "atlEnabled") {
     const currentSteps = normalizeImageAtlSteps(activeImage.atlSteps);
+    const defaultStep = getImageDefinitionType(activeImage) === "static"
+      ? createImageAtlStep(1, {
+        type: "frame",
+        image: activeImage.sourcePath || "images/frame_1.png",
+        duration: "0.15",
+      })
+      : createImageAtlStep(1);
 
     updateActiveImageDefinition({
       atlEnabled: nextValue,
-      ...(nextValue && !currentSteps.length ? { atlSteps: [createImageAtlStep(1)] } : {}),
+      ...(nextValue && !currentSteps.length ? { atlSteps: [defaultStep] } : {}),
     });
     return;
   }
@@ -13414,10 +13550,12 @@ function updateActiveImageAtlStep(stepId, patch) {
       });
     }
 
-    return {
+    return createImageAtlStep(index + 1, {
       ...step,
       ...patch,
-    };
+      ...(step.type === "choice_pause" && patch.duration !== undefined ? { pauses: undefined } : {}),
+      id: step.id,
+    });
   });
 
   updateActiveImageDefinition({ atlSteps: nextSteps });
@@ -17088,6 +17226,14 @@ window.__renpyStudio = {
     render();
     saveState(`Deleted ${removable.size} block(s).`);
     return removable.size;
+  },
+  getActiveImageDefinition,
+  updateActiveImageAtlSteps(nextSteps) {
+    const image = getActiveImageDefinition();
+    if (!image) return;
+    updateActiveImageDefinition({
+      atlSteps: normalizeImageAtlSteps(nextSteps),
+    });
   },
   getHealthState: () => projectHealthState,
   getCanvasEl: () => canvasEl,

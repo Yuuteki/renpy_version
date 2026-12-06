@@ -1,19 +1,35 @@
 import assert from "node:assert/strict";
 import {
   applyDragDeltaToTransform,
+  buildCssClipPathFromCrop,
   computeSnapGuides,
   computeSpriteRect,
   convertTransformCoordMode,
+  formatRenpyCropExpr,
   formatRenpyMatrixColorExpr,
+  normalizeStageCrop,
   reanchorWithoutJump,
 } from "../../visual_editor/src/stage/stage_math.js";
 import {
   compileStageMotion,
+  createParallelTrack,
   evaluateMotionAtTime,
   formatTransformDefinitionCode,
   generateStageAtlLines,
   MOTION_PRESETS,
+  PARALLEL_TRACK_TEMPLATES,
+  sampleWarperSvgPath,
+  WARPER_LIST,
 } from "../../visual_editor/src/stage/atl_engine.js";
+import {
+  buildTransitionExpression,
+  normalizeTransitionCustom,
+  QUICK_VFX_PRESETS,
+} from "../../visual_editor/src/core/transition_builder.js";
+import {
+  buildBlinkSequenceSteps,
+  formatSingleFrameOrChoiceAtlLines,
+} from "../../visual_editor/src/stage/frame_anim_editor.js";
 import { buildStageContextSnapshot } from "../../visual_editor/src/stage/context_replay.js";
 import { StageAssetLoader } from "../../visual_editor/src/stage/asset_loader.js";
 import { formatRenpyDialogueToHtml, resolveProjectGuiTheme } from "../../visual_editor/src/stage/gui_theme_resolver.js";
@@ -348,5 +364,145 @@ assert.ok(preview.previewCode.includes('    "676767"'));
 assert.ok(!preview.previewCode.includes('"First line"'), "Upstream blocking dialogue must be skipped before warp target");
 const previewLines = preview.previewCode.split("\n");
 assert.equal(previewLines[preview.warpLine - 1], '    "676767"');
+
+// 14. Pro ATL Workbench: blur, crop cut-in, curved knot, parallel tracks, repeat N, SVG curves
+const cutinCrop = normalizeStageCrop({ x: 0, y: 0.2, w: 1, h: 0.42 });
+assert.equal(formatRenpyCropExpr(cutinCrop), "(0.0, 0.2, 1.0, 0.42)");
+assert.equal(buildCssClipPathFromCrop(cutinCrop), "inset(20% 0% 38% 0%)");
+const fxRect = computeSpriteRect({ ...t0, blur: 6.5, crop: cutinCrop }, 500, 900, 1920, 1080);
+assert.ok(fxRect.cssFilter.includes("blur(6.5px)"), fxRect.cssFilter);
+assert.equal(fxRect.cssClipPath, "inset(20% 0% 38% 0%)");
+
+for (const w of WARPER_LIST) {
+  const d = sampleWarperSvgPath(w, 64, 34, 4, 16);
+  assert.ok(d.startsWith("M ") && d.includes(" L "), `SVG path invalid for ${w}: ${d}`);
+}
+
+const proMotion = {
+  mode: "keyframes",
+  repeat: false,
+  repeatCount: 3,
+  keyframes: [
+    {
+      id: "pk1",
+      duration: 0.6,
+      warper: "easeout_back",
+      pauseBefore: 0,
+      knot: { x: 0.35, y: 0.55 },
+      props: { xpos: 0.75, ypos: 0.95, xzoom: 1.15, yzoom: 0.9, blur: 4.5, crop: cutinCrop },
+    },
+    {
+      id: "pk2",
+      duration: 0.4,
+      warper: "ease",
+      pauseBefore: 0,
+      props: { xpos: 0.5, ypos: 1.0, xzoom: 1, yzoom: 1, blur: 0, crop: null },
+    },
+  ],
+  parallelTracks: [
+    createParallelTrack(0, PARALLEL_TRACK_TEMPLATES[0].build(t0)),
+  ],
+};
+const proLines = generateStageAtlLines({ ...t0, blur: 2, crop: cutinCrop }, proMotion);
+const proJoined = proLines.join("\n");
+assert.ok(proJoined.includes("parallel:"), proJoined);
+assert.ok(proJoined.includes("pos (0.75, 0.95) knot (0.35, 0.55)"), proJoined);
+assert.ok(proJoined.includes("blur 4.5"), proJoined);
+assert.ok(proJoined.includes("crop (0.0, 0.2, 1.0, 0.42)"), proJoined);
+assert.ok(proJoined.includes("crop (0.0, 0.0, 1.0, 1.0)"), proJoined);
+assert.ok(proJoined.includes("repeat 3"), proJoined);
+
+const proCompiled = compileStageMotion(proMotion, t0);
+const proArc = evaluateMotionAtTime(proCompiled, t0, 0.12);
+assert.ok(proArc.ypos < 0.88, `Expected curved knot arc to lift ypos above straight line at t=0.12: ${proArc.ypos}`);
+assert.ok(proArc.blur > 0, `Expected blur interpolation > 0, got ${proArc.blur}`);
+assert.notEqual(proArc.yoffset, 0, "Expected parallel hover_bob track to modulate yoffset");
+
+const linearArcCompiled = compileStageMotion({
+  mode: "keyframes",
+  keyframes: [{ id: "la", duration: 1.0, warper: "linear", pauseBefore: 0, knot: { x: 0.5, y: 0.4 }, props: { xpos: 0.8, ypos: 1.0 } }],
+}, t0);
+const linearMid = evaluateMotionAtTime(linearArcCompiled, t0, 0.5);
+assert.ok(Math.abs(linearMid.ypos - 0.7) < 0.001, `Exact quadratic Bezier midpoint expected 0.7, got ${linearMid.ypos}`);
+
+// 15. Module B: Custom Transition & Screen VFX Builder
+assert.equal(buildTransitionExpression({ animationTransition: "dissolve" }), "dissolve");
+assert.equal(
+  buildTransitionExpression({
+    transitionMode: "custom",
+    transitionCustom: { type: "Fade", outTime: 0.1, holdTime: 0.05, inTime: 0.35, color: "#ffffff" },
+  }),
+  'Fade(0.1, 0.05, 0.35, color="#ffffff")',
+);
+assert.equal(
+  buildTransitionExpression({
+    transitionMode: "custom",
+    transitionCustom: { type: "CropMove", duration: 0.7, mode: "irisout" },
+  }),
+  'CropMove(0.7, "irisout")',
+);
+assert.equal(
+  buildTransitionExpression({
+    transitionMode: "custom",
+    transitionCustom: { type: "PushMove", duration: 0.5, pushMode: "pushleft" },
+  }),
+  'PushMove(0.5, "pushleft")',
+);
+assert.equal(
+  buildTransitionExpression({
+    transitionMode: "custom",
+    transitionCustom: { type: "Pixellate", duration: 0.6, steps: 6 },
+  }),
+  "Pixellate(0.6, 6)",
+);
+assert.equal(
+  buildTransitionExpression({
+    transitionMode: "custom",
+    transitionCustom: { type: "ImageDissolve", maskImage: "images/mask.png", duration: 0.8, ramplen: 24, reverse: true },
+  }),
+  'ImageDissolve("images/mask.png", 0.8, ramplen=24, reverse=True)',
+);
+assert.equal(
+  buildTransitionExpression({
+    transitionMode: "custom",
+    transitionCustom: { type: "ImageDissolve", maskImage: "", duration: 0.8 },
+  }),
+  "Dissolve(0.8)",
+);
+assert.equal(
+  buildTransitionExpression({
+    transitionMode: "custom",
+    transitionCustom: { type: "MoveTransition", duration: 0.45 },
+  }),
+  "MoveTransition(0.45)",
+);
+assert.ok(QUICK_VFX_PRESETS.length >= 6);
+assert.equal(normalizeTransitionCustom({ color: "bad" }).color, "#000000");
+
+// 16. Module C: Visual Frame-Sequence & Blink Studio
+const blinkSteps = buildBlinkSequenceSteps({
+  openImage: "images/hero_open.png",
+  halfImage: "images/hero_half.png",
+  closedImage: "images/hero_closed.png",
+  minPause: 2.0,
+  midPause: 3.5,
+  maxPause: 5.0,
+});
+assert.equal(blinkSteps.length, 6);
+assert.equal(blinkSteps[1].type, "choice_pause");
+const blinkAtl = blinkSteps.flatMap((s) => (s.type === "repeat" ? ["    repeat"] : formatSingleFrameOrChoiceAtlLines(s))).join("\n");
+assert.ok(blinkAtl.includes('"images/hero_open.png"'), blinkAtl);
+assert.ok(blinkAtl.includes("choice:\n        pause 2.0"), blinkAtl);
+assert.ok(blinkAtl.includes('"images/hero_closed.png"'), blinkAtl);
+assert.ok(blinkAtl.includes("    repeat"), blinkAtl);
+
+const crossfadeAtl = formatSingleFrameOrChoiceAtlLines({
+  type: "frame",
+  image: "images/fire_2.png",
+  duration: "0.12",
+  transition: "dissolve",
+  transitionDuration: "0.08",
+}).join("\n");
+assert.equal(crossfadeAtl, '    "images/fire_2.png" with Dissolve(0.08)\n    pause 0.12');
 
 console.log("ALL_STAGE_ESM_TESTS_PASSED");

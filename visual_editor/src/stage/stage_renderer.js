@@ -58,10 +58,12 @@ export class StageViewport {
     this.showSafeZone = options.showSafeZone !== false;
     this.showGrid = Boolean(options.showGrid);
     this.showMotionPath = Boolean(options.showMotionPath);
+    this.showOnionSkin = Boolean(options.showOnionSkin);
     this.onTransformChange = options.onTransformChange || null;
     this.onTransformCommit = options.onTransformCommit || null;
     this.onSelectSprite = options.onSelectSprite || null;
     this.onBubbleAreaChange = options.onBubbleAreaChange || null;
+    this.onMotionKnotChange = options.onMotionKnotChange || null;
     this.onPlaybackTick = options.onPlaybackTick || null;
     this.onPlaybackEnd = options.onPlaybackEnd || null;
     this.onNaturalDimensionsUpdated = options.onNaturalDimensionsUpdated || null;
@@ -80,6 +82,7 @@ export class StageViewport {
     this.playbackStartMs = 0;
     this.playbackPayload = null;
     this.motionPathData = null;
+    this.onionSkinData = null;
 
     this._buildDom();
     this._bindEvents();
@@ -102,10 +105,14 @@ export class StageViewport {
     this.bgLayerEl = document.createElement("div");
     this.bgLayerEl.className = "ve-stage-bg-layer";
 
+    this.onionLayerEl = document.createElement("div");
+    this.onionLayerEl.className = "ve-stage-onion-layer";
+
     this.spritesLayerEl = document.createElement("div");
     this.spritesLayerEl.className = "ve-stage-sprites-layer";
 
     this.cameraEl.appendChild(this.bgLayerEl);
+    this.cameraEl.appendChild(this.onionLayerEl);
     this.cameraEl.appendChild(this.spritesLayerEl);
 
     this.gridLayerEl = document.createElement("div");
@@ -167,17 +174,24 @@ export class StageViewport {
     window.removeEventListener("visual-editor-stage-font-loaded", this._onFontLoaded);
   }
 
-  setOptions({ showSafeZone, showGrid, showMotionPath } = {}) {
+  setOptions({ showSafeZone, showGrid, showMotionPath, showOnionSkin } = {}) {
     if (showSafeZone !== undefined) this.showSafeZone = Boolean(showSafeZone);
     if (showGrid !== undefined) this.showGrid = Boolean(showGrid);
     if (showMotionPath !== undefined) this.showMotionPath = Boolean(showMotionPath);
+    if (showOnionSkin !== undefined) this.showOnionSkin = Boolean(showOnionSkin);
     this._renderDialogueAndMenu();
+    this._renderOnionSkin();
     this._renderOverlays();
   }
 
   setMotionPath(pathData) {
     this.motionPathData = pathData || null;
     this._renderOverlays();
+  }
+
+  setOnionSkin(data) {
+    this.onionSkinData = data || null;
+    this._renderOnionSkin();
   }
 
   updateScale() {
@@ -356,8 +370,29 @@ export class StageViewport {
 
     this._renderDialogueAndMenu();
     this._applyLiveTransforms();
+    this._renderOnionSkin();
     this._renderHandles();
     this._renderOverlays();
+  }
+
+  _renderOnionSkin() {
+    if (!this.onionLayerEl) return;
+    this.onionLayerEl.innerHTML = "";
+    if (!this.showOnionSkin || !this.onionSkinData || !this.onionSkinData.item || !Array.isArray(this.onionSkinData.ghosts)) {
+      return;
+    }
+    const { item, ghosts } = this.onionSkinData;
+    const eff = getEffectiveNaturalSize(item, this.stageW, this.stageH);
+    ghosts.forEach((ghost) => {
+      if (!ghost?.pose) return;
+      const el = document.createElement("div");
+      el.className = `ve-stage-sprite ve-stage-onion-ghost ve-onion-${ghost.kind || "prev"}`;
+      el.appendChild(this._buildMediaElement(item, { isBackground: item.key === "__background__" }));
+      const rect = computeSpriteRect(ghost.pose, eff.w, eff.h, this.stageW, this.stageH);
+      this._applyRectToElement(el, rect, ghost.pose, 1, eff);
+      el.style.opacity = `${Math.max(0.08, Math.min(0.42, (rect.alpha || 1) * (ghost.opacity ?? 0.3)))}`;
+      this.onionLayerEl.appendChild(el);
+    });
   }
 
   _renderDialogueAndMenu() {
@@ -622,6 +657,7 @@ export class StageViewport {
     }
     el.style.transform = transforms.join(" ");
     el.style.filter = rect.cssFilter;
+    el.style.clipPath = rect.cssClipPath || "none";
 
     const tintOverlay = el.querySelector(".ve-stage-tint-overlay");
     if (tintOverlay) {
@@ -719,7 +755,33 @@ export class StageViewport {
     this.gridLayerEl.classList.toggle("hidden", !this.showGrid);
 
     const parts = [];
-    if (this.showMotionPath && this.motionPathData?.points?.length >= 2) {
+    const knotHandles = [];
+    if (this.showMotionPath && this.motionPathData?.segments?.length) {
+      this.motionPathData.segments.forEach((seg, sIdx) => {
+        const p0 = seg.from;
+        const p1 = seg.to;
+        if (!p0 || !p1) return;
+        const k = seg.knot;
+        const d = k
+          ? `M ${p0.x} ${p0.y} Q ${k.x} ${k.y} ${p1.x} ${p1.y}`
+          : `M ${p0.x} ${p0.y} L ${p1.x} ${p1.y}`;
+        parts.push(`<path class="ve-stage-motion-path ${seg.active ? "is-active" : ""}" d="${d}" />`);
+        if (k) {
+          parts.push(`<line class="ve-stage-knot-guide" x1="${p0.x}" y1="${p0.y}" x2="${k.x}" y2="${k.y}" />`);
+          parts.push(`<line class="ve-stage-knot-guide" x1="${p1.x}" y1="${p1.y}" x2="${k.x}" y2="${k.y}" />`);
+        }
+        if (this.interactive && this.onMotionKnotChange && seg.keyframeIndex >= 0) {
+          const hx = k ? k.x : (p0.x + p1.x) * 0.5;
+          const hy = k ? k.y : (p0.y + p1.y) * 0.5;
+          knotHandles.push({ x: hx, y: hy, keyframeIndex: seg.keyframeIndex, hasKnot: Boolean(k), segIndex: sIdx });
+        }
+      });
+      (this.motionPathData.points || []).forEach((p, idx) => {
+        const isAct = idx === this.motionPathData.activeIndex;
+        const cls = isAct ? "ve-stage-motion-dot is-active" : "ve-stage-motion-dot";
+        parts.push(`<circle class="${cls}" cx="${p.x}" cy="${p.y}" r="${isAct ? 12 : 8}" />`);
+      });
+    } else if (this.showMotionPath && this.motionPathData?.points?.length >= 2) {
       const pts = this.motionPathData.points;
       const d = pts.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
       parts.push(`<path class="ve-stage-motion-path" d="${d}" />`);
@@ -740,6 +802,47 @@ export class StageViewport {
     });
 
     this.overlaySvg.innerHTML = parts.join("");
+
+    // Render interactive curve knot handles in handlesLayerEl so they receive pointer events cleanly
+    this.handlesLayerEl.querySelectorAll(".ve-stage-knot-handle").forEach((el) => el.remove());
+    const inv = 1 / Math.max(0.15, this.fitScale);
+    knotHandles.forEach((kh) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `ve-stage-knot-handle ${kh.hasKnot ? "is-curved" : ""}`;
+      btn.style.left = `${kh.x}px`;
+      btn.style.top = `${kh.y}px`;
+      btn.style.setProperty("--handle-inv", `${inv}`);
+      btn.title = kh.hasKnot ? "Drag arc handle (Double-click to straighten)" : "Drag to curve motion path (Ren'Py knot)";
+      btn.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        e.preventDefault();
+        const startClientX = e.clientX;
+        const startClientY = e.clientY;
+        const origX = kh.x;
+        const origY = kh.y;
+        let lastPt = { stageX: origX, stageY: origY };
+        const onMove = (ev) => {
+          const dx = (ev.clientX - startClientX) / Math.max(0.05, this.fitScale);
+          const dy = (ev.clientY - startClientY) / Math.max(0.05, this.fitScale);
+          lastPt = { stageX: Math.round(origX + dx), stageY: Math.round(origY + dy) };
+          this.onMotionKnotChange?.(kh.keyframeIndex, lastPt, false);
+        };
+        const onUp = () => {
+          window.removeEventListener("pointermove", onMove);
+          window.removeEventListener("pointerup", onUp);
+          this.onMotionKnotChange?.(kh.keyframeIndex, lastPt, true);
+        };
+        window.addEventListener("pointermove", onMove);
+        window.addEventListener("pointerup", onUp);
+      });
+      btn.addEventListener("dblclick", (e) => {
+        e.stopPropagation();
+        this.onMotionKnotChange?.(kh.keyframeIndex, null, true);
+      });
+      this.handlesLayerEl.appendChild(btn);
+    });
   }
 
   _bindBubbleDrag(bubbleEl, nodeId, initialArea) {
@@ -895,26 +998,38 @@ export class StageViewport {
   }
 
   playMotion(targetKey, compiled, baseTransform, { startTime = 0 } = {}) {
+    return this.playChoreography([{ targetKey, compiled, baseTransform }], { startTime });
+  }
+
+  playChoreography(actorPayloads = [], { startTime = 0 } = {}) {
     this.stopPlayback();
-    if (!compiled || !compiled.segments.length || compiled.totalDuration <= 0) {
+    const activeActors = (actorPayloads || []).filter(
+      (a) => a && a.compiled && ((a.compiled.segments?.length || 0) > 0 || (a.compiled.parallelTracks?.length || 0) > 0) && a.compiled.totalDuration > 0,
+    );
+    if (!activeActors.length) {
       return false;
     }
 
+    const totalDuration = Math.max(...activeActors.map((a) => a.compiled.totalDuration));
+    const anyInfinite = activeActors.some((a) => a.compiled.repeat);
+
     this.playbackRunning = true;
-    this.playbackPayload = { targetKey, compiled, baseTransform };
+    this.playbackPayload = { actors: activeActors, totalDuration, anyInfinite };
     this.playbackStartMs = performance.now() - startTime * 1000;
 
     const tick = (nowMs) => {
       if (!this.playbackRunning || !this.playbackPayload) return;
       const elapsed = (nowMs - this.playbackStartMs) / 1000;
-      const { targetKey: key, compiled: comp, baseTransform: base } = this.playbackPayload;
-      const pose = evaluateMotionAtTime(comp, base, elapsed);
-      this.activeOverrides.set(key, pose);
+      const { actors, totalDuration: maxDur, anyInfinite: loop } = this.playbackPayload;
+      actors.forEach((actor) => {
+        const pose = evaluateMotionAtTime(actor.compiled, actor.baseTransform, elapsed);
+        this.activeOverrides.set(actor.targetKey, pose);
+      });
       this._applyLiveTransforms();
       this._renderHandles();
-      this.onPlaybackTick?.(comp.repeat ? (elapsed % comp.totalDuration) : Math.min(elapsed, comp.totalDuration), comp.totalDuration);
+      this.onPlaybackTick?.(loop ? (elapsed % maxDur) : Math.min(elapsed, maxDur), maxDur);
 
-      if (!comp.repeat && elapsed >= comp.totalDuration) {
+      if (!loop && elapsed >= maxDur) {
         this.playbackRunning = false;
         this.playbackRaf = 0;
         this.onPlaybackEnd?.();
@@ -928,10 +1043,16 @@ export class StageViewport {
   }
 
   scrubMotion(targetKey, compiled, baseTransform, timeSec) {
+    this.scrubChoreography([{ targetKey, compiled, baseTransform }], timeSec);
+  }
+
+  scrubChoreography(actorPayloads = [], timeSec = 0) {
     this.stopPlayback();
-    if (!compiled) return;
-    const pose = evaluateMotionAtTime(compiled, baseTransform, timeSec);
-    this.activeOverrides.set(targetKey, pose);
+    (actorPayloads || []).forEach((actor) => {
+      if (!actor?.compiled) return;
+      const pose = evaluateMotionAtTime(actor.compiled, actor.baseTransform, timeSec);
+      this.activeOverrides.set(actor.targetKey, pose);
+    });
     this._applyLiveTransforms();
     this._renderHandles();
   }

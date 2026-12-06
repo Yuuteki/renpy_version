@@ -1977,7 +1977,7 @@
       "image-mask": "遮罩",
       "image-mask-channel": "遮罩通道",
       "image-start-image": "起始图片",
-      "image-animation-atl": "动画 / ALT",
+      "image-animation-atl": "动画 / ATL",
       "image-atl-enabled": "启用 ATL",
       "image-generated-code": "生成的代码",
       "image-timeline": "时间轴",

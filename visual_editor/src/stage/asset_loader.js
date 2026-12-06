@@ -160,6 +160,17 @@ export class StageAssetLoader {
     };
   }
 
+  getImagePaths() {
+    return (this.images || []).map((img) => this.normalizeRelPath(img?.path)).filter(Boolean);
+  }
+
+  resolveImageUrl(rawPath) {
+    const clean = this.normalizeRelPath(rawPath);
+    if (!clean) return "";
+    const meta = this.findImageMeta(clean);
+    return this.buildProjectFileUrl(meta?.path || clean);
+  }
+
   findImageMeta(rawPath) {
     const norm = this.normalizeRelPath(rawPath).toLowerCase();
     if (!norm) return null;

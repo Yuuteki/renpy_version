@@ -3,11 +3,14 @@
 import {
   clamp,
   formatRenpyCoordLiteral,
+  formatRenpyCropExpr,
   formatRenpyFloatLiteral,
   formatRenpyMatrixColorExpr,
   hexToRgb,
+  isNeutralCrop,
   isNeutralMatrixColor,
   normalizeMatrixColor,
+  normalizeStageCrop,
   normalizeStageTransform,
   rgbToHex,
   roundFloat,
@@ -509,19 +512,175 @@ export function getMotionPresetById(presetId) {
   return MOTION_PRESETS.find((preset) => preset.id === presetId) || null;
 }
 
+export function sampleWarperSvgPath(warperName, width = 64, height = 34, pad = 4, steps = 20) {
+  const innerW = Math.max(4, width - pad * 2);
+  const innerH = Math.max(4, height - pad * 2);
+  const pts = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const v = evaluateWarper(warperName, t);
+    const x = roundFloat(pad + t * innerW, 2);
+    const y = roundFloat(height - pad - clamp(v, -0.35, 1.35) * innerH, 2);
+    pts.push(`${i === 0 ? "M" : "L"} ${x} ${y}`);
+  }
+  return pts.join(" ");
+}
+
+export const PARALLEL_TRACK_TEMPLATES = Object.freeze([
+  {
+    id: "hover_bob",
+    group: "position",
+    label: "Hover / Breathing Bob",
+    labelZh: "悬浮上下呼吸",
+    labelZhTw: "懸浮上下呼吸",
+    labelJa: "上下の浮遊・呼吸",
+    build(rawBase) {
+      const base = normalizeStageTransform(rawBase);
+      return {
+        name: "Hover Bob",
+        group: "position",
+        repeat: true,
+        repeatCount: 0,
+        keyframes: [
+          createKeyframe(0, { duration: 0.75, warper: "ease", props: { yoffset: base.yoffset - 14 } }),
+          createKeyframe(1, { duration: 0.75, warper: "ease", props: { yoffset: base.yoffset } }),
+        ],
+      };
+    },
+  },
+  {
+    id: "pulse_scale",
+    group: "scale",
+    label: "Breathing Pulse (Zoom)",
+    labelZh: "呼吸微缩放",
+    labelZhTw: "呼吸微縮放",
+    labelJa: "呼吸ズーム脈動",
+    build(rawBase) {
+      const base = normalizeStageTransform(rawBase);
+      return {
+        name: "Breathing Pulse",
+        group: "scale",
+        repeat: true,
+        repeatCount: 0,
+        keyframes: [
+          createKeyframe(0, { duration: 0.9, warper: "ease", props: { yzoom: roundFloat(base.yzoom * 1.028, 3) } }),
+          createKeyframe(1, { duration: 0.9, warper: "ease", props: { yzoom: base.yzoom } }),
+        ],
+      };
+    },
+  },
+  {
+    id: "gentle_sway",
+    group: "rotate",
+    label: "Gentle Sway (Rotate)",
+    labelZh: "轻柔左右摇摆",
+    labelZhTw: "輕柔左右搖擺",
+    labelJa: "ゆったり揺れ回転",
+    build(rawBase) {
+      const base = normalizeStageTransform(rawBase);
+      return {
+        name: "Gentle Sway",
+        group: "rotate",
+        repeat: true,
+        repeatCount: 0,
+        keyframes: [
+          createKeyframe(0, { duration: 0.9, warper: "ease", props: { rotate: roundFloat(base.rotate - 2.5, 2) } }),
+          createKeyframe(1, { duration: 0.9, warper: "ease", props: { rotate: roundFloat(base.rotate + 2.5, 2) } }),
+          createKeyframe(2, { duration: 0.9, warper: "ease", props: { rotate: base.rotate } }),
+        ],
+      };
+    },
+  },
+  {
+    id: "fade_in_parallel",
+    group: "alpha",
+    label: "Parallel Fade In",
+    labelZh: "并行渐显淡入",
+    labelZhTw: "並行漸顯淡入",
+    labelJa: "並列フェードイン",
+    build(rawBase) {
+      const base = normalizeStageTransform(rawBase);
+      return {
+        name: "Fade In",
+        group: "alpha",
+        repeat: false,
+        repeatCount: 0,
+        keyframes: [
+          createKeyframe(0, { duration: 0, warper: "linear", props: { alpha: 0 } }),
+          createKeyframe(1, { duration: 0.55, warper: "easeout", props: { alpha: base.alpha } }),
+        ],
+      };
+    },
+  },
+  {
+    id: "focus_blur_clear",
+    group: "fx",
+    label: "Defocus -> Sharp Focus (Blur)",
+    labelZh: "景深失焦转清晰",
+    labelZhTw: "景深失焦轉清晰",
+    labelJa: "ピンボケ→ピント合焦",
+    build() {
+      return {
+        name: "Focus Pull",
+        group: "fx",
+        repeat: false,
+        repeatCount: 0,
+        keyframes: [
+          createKeyframe(0, { duration: 0, warper: "linear", props: { blur: 16 } }),
+          createKeyframe(1, { duration: 0.7, warper: "easeout_cubic", props: { blur: 0 } }),
+        ],
+      };
+    },
+  },
+  {
+    id: "cutin_reveal",
+    group: "fx",
+    label: "Cut-In Strip Reveal (Crop)",
+    labelZh: "立绘特写条展开 (Cut-in)",
+    labelZhTw: "立繪特寫條展開 (Cut-in)",
+    labelJa: "カットイン帯展開 (Crop)",
+    build() {
+      return {
+        name: "Cut-In Strip",
+        group: "fx",
+        repeat: false,
+        repeatCount: 0,
+        keyframes: [
+          createKeyframe(0, { duration: 0, warper: "linear", props: { crop: { x: 0, y: 0.34, w: 1, h: 0.06 } } }),
+          createKeyframe(1, { duration: 0.32, warper: "easeout_cubic", props: { crop: { x: 0, y: 0.14, w: 1, h: 0.42 } } }),
+        ],
+      };
+    },
+  },
+]);
+
 export function createKeyframe(index = 0, overrides = {}) {
+  const knot = normalizeKnot(overrides.knot);
   return {
     id: overrides.id || `kf_${Date.now()}_${index}`,
     duration: roundFloat(Math.max(0, toFiniteNumber(overrides.duration, index === 0 ? 0 : 0.45)), 3),
     warper: WARPER_LIST.includes(overrides.warper) ? overrides.warper : "easeout_quad",
     pauseBefore: roundFloat(Math.max(0, toFiniteNumber(overrides.pauseBefore, 0)), 3),
+    knot,
     props: normalizeKeyframeProps(overrides.props),
   };
 }
 
+export function normalizeKnot(rawKnot = null) {
+  if (!rawKnot || typeof rawKnot !== "object") {
+    return null;
+  }
+  const x = Number(rawKnot.x);
+  const y = Number(rawKnot.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return null;
+  }
+  return { x: roundFloat(x, 4), y: roundFloat(y, 4) };
+}
+
 const KEYFRAME_NUMERIC_KEYS = [
   "xpos", "ypos", "xanchor", "yanchor", "xoffset", "yoffset",
-  "zoom", "xzoom", "yzoom", "rotate", "alpha", "zpos",
+  "zoom", "xzoom", "yzoom", "rotate", "alpha", "zpos", "blur",
 ];
 
 export function normalizeKeyframeProps(rawProps = null) {
@@ -535,14 +694,33 @@ export function normalizeKeyframeProps(rawProps = null) {
       if (Number.isFinite(val)) {
         out[key] = (key === "xoffset" || key === "yoffset" || key === "zpos")
           ? Math.round(val)
-          : roundFloat(val, 3);
+          : roundFloat(val, key === "blur" ? 1 : 3);
       }
     }
   });
   if (rawProps.matrixcolor && typeof rawProps.matrixcolor === "object") {
     out.matrixcolor = normalizeMatrixColor(rawProps.matrixcolor);
   }
+  if (rawProps.crop !== undefined) {
+    out.crop = rawProps.crop === null ? null : normalizeStageCrop(rawProps.crop);
+  }
   return out;
+}
+
+export function createParallelTrack(index = 0, overrides = {}) {
+  const kfs = Array.isArray(overrides.keyframes)
+    ? overrides.keyframes.map((kf, idx) => createKeyframe(idx, kf))
+    : [];
+  const rawRepeatCount = Math.max(0, Math.round(toFiniteNumber(overrides.repeatCount, 0)));
+  return {
+    id: overrides.id || `trk_${Date.now()}_${index}`,
+    name: `${overrides.name || `Track ${index + 1}`}`.trim(),
+    group: `${overrides.group || "all"}`,
+    enabled: overrides.enabled !== false,
+    repeat: Boolean(overrides.repeat),
+    repeatCount: overrides.repeat ? 0 : rawRepeatCount,
+    keyframes: kfs,
+  };
 }
 
 export function normalizeStageMotion(raw = null) {
@@ -557,7 +735,9 @@ export function normalizeStageMotion(raw = null) {
       presetWarper: "easeout_quad",
       startFromCurrent: false,
       repeat: false,
+      repeatCount: 0,
       keyframes: [],
+      parallelTracks: [],
     };
   }
   const mode = ["none", "preset", "keyframes"].includes(raw.mode) ? raw.mode : "none";
@@ -565,6 +745,11 @@ export function normalizeStageMotion(raw = null) {
   const keyframes = Array.isArray(raw.keyframes)
     ? raw.keyframes.map((kf, idx) => createKeyframe(idx, kf))
     : [];
+  const parallelTracks = Array.isArray(raw.parallelTracks)
+    ? raw.parallelTracks.map((trk, idx) => createParallelTrack(idx, trk))
+    : [];
+  const repeat = Boolean(raw.repeat);
+  const repeatCount = repeat ? 0 : Math.max(0, Math.round(toFiniteNumber(raw.repeatCount, 0)));
 
   return {
     mode,
@@ -575,46 +760,24 @@ export function normalizeStageMotion(raw = null) {
     presetIntensity: roundFloat(clamp(toFiniteNumber(raw.presetIntensity, 1.0), 0.1, 3.0), 2),
     presetWarper: WARPER_LIST.includes(raw.presetWarper) ? raw.presetWarper : "easeout_quad",
     startFromCurrent: Boolean(raw.startFromCurrent),
-    repeat: Boolean(raw.repeat),
+    repeat,
+    repeatCount,
     keyframes,
+    parallelTracks,
   };
 }
 
-/**
- * Compile a StageMotion (preset or custom keyframes) into concrete sequential segments.
- */
-export function compileStageMotion(rawMotion, rawBaseTransform) {
-  const motion = normalizeStageMotion(rawMotion);
-  const base = normalizeStageTransform(rawBaseTransform);
-
-  let effectiveKeyframes = [];
-  let startFromCurrent = motion.startFromCurrent;
-  let repeat = motion.repeat;
-
-  if (motion.mode === "preset" && motion.presetId) {
-    const preset = getMotionPresetById(motion.presetId);
-    if (preset) {
-      const built = preset.build(base, {
-        duration: motion.presetDuration || preset.defaultDuration,
-        intensity: motion.presetIntensity || 1,
-        warper: motion.presetWarper || preset.defaultWarper,
-      });
-      effectiveKeyframes = built.keyframes.map((kf, idx) => createKeyframe(idx, kf));
-      startFromCurrent = built.startFromCurrent;
-      repeat = motion.repeat || built.repeat;
-    }
-  } else if (motion.mode === "keyframes") {
-    effectiveKeyframes = motion.keyframes;
-  }
-
+function compileKeyframeSequence(keyframes, base) {
   let current = {
     ...base,
+    crop: base.crop ? { ...base.crop } : null,
     matrixcolor: { ...base.matrixcolor },
   };
   let cursor = 0;
   const segments = [];
+  const touchedKeys = new Set();
 
-  effectiveKeyframes.forEach((kf, idx) => {
+  (keyframes || []).forEach((kf, idx) => {
     const pauseBefore = Math.max(0, toFiniteNumber(kf.pauseBefore, 0));
     if (pauseBefore > 0) {
       segments.push({
@@ -624,16 +787,26 @@ export function compileStageMotion(rawMotion, rawBaseTransform) {
         endTime: cursor + pauseBefore,
         duration: pauseBefore,
         warper: "linear",
-        from: { ...current, matrixcolor: { ...current.matrixcolor } },
-        to: { ...current, matrixcolor: { ...current.matrixcolor } },
+        knot: null,
+        from: { ...current, crop: current.crop ? { ...current.crop } : null, matrixcolor: { ...current.matrixcolor } },
+        to: { ...current, crop: current.crop ? { ...current.crop } : null, matrixcolor: { ...current.matrixcolor } },
       });
       cursor += pauseBefore;
     }
 
-    const fromState = { ...current, matrixcolor: { ...current.matrixcolor } };
+    const fromState = {
+      ...current,
+      crop: current.crop ? { ...current.crop } : null,
+      matrixcolor: { ...current.matrixcolor },
+    };
+    Object.keys(kf.props || {}).forEach((k) => touchedKeys.add(k));
+
     const toState = {
       ...current,
       ...kf.props,
+      crop: kf.props.crop !== undefined
+        ? (kf.props.crop ? { ...kf.props.crop } : null)
+        : (current.crop ? { ...current.crop } : null),
       matrixcolor: kf.props.matrixcolor
         ? normalizeMatrixColor(kf.props.matrixcolor)
         : { ...current.matrixcolor },
@@ -647,6 +820,7 @@ export function compileStageMotion(rawMotion, rawBaseTransform) {
       endTime: cursor + duration,
       duration,
       warper: kf.warper || "easeout_quad",
+      knot: normalizeKnot(kf.knot),
       from: fromState,
       to: toState,
       props: kf.props,
@@ -656,18 +830,104 @@ export function compileStageMotion(rawMotion, rawBaseTransform) {
   });
 
   return {
-    mode: motion.mode,
-    startFromCurrent,
-    repeat,
-    keyframes: effectiveKeyframes,
     segments,
     totalDuration: roundFloat(cursor, 4),
     finalState: current,
+    touchedKeys: Array.from(touchedKeys),
+  };
+}
+
+/**
+ * Compile a StageMotion (preset or custom keyframes + parallel tracks) into concrete sequential segments.
+ */
+export function compileStageMotion(rawMotion, rawBaseTransform) {
+  const motion = normalizeStageMotion(rawMotion);
+  const base = normalizeStageTransform(rawBaseTransform);
+
+  let effectiveKeyframes = [];
+  let startFromCurrent = motion.startFromCurrent;
+  let repeat = motion.repeat;
+  let repeatCount = motion.repeatCount;
+
+  if (motion.mode === "preset" && motion.presetId) {
+    const preset = getMotionPresetById(motion.presetId);
+    if (preset) {
+      const built = preset.build(base, {
+        duration: motion.presetDuration || preset.defaultDuration,
+        intensity: motion.presetIntensity || 1,
+        warper: motion.presetWarper || preset.defaultWarper,
+      });
+      effectiveKeyframes = built.keyframes.map((kf, idx) => createKeyframe(idx, kf));
+      startFromCurrent = built.startFromCurrent;
+      repeat = motion.repeat || built.repeat;
+      if (repeat) repeatCount = 0;
+    }
+  } else if (motion.mode === "keyframes") {
+    effectiveKeyframes = motion.keyframes;
+  }
+
+  const mainSeq = compileKeyframeSequence(effectiveKeyframes, base);
+  const compiledTracks = (motion.mode === "keyframes" ? motion.parallelTracks : [])
+    .filter((trk) => trk.enabled && trk.keyframes.length > 0)
+    .map((trk) => {
+      const seq = compileKeyframeSequence(trk.keyframes, base);
+      const effectiveDur = trk.repeatCount > 0 ? roundFloat(seq.totalDuration * trk.repeatCount, 4) : seq.totalDuration;
+      return {
+        id: trk.id,
+        name: trk.name,
+        group: trk.group,
+        repeat: trk.repeat,
+        repeatCount: trk.repeatCount,
+        keyframes: trk.keyframes,
+        segments: seq.segments,
+        cycleDuration: seq.totalDuration,
+        totalDuration: effectiveDur,
+        finalState: seq.finalState,
+        touchedKeys: seq.touchedKeys,
+      };
+    });
+
+  const mainEffectiveDur = repeatCount > 0 ? roundFloat(mainSeq.totalDuration * repeatCount, 4) : mainSeq.totalDuration;
+  const maxDur = Math.max(
+    mainEffectiveDur,
+    ...compiledTracks.map((t) => t.totalDuration || 0),
+  );
+  const anyInfinite = repeat || compiledTracks.some((t) => t.repeat);
+
+  return {
+    mode: motion.mode,
+    startFromCurrent,
+    repeat: anyInfinite,
+    mainRepeat: repeat,
+    repeatCount,
+    keyframes: effectiveKeyframes,
+    segments: mainSeq.segments,
+    cycleDuration: mainSeq.totalDuration,
+    totalDuration: roundFloat(maxDur, 4),
+    finalState: mainSeq.finalState,
+    parallelTracks: compiledTracks,
   };
 }
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
+}
+
+function quadBezier(p0, k, p1, t) {
+  const u = 1 - t;
+  return u * u * p0 + 2 * u * t * k + t * t * p1;
+}
+
+function lerpCrop(fromCrop, toCrop, t) {
+  if (!fromCrop && !toCrop) return null;
+  const a = fromCrop || { x: 0, y: 0, w: 1, h: 1 };
+  const b = toCrop || { x: 0, y: 0, w: 1, h: 1 };
+  return normalizeStageCrop({
+    x: lerp(a.x, b.x, t),
+    y: lerp(a.y, b.y, t),
+    w: lerp(a.w, b.w, t),
+    h: lerp(a.h, b.h, t),
+  });
 }
 
 function lerpMatrixColor(fromMc, toMc, t) {
@@ -684,21 +944,25 @@ function lerpMatrixColor(fromMc, toMc, t) {
   };
 }
 
-export function evaluateMotionAtTime(compiled, baseTransform, rawTimeSec) {
-  const base = normalizeStageTransform(baseTransform);
-  if (!compiled || !compiled.segments.length) {
+function evaluateSequenceAtTime(segments, cycleDuration, repeat, repeatCount, finalState, base, rawTimeSec) {
+  if (!segments || !segments.length) {
     return base;
   }
-
   let timeSec = Math.max(0, toFiniteNumber(rawTimeSec, 0));
-  if (compiled.totalDuration > 0 && compiled.repeat) {
-    timeSec = timeSec % compiled.totalDuration;
-  } else if (timeSec >= compiled.totalDuration) {
-    return compiled.finalState;
+  if (cycleDuration > 0 && repeat) {
+    timeSec = timeSec % cycleDuration;
+  } else if (cycleDuration > 0 && repeatCount > 0) {
+    const maxTime = cycleDuration * repeatCount;
+    if (timeSec >= maxTime) {
+      return finalState;
+    }
+    timeSec = timeSec % cycleDuration;
+  } else if (timeSec >= cycleDuration) {
+    return finalState;
   }
 
-  let active = compiled.segments[0];
-  for (const seg of compiled.segments) {
+  let active = segments[0];
+  for (const seg of segments) {
     if (seg.duration === 0 && timeSec >= seg.startTime) {
       active = seg;
       continue;
@@ -728,17 +992,80 @@ export function evaluateMotionAtTime(compiled, baseTransform, rawTimeSec) {
       interpolated[key] = lerp(active.from[key], active.to[key], eased);
     }
   });
+  if (active.knot) {
+    interpolated.xpos = quadBezier(active.from.xpos, active.knot.x, active.to.xpos, eased);
+    interpolated.ypos = quadBezier(active.from.ypos, active.knot.y, active.to.ypos, eased);
+  }
+  interpolated.crop = lerpCrop(active.from.crop, active.to.crop, eased);
   interpolated.matrixcolor = lerpMatrixColor(active.from.matrixcolor, active.to.matrixcolor, eased);
   return interpolated;
+}
+
+export function evaluateMotionAtTime(compiled, baseTransform, rawTimeSec) {
+  const base = normalizeStageTransform(baseTransform);
+  if (!compiled) {
+    return base;
+  }
+  const hasMain = compiled.segments && compiled.segments.length > 0;
+  const hasParallel = compiled.parallelTracks && compiled.parallelTracks.length > 0;
+  if (!hasMain && !hasParallel) {
+    return base;
+  }
+
+  const result = hasMain
+    ? {
+      ...evaluateSequenceAtTime(
+        compiled.segments,
+        compiled.cycleDuration ?? compiled.totalDuration,
+        compiled.mainRepeat ?? compiled.repeat,
+        compiled.repeatCount || 0,
+        compiled.finalState,
+        base,
+        rawTimeSec,
+      ),
+    }
+    : { ...base, crop: base.crop ? { ...base.crop } : null, matrixcolor: { ...base.matrixcolor } };
+
+  if (hasParallel) {
+    compiled.parallelTracks.forEach((trk) => {
+      const trkPose = evaluateSequenceAtTime(
+        trk.segments,
+        trk.cycleDuration,
+        trk.repeat,
+        trk.repeatCount || 0,
+        trk.finalState,
+        base,
+        rawTimeSec,
+      );
+      (trk.touchedKeys || []).forEach((k) => {
+        if (k === "matrixcolor") {
+          result.matrixcolor = { ...trkPose.matrixcolor };
+        } else if (k === "crop") {
+          result.crop = trkPose.crop ? { ...trkPose.crop } : null;
+        } else {
+          result[k] = trkPose[k];
+        }
+      });
+    });
+  }
+
+  return result;
 }
 
 /**
  * Format ATL property tokens for a single step/header line.
  */
-function buildAtlPropTokens(props, coordMode, { emitNeutralMatrixColor = false } = {}) {
+function buildAtlPropTokens(props, coordMode, { emitNeutralMatrixColor = false, emitNeutralCrop = false, knot = null } = {}) {
   const tokens = [];
-  if (props.xpos !== undefined) tokens.push(`xpos ${formatRenpyCoordLiteral(props.xpos, coordMode)}`);
-  if (props.ypos !== undefined) tokens.push(`ypos ${formatRenpyCoordLiteral(props.ypos, coordMode)}`);
+  const hasKnot = Boolean(knot && props.xpos !== undefined && props.ypos !== undefined);
+  if (hasKnot) {
+    tokens.push(
+      `pos (${formatRenpyCoordLiteral(props.xpos, coordMode)}, ${formatRenpyCoordLiteral(props.ypos, coordMode)}) knot (${formatRenpyCoordLiteral(knot.x, coordMode)}, ${formatRenpyCoordLiteral(knot.y, coordMode)})`,
+    );
+  } else {
+    if (props.xpos !== undefined) tokens.push(`xpos ${formatRenpyCoordLiteral(props.xpos, coordMode)}`);
+    if (props.ypos !== undefined) tokens.push(`ypos ${formatRenpyCoordLiteral(props.ypos, coordMode)}`);
+  }
   if (props.xanchor !== undefined) tokens.push(`xanchor ${formatRenpyFloatLiteral(props.xanchor, 3)}`);
   if (props.yanchor !== undefined) tokens.push(`yanchor ${formatRenpyFloatLiteral(props.yanchor, 3)}`);
   if (props.xoffset !== undefined) tokens.push(`xoffset ${Math.round(props.xoffset)}`);
@@ -749,6 +1076,12 @@ function buildAtlPropTokens(props, coordMode, { emitNeutralMatrixColor = false }
   if (props.rotate !== undefined) tokens.push(`rotate ${formatRenpyFloatLiteral(props.rotate, 2)}`);
   if (props.alpha !== undefined) tokens.push(`alpha ${formatRenpyFloatLiteral(props.alpha, 3)}`);
   if (props.zpos !== undefined) tokens.push(`zpos ${Math.round(props.zpos)}`);
+  if (props.blur !== undefined) tokens.push(`blur ${formatRenpyFloatLiteral(props.blur, 1)}`);
+  if (props.crop !== undefined) {
+    if (props.crop || emitNeutralCrop) {
+      tokens.push(`crop ${formatRenpyCropExpr(props.crop)}`);
+    }
+  }
   if (props.matrixcolor !== undefined) {
     const expr = formatRenpyMatrixColorExpr(props.matrixcolor, { emitIdentityIfNeutral: emitNeutralMatrixColor });
     if (expr) {
@@ -758,6 +1091,49 @@ function buildAtlPropTokens(props, coordMode, { emitNeutralMatrixColor = false }
   return tokens;
 }
 
+function buildKeyframeSequenceAtlLines(keyframes, coordMode, baseTransform, { repeat = false, repeatCount = 0 } = {}) {
+  const seqLines = [];
+  let sawMatrixColor = !isNeutralMatrixColor(baseTransform.matrixcolor);
+  let sawCrop = !isNeutralCrop(baseTransform.crop);
+
+  (keyframes || []).forEach((kf) => {
+    if (kf.pauseBefore > 0) {
+      seqLines.push(`pause ${formatRenpyFloatLiteral(kf.pauseBefore, 3)}`);
+    }
+    if (kf.props.matrixcolor && !isNeutralMatrixColor(kf.props.matrixcolor)) {
+      sawMatrixColor = true;
+    }
+    if (kf.props.crop && !isNeutralCrop(kf.props.crop)) {
+      sawCrop = true;
+    }
+    const tokens = buildAtlPropTokens(kf.props, coordMode, {
+      emitNeutralMatrixColor: sawMatrixColor,
+      emitNeutralCrop: sawCrop,
+      knot: kf.duration > 0 ? kf.knot : null,
+    });
+    if (!tokens.length) {
+      if (kf.duration > 0) {
+        seqLines.push(`pause ${formatRenpyFloatLiteral(kf.duration, 3)}`);
+      }
+      return;
+    }
+    if (kf.duration <= 0) {
+      seqLines.push(tokens.join(" "));
+    } else {
+      const warper = WARPER_LIST.includes(kf.warper) ? kf.warper : "ease";
+      seqLines.push(`${warper} ${formatRenpyFloatLiteral(kf.duration, 3)} ${tokens.join(" ")}`);
+    }
+  });
+
+  if (repeat) {
+    seqLines.push("repeat");
+  } else if (repeatCount > 0) {
+    seqLines.push(`repeat ${Math.round(repeatCount)}`);
+  }
+
+  return seqLines;
+}
+
 /**
  * Generate clean Ren'Py 8.5.2 ATL block lines (without leading indentation) from stageTransform + stageMotion.
  */
@@ -765,7 +1141,9 @@ export function generateStageAtlLines(rawTransform, rawMotion, { isCamera = fals
   const transform = normalizeStageTransform(rawTransform, isCamera ? "truecenter" : "center");
   const motion = normalizeStageMotion(rawMotion);
   const compiled = compileStageMotion(motion, transform);
-  const hasMotion = motion.mode !== "none" && compiled.keyframes.length > 0;
+  const hasMainMotion = motion.mode !== "none" && compiled.keyframes.length > 0;
+  const hasParallel = motion.mode === "keyframes" && compiled.parallelTracks.length > 0;
+  const hasMotion = hasMainMotion || hasParallel;
 
   if (!transform.enabled && !hasMotion) {
     return [];
@@ -775,8 +1153,12 @@ export function generateStageAtlLines(rawTransform, rawMotion, { isCamera = fals
   const coordMode = transform.coordMode;
   lines.push("subpixel True");
 
+  const allKeyframes = [
+    ...compiled.keyframes,
+    ...compiled.parallelTracks.flatMap((t) => t.keyframes || []),
+  ];
   const hasRotation = (transform.enabled && Math.abs(transform.rotate) >= 0.01)
-    || (hasMotion && compiled.keyframes.some((kf) => kf.props?.rotate !== undefined && Math.abs(kf.props.rotate) >= 0.01));
+    || (hasMotion && allKeyframes.some((kf) => kf.props?.rotate !== undefined && Math.abs(kf.props.rotate) >= 0.01));
   if (hasRotation) {
     lines.push("transform_anchor True");
   }
@@ -798,43 +1180,45 @@ export function generateStageAtlLines(rawTransform, rawMotion, { isCamera = fals
     if (Math.abs(transform.rotate) >= 0.01) baseProps.rotate = transform.rotate;
     if (Math.abs(transform.alpha - 1) >= 0.001) baseProps.alpha = transform.alpha;
     if (transform.zpos !== 0) baseProps.zpos = transform.zpos;
+    if (transform.blur >= 0.05) baseProps.blur = transform.blur;
+    if (!isNeutralCrop(transform.crop)) baseProps.crop = transform.crop;
     if (!isNeutralMatrixColor(transform.matrixcolor)) baseProps.matrixcolor = transform.matrixcolor;
 
-    const baseTokens = buildAtlPropTokens(baseProps, coordMode, { emitNeutralMatrixColor: false });
+    const baseTokens = buildAtlPropTokens(baseProps, coordMode, { emitNeutralMatrixColor: false, emitNeutralCrop: false });
     if (baseTokens.length) {
       lines.push(baseTokens.join(" "));
     }
   }
 
   if (hasMotion) {
-    let sawMatrixColor = !isNeutralMatrixColor(transform.matrixcolor);
-
-    compiled.keyframes.forEach((kf) => {
-      if (kf.pauseBefore > 0) {
-        lines.push(`pause ${formatRenpyFloatLiteral(kf.pauseBefore, 3)}`);
-      }
-      if (kf.props.matrixcolor && !isNeutralMatrixColor(kf.props.matrixcolor)) {
-        sawMatrixColor = true;
-      }
-      const tokens = buildAtlPropTokens(kf.props, coordMode, {
-        emitNeutralMatrixColor: sawMatrixColor,
-      });
-      if (!tokens.length) {
-        if (kf.duration > 0) {
-          lines.push(`pause ${formatRenpyFloatLiteral(kf.duration, 3)}`);
+    if (!hasParallel) {
+      lines.push(
+        ...buildKeyframeSequenceAtlLines(compiled.keyframes, coordMode, transform, {
+          repeat: compiled.mainRepeat,
+          repeatCount: compiled.repeatCount,
+        }),
+      );
+    } else {
+      if (hasMainMotion) {
+        const mainLines = buildKeyframeSequenceAtlLines(compiled.keyframes, coordMode, transform, {
+          repeat: compiled.mainRepeat,
+          repeatCount: compiled.repeatCount,
+        });
+        if (mainLines.length) {
+          lines.push("parallel:");
+          mainLines.forEach((l) => lines.push(`    ${l}`));
         }
-        return;
       }
-      if (kf.duration <= 0) {
-        lines.push(tokens.join(" "));
-      } else {
-        const warper = WARPER_LIST.includes(kf.warper) ? kf.warper : "ease";
-        lines.push(`${warper} ${formatRenpyFloatLiteral(kf.duration, 3)} ${tokens.join(" ")}`);
-      }
-    });
-
-    if (compiled.repeat) {
-      lines.push("repeat");
+      compiled.parallelTracks.forEach((trk) => {
+        const trkLines = buildKeyframeSequenceAtlLines(trk.keyframes, coordMode, transform, {
+          repeat: trk.repeat,
+          repeatCount: trk.repeatCount,
+        });
+        if (trkLines.length) {
+          lines.push("parallel:");
+          trkLines.forEach((l) => lines.push(`    ${l}`));
+        }
+      });
     }
   }
 
