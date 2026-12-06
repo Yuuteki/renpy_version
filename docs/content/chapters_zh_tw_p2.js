@@ -571,6 +571,7 @@ label unlock_chapter_reward:
         type: "ul",
         items: [
           "**LayeredImage 分層換裝與差分**：在 `圖片 (Images)` 面板中新建圖片並將型別切為 `Layered Image`。將身體底圖與線稿放入 **Always Layers（常駐層）**，再依部位建立 **Groups（屬性組）**（如 `outfit` 組放校服/便服，`eyes` 組放微笑/驚訝），並為每組勾選一個 `Default` 預設屬性。之後在畫布的 `Image` 節點中即可像搭積木一樣下拉組合 `show eileen casual smile`。",
+          "**序列影格與隨機眨眼工坊（Frames & Blink）**：雙擊任意圖片定義並勾選啟用 ATL 動畫後，即可進入視覺化的 **逐格與眨眼（Frames & Blink）** 工坊。支援從專案目錄批次選圖、逐格設定停留秒數（`Hold (s)`）與循環開關（`repeat`），更內建一鍵 **眨眼產生器（Blink Generator）**，只需指定睜眼/半閉/閉眼影格與隨機等待間隔，即可自動產生標準的 `choice: pause ...` + `repeat` 眨眼 ATL，並隨時切換至 **進階原始 ATL（Raw ATL Steps）** 精修。",
           "**Live2D 動作與表情對應**：在 `Live2D` 面板填入 `.model3.json` 路徑並在 `Catalog` 中列出可用 `Motions`（如 `idle`、`wave`）、`Expressions`（如 `smile`、`angry`、`null`）與 `Aliases`（如 `smile = exp_00`）。需要特別留意：Live2D 依賴 Ren'Py 的 `config.gl2 = True` 與原生 Cubism SDK，且 **Ren'Py Web 網頁版不支援 Live2D 播放**，桌面端與行動裝置可正常執行。",
         ],
       },

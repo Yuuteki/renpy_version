@@ -66,12 +66,12 @@ Ren'Py は非常に強力なビジュアルノベルエンジンですが、立�
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/stage-director.png" alt="16:9 全画面ステージディレクターと ATL キーフレームタイムライン" width="100%" />
-      <p align="center"><sub><b>16:9 ステージディレクター &amp; ATL キーフレームタイムライン</b></sub></p>
+      <img src="docs/assets/stage-director.png" alt="16:9 全画面ステージディレクター＆統合 NLE アニメーションスタジオ" width="100%" />
+      <p align="center"><sub><b>16:9 ステージディレクター &amp; 統合 NLE アニメーションスタジオ</b></sub></p>
       <ul>
-        <li>1:1 比率の 16:9 キャンバス上で立ち絵を直接ドラッグ・拡縮・回転（セーフゾーン・三分割ガイド付き）。</li>
-        <li>Ren'Py 標準ワーパー、一時停止、ループ、カメラワーク、<code>matrixcolor</code> 色調変化を備えた多段 ATL タイムラインを構築。</li>
-        <li>5 種類のしっぽプリセットを備えた <b>吹き出し会話</b>（<code>kind=bubble</code>）をステージ上で直接ドラッグ・リサイズ可能。</li>
+        <li>初期状態はすっきりした全高 <b>静止</b> モード。ズーム対応ペーストボード（<code>35%–250%</code>）、画面外マスク、リアルタイムドラッグ HUD、60 段階アンドゥ/リドゥを内蔵。</li>
+        <li><b>アニメ</b> へ切り替えると固定スケール NLE タイムラインが展開し、バックグラウンド自動キー打点・クリップ伸縮・プロパティ別チャンネル・<code>parallel:</code> ループ・ベジェ曲線軌道・オニオンスキン・12 種 SVG カーブ選択に対応。</li>
+        <li>CapCut 風の <b>画面</b> &amp; <b>アニメーション</b> タブ構成：ラベルスクラブ数値変更、360° 回転ダイヤル、6 方向整列＆反転、標準 <code>blend</code>（<code>normal/add/multiply/min/max</code>）、<code>blur</code>、<code>crop</code> カットイン、<code>matrixcolor</code>、入場/リアクション/ループプリセットを搭載。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -94,8 +94,9 @@ Ren'Py は非常に強力なビジュアルノベルエンジンですが、立�
 | :--- | :--- |
 | **ノードグラフとシナリオ効率化** | マルチラベル構成（`start`、`splashscreen`、サブラベル）、`menu` 分岐と `if/elif/else` 条件、`call/jump/return`、範囲選択と整列、別ラベル間 `Ctrl+C / Ctrl+V`、グループコメント枠、60 段階アンドゥ/リドゥ、コマンドパレット（`Ctrl+K`）、テキスト/Markdown 原稿の一括取り込み。 |
 | **Ren'Py 現代叙事機能** | **NVL** スタックと前後 `nvl clear` · **吹き出し会話**（`kind=bubble`、`retain=True`、ステージ配置と `bubble.db` 同期） · **2 人同時会話**（`multiple=2`） · ワンクリック **`label splashscreen`** · 周回をまたぐ **`persistent.*`** 永続変数 · 5 種類の **`AudioFilter`** プリセット · 翻訳対応の `_("...")` 自動出力。 |
-| **16:9 ステージと ATL 演出** | フローティング PiP プレビュー + 全画面ステージディレクター · プロジェクト素材のリアルタイム配信（ETag/Range 対応） · LayeredImage / Live2D 定義 · 再利用 `transform` ライブラリ · `camera` / `pause` / `window hide/show/auto` の忠実な再現。 |
-| **統合 GUI スタジオ** | 厳密な `init offset = -2 / -1 / 0` 書き出し（`02_ve_gui.rpy`） · 公式 10 画面 + 15 種のカスタムウィジェット + 6 テンプレート · `navigation` と `quick_menu` ビジュアルビルダー · 文字縁取りエディタ · 実機 Ren'Py でのワンクリック画面プレビュー。 |
+| **16:9 ステージ＆プロ ATL スタジオ** | フローティング PiP プレビュー + 全画面ステージディレクター（標準 **静止** モード + ワンクリック **アニメ** 統合 NLE タイムライン＆自動キー打点） · ズーム対応ペーストボード＆ 60 段階 Undo/Redo · プロパティ別チャンネル、`parallel:` ループ、ベジェ `knot` 曲線、オニオンスキン、12 種 SVG ワーパー選択 · 標準 `blend` / `blur` / `crop` カットイン / `matrixcolor` · 入場/リアクション/ループプリセット · 再利用 `transform` ライブラリ · LayeredImage / Live2D · `camera` / `pause` / `window`。 |
+| **トランジション＆コマ送り・まばたき** | **カスタムトランジション＆画面 VFX スタジオ**（18 プリセット + `Dissolve`・カラー `Fade`・`ImageDissolve` マスク・`CropMove`・`Pixellate`・`AlphaDissolve`・`MultipleTransition` のビジュアル構築＆ライブ再生） · 画像定義内蔵の **コマ送り＆ランダムまばたきスタジオ**（一括選択、コマ時間、`choice: pause` + `repeat` 自動生成）。 |
+| **統合 GUI スタジオ** | GUI エディター起動時に直接 **GUI スタジオ** を表示 · 厳密な `init offset = -2 / -1 / 0` 書き出し（`02_ve_gui.rpy`） · 公式 10 画面 + 15 種のカスタムウィジェット + 6 テンプレート · `navigation` と `quick_menu` ビジュアルビルダー · 文字縁取りエディタ · 実機 Ren'Py でのワンクリック画面プレビュー。 |
 | **実機ループと安全性** | 認証付きローカルブリッジ、ノードアンカー（`# @ve:node=...`）付き実機 **`renpy.exe lint`**、ワンクリック試遊と **`--warp` ノード試遊**、既存 `options/gui/screens` の自動バックアップ取り込み、アトミック保存、**Porcelain Light（標準）/ Obsidian Dark の円形アニメーション切替**、100% 純粋 UTF-8 4 言語 UI（EN / 简中 / 繁中 / 日本語）。 |
 
 ---
@@ -134,7 +135,7 @@ python scripts/sync_visual_editor_runtime.py --check
 ### 3. 全量自動テストを実行
 
 ```powershell
-# 1. 純粋 UTF-8 と 4 言語辞書 100% 整合性チェック（1,800 キー × 4 言語）
+# 1. 純粋 UTF-8 と 4 言語辞書 100% 整合性チェック（1,930 キー × 4 言語）
 python scripts/check_i18n.py
 
 # 2. フロントエンド ESM 単体テスト
@@ -147,6 +148,7 @@ python -m unittest discover -s tests/visual_editor -v
 
 # 4. ヘッドレス Chrome E2E と Ren'Py 8.5.2 実機座標一致テスト
 node tests/visual_editor/test_e2e_stage.mjs
+node tests/visual_editor/test_e2e_pro_animation.mjs
 node tests/visual_editor/test_e2e_v08_gui_and_workbench.mjs
 node tests/visual_editor/test_e2e_v09_features.mjs
 node tests/visual_editor/test_real_renpy_position_and_compile_parity.mjs
@@ -203,7 +205,7 @@ flowchart LR
 - [x] **v0.7** — 16:9 フローティング PiP ステージ、全画面ステージディレクター、ATL キーフレームと `matrixcolor`、再利用 Transform、カメラ・一時停止、マルチファイル出力、アトミック保存
 - [x] **v0.8 / v0.8.2** — 統合シングルキャンバス 3 カラム GUI スタジオ（公式 10 画面、6 テンプレート、PNG 一括再着色、4/8 引数 9 スライス）、実機 `lint` ジャンプとワンクリック試遊、複数選択・グループ・テキスト一括取込
 - [x] **v0.9 RC** — ステージドラッグ対応吹き出し、NVL と `nvl clear`、2 人同時会話 `(multiple=2)`、スプラッシュ画面、`persistent.*`、5 種のオーディオフィルター、純粋 UTF-8 4 言語 100% 検証、内蔵サンプルとワンクリックパッチ復元
-- [x] **v1.0.0 GA** — 実機 Ren'Py 8.5.2 コンパイル＆サブピクセル座標一致検証、4 言語 GitHub Pages オンラインマニュアル、統一右クリック削除、Porcelain Light / Obsidian Dark アニメーション切替、`SHA256SUMS.txt` 付き `v1.0.0` フル版・パッチ版正式リリース
+- [x] **v1.0.0 GA** — 統合 NLE＋CapCut 風ステージディレクター（標準静止／ワンクリックアニメ自動キー打点、ズーム対応ペーストボード、プロパティ別チャンネル、`parallel:` ループ、ベジェ曲線、`blend`/`blur`/`crop`、12 種 SVG カーブ選択）、カスタムトランジション＆画面 VFX スタジオ、コマ送り＆まばたきスタジオ、実機 Ren'Py 8.5.2 コンパイル＆サブピクセル座標一致検証、4 言語 GitHub Pages オンラインマニュアル、統一右クリック削除、Porcelain Light / Obsidian Dark アニメーション切替、`SHA256SUMS.txt` 付き `v1.0.0` フル版・パッチ版正式リリース
 
 ---
 

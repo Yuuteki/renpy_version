@@ -571,6 +571,7 @@ label unlock_chapter_reward:
         type: "ul",
         items: [
           "**LayeredImage Modular Outfits & Expressions**: In the **Images** panel, create an image and switch its type to `Layered Image`. Place the base body and line art inside **Always Layers**, then add **Groups** per anatomical or wardrobe slot (such as an `outfit` group for uniform/casual and an `eyes` group for smile/surprised), marking one attribute per group as `Default`. In canvas `Image` blocks, you can then mix and match attributes cleanly as `show eileen casual smile`.",
+          "**Visual Frame-Sequence & Blink Studio (Frames & Blink)**: Double-click any image definition and enable ATL Animation to enter the visual **Frames & Blink** studio. Batch-select frames from your project folder, set per-frame hold durations (`Hold (s)`) and looping (`repeat`), or use the 1-click **Blink Generator** by assigning eyes-open, half-closed, and eyes-closed frames plus random pause intervals to emit standard `choice: pause ...` + `repeat` blinking ATL. Switch to **Raw ATL Steps** anytime for direct low-level fine-tuning.",
           "**Live2D Motion & Expression Mapping**: In the **Live2D** panel, point to your `.model3.json` file and list available `Motions` (such as `idle`, `wave`), `Expressions` (`smile`, `angry`, `null`), and `Aliases` (such as `smile = exp_00`) in the catalog. Note that Live2D requires `config.gl2 = True` plus the native Cubism SDK: **Ren'Py Web builds do not support Live2D playback**, while desktop and mobile targets run normally.",
         ],
       },

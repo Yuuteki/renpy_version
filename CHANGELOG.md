@@ -2,10 +2,18 @@
 
 本文件记录这个 Ren'Py 可视化编辑分支的重要更新。
 
-## [1.0.0] - 2026-12-05
+## [1.0.0] - 2026-12-06
 
 ### Added
 
+- **统一单时间轴 NLE + 剪映式 16:9 舞台导演与专业动画工作台（[director_modal.js](visual_editor/src/stage/director_modal.js)、[stage_renderer.js](visual_editor/src/stage/stage_renderer.js)、[atl_engine.js](visual_editor/src/stage/atl_engine.js)、[transition_builder.js](visual_editor/src/core/transition_builder.js)、[frame_anim_editor.js](visual_editor/src/stage/frame_anim_editor.js)）**：
+  - **默认「静态」/ 一键「动画」双工作态**：未做动画的节点默认进入满屏干净的 **静态** 摆位态（隐藏时间轴与关键帧菱形）；切至 **动画**（或点击右侧「动画」预设页）立即展开统一固定比例 NLE 时间轴并在后台静默开启自动 K 帧，切回静态时自动暂存动画防止误丢。
+  - **可缩放画外工作区（Pasteboard）与 60 步弹窗内撤销/重做**：支持画布滚轮缩放（`35%–250%`）、中键 / `Alt+拖拽` 平移、画外半透明遮罩、实时拖拽 HUD，以及 `Ctrl+Z / Ctrl+Y`、`Delete`、`Ctrl+C / Ctrl+V` 关键帧复制粘贴与 `, / .` 步进。
+  - **剪映式右侧「画面 | 动画」检查器**：`画面` 内含首屏全露的 `基础`（缩放、等比开关、位置、360° 旋钮、6 向对齐 & 翻转、标签滑动改数、Ren'Py 8.5.2 原生 `blend` 混合模式 `normal/add/multiply/min/max` 与不透明度）、`蒙版模糊`（`blur` 景深模糊 + `crop` 条形特写/上半身裁剪）与 `调色`（`matrixcolor`）；`动画` 收纳全部 `入场 / 反应/出场 / 循环` 预设与实时时长/幅度/曲线滑块，点击直接写入可编辑关键帧。
+  - **统一固定比例多角色 NLE 时间轴**：多角色树状同屏合拍、可拖右边缘伸缩的实体片段时长条、展开分属性独立轨道 + `parallel:` 无限循环轨、贝塞尔 `knot` 弧线轨迹、洋葱皮预览、点击连线段弹出 12 宫格 SVG 缓动曲线选择器，以及 `repeat` / `repeat N` 循环模式。
+  - **自定义转场与屏幕 VFX 工坊**：在转场节点提供 18 预设与可视化自定义构建器（`Dissolve`、带色/停留 `Fade`、`ImageDissolve` 灰度遮罩、`CropMove`、`Pixellate`、`AlphaDissolve`、`MultipleTransition`），支持快捷 VFX 芯片与实时预览。
+  - **图像定义内建「序列帧与随机眨眼工坊」**：支持批量选图、单帧停留时间配置、一键生成标准 `choice: pause ...` + `repeat` 随机眨眼 ATL，并与原始 ATL 步骤无缝切换。
+  - **GUI 编辑器默认入口与检查器精简**：点击「打开 GUI 编辑器」默认直接打开 **GUI 设计器（`guiStudioSection`）**；移除图片/镜头属性面板冗余的舞台入口大卡片，统一通过右上角 16:9 画中画预览双击或展开进入舞台导演。
 - **GitHub Pages 四语交互式官方在线手册（[docs/index.html](docs/index.html)）**：
   - 零外部 CDN、零构建依赖的静态文档站（自托管 `IBM Plex Sans` + `JetBrains Mono`），完整覆盖概览下载、5 分钟快速上手、节点画布、16:9 舞台导演、一体化 GUI 设计器、高阶叙事与真机闭环、快捷键速查、开发者校验与 FAQ。
   - 复刻编辑器同款 **瓷白浅色（默认）/ 曜黑深色圆形扩散切换动效**、**EN / 简中 / 繁中 / 日本語** 实时切换、`Ctrl+K` / `/` 全文即时搜索、代码块一键复制与高分辨率截图灯箱放大，并配备无头 Chrome 桌面端与移动端回归测试（[test_e2e_docs_manual.mjs](tests/visual_editor/test_e2e_docs_manual.mjs)）。

@@ -1,35 +1,30 @@
-# Visual Editor
+# Visual Editor Frontend (`visual_editor/`)
 
-This directory contains the browser-based Ren'Py visual editor frontend that is
-opened from the Ren'Py launcher.
+This directory is the source of truth for the browser-based **Ren'Py Visual Editor** and **Unified GUI Studio** launched directly from the Ren'Py Launcher via `launcher/game/visual_editor_bridge.py`.
 
-Current responsibilities:
+> **Runtime Sync Rule:** Always edit files here (and in `launcher/game/`), then run `python scripts/sync_visual_editor_runtime.py` to update `renpy_test_runtime/`.
 
-- `index.html`: main visual script editor, resource panels, graph canvas, and export controls
-- `gui_editor.html`: GUI-focused editor for styles, screens, config, Python UI helpers, cursors, shaders, extras, and diagnostics
-- `styles.css` & `gui_editor.css`: shared dark studio UI styling and motion tokens for both editors
-- `app.js` & `studio_ux.js`: main project state, block graph editing, centered node spawning, pan/zoom/minimap/auto-layout, undo/redo, command palette, code generation, launcher bridge sync, and `.rpy` export
-- `gui_editor.js` & `gui_editor_ux.js`: GUI editor state management, live previews, quick list filters, code copy helpers, diagnostics, and shared project-state persistence
-- `i18n.js`: English (`en`), Simplified Chinese (`zh-CN`), and Traditional Chinese (`zh-TW`) localization layer
-- `fonts/`: self-hosted `IBM Plex Sans` and `JetBrains Mono` variable fonts
+## Module Architecture
 
-Current behavior:
+- `index.html`, `app.js`, `studio_ux.js`, `styles.css`: Main node-graph storyboard workbench (multi-label graphs, branching `menu` / `if`, variables & `persistent.*`, NVL / Speech Bubbles / Dual `(multiple=2)` dialogue, `AudioFilter`, batch script import, command palette, right-click delete, multi-file `game/ve_generated/` export).
+- `gui_editor.html`, `gui_editor.js`, `gui_editor_ux.js`, `gui_editor.css`: GUI Editor shell (opens directly to **GUI Studio** by default, with collapsible Advanced & Code drawers for Styles, Screens, Extras, Config, Python UI, Cursors, Shaders, and Diagnostics).
+- `theme.js`: Porcelain Light (default) / Obsidian Dark theme manager with View Transitions radial ripple.
+- `i18n.js`: Core pure UTF-8 4-locale dictionary (`en`, `zh-CN`, `zh-TW`, `ja`), validated alongside sub-module dictionaries via `python scripts/check_i18n.py` (1,930 keys × 4 locales).
+- `fonts/`: Self-hosted `IBM Plex Sans` and `JetBrains Mono` variable fonts (zero external CDN dependencies).
+- `src/stage/`:
+  - `bootstrap.js`, `pip_stage.js`, `context_replay.js`, `asset_loader.js`: Floating 16:9 PiP live stage & upstream context replay engine.
+  - `director_modal.js`, `stage_renderer.js`, `stage_math.js`, `atl_engine.js`, `panels.js`, `preview_launcher.js`, `stage_i18n.js`: Fullscreen **16:9 Stage Director & Unified NLE Studio** (default Static mode + 1-click Animate mode with silent auto-keyframing, zoomable Pasteboard canvas, 60-step Undo/Redo, CapCut-style `Visual` & `Animation` inspector, native `blend` / `blur` / `crop` / `matrixcolor`, per-property channels, `parallel:` loops, Bézier `knot` paths, Onion Skin, 12-curve SVG Warper picker, and reusable `transform` library).
+  - `frame_anim_editor.js`: **Visual Frame-Sequence & Blink Studio** inside Image Definitions (batch image picker, per-frame holds, 1-click random `choice: pause` + `repeat` blink generator).
+- `src/gui/`:
+  - `gui_bootstrap.js`, `gui_studio.js`, `screen_preview.js`, `official_props_panel.js`, `theme_and_artwork_panels.js`, `screen_templates.js`, `gui_png_generator.js`, `nine_slice.js`, `gui_state_helpers.js`, `gui_preview_launcher.js`, `gui_i18n.js`: Unified single-canvas 3-column GUI Studio (10 official screens, 6 custom templates, 31 artwork slots, 1-click 25-PNG theme recolor, 4/8-arg `Borders(...)` 9-slice editor, strict `init offset = -2 / -1 / 0` `02_ve_gui.rpy` export).
+- `src/workbench/`: Graph multi-select/alignment, group comment boxes, batch script importer, lint diagnostics jump drawer, and asset drag-and-drop.
+- `src/core/`:
+  - `transition_builder.js`: **Custom Transition & Screen VFX Studio** (18 presets + visual builder for `Dissolve`, `Fade`, `ImageDissolve`, `CropMove`, `Pixellate`, `AlphaDissolve`, `MultipleTransition` with live preview).
+  - `v09_features.js`: Narrative feature helpers (Speech Bubbles, NVL, Dual dialogue, Splashscreen, `AudioFilter`, `persistent.*`) and 4-locale i18n.
+- `styles/`: Modular stylesheets (`stage.css`, `gui_workbench.css`, `workbench.css`).
 
-- opens from the launcher through the local bridge server at `http://127.0.0.1:<port>/editor/index.html?project=<path>&bridge=<url>&token=<token>`
-- displays the selected Ren'Py project path
-- keeps a browser `localStorage` draft as a fallback
-- when opened from the launcher, loads and saves the canonical state at `<project>/visual_editor/project.json`
-- on the first launcher open without a project JSON, imports recognized `game/options.rpy`, `game/gui.rpy`, and `game/screens.rpy` settings into the editor state before creating `<project>/visual_editor/project.json`
-- from the main Visual Editor, `Take Over Legacy GUI Files` backs up and removes `game/options.rpy`, `game/gui.rpy`, `game/screens.rpy`, and matching `.rpyc` files before refreshing `game/generated_visual_editor.rpy`
-- exports generated Ren'Py code to `<project>/game/generated_visual_editor.rpy`
-- uses a single `Visual Editor` launcher entry; project JSON sync happens automatically while `.rpy` export stays manual
+## Persistence & Export Model
 
-Project history and milestone releases:
-
-- `../CHANGELOG.md` - versioned development log for the visual editor fork
-
-Persistence model:
-
-- `localStorage` is only the emergency browser draft.
-- `visual_editor/project.json` is the source of truth once the editor is opened from the launcher.
-- `game/generated_visual_editor.rpy` is generated output and should not be hand-edited unless the JSON state is updated too.
+- **Canonical state:** `<project>/visual_editor/project.json` (Schema v2), saved atomically with timestamped snapshots when connected to the local launcher bridge; `localStorage` serves only as an offline fallback draft.
+- **Generated output:** Multi-file layout under `<project>/game/ve_generated/` (`00_ve_settings.rpy`, `01_ve_definitions.rpy`, `02_ve_gui.rpy`, `10_ve_story_*.rpy`) or legacy single-file `game/generated_visual_editor.rpy`. All exported scripts are 100% standard Ren'Py 8.5.2 `.rpy` with zero proprietary runtime dependency.
+- **History & Docs:** See [`../CHANGELOG.md`](../CHANGELOG.md) and the 4-locale interactive manual in [`../docs/`](../docs/index.html).

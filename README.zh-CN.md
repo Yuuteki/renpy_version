@@ -66,12 +66,12 @@ Ren'Py 是极其成熟强大的视觉小说引擎，但调立绘站位、手写 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/stage-director.png" alt="16:9 全屏舞台导演与 ATL 关键帧时间轴" width="100%" />
-      <p align="center"><sub><b>16:9 全屏舞台导演 &amp; ATL 关键帧时间轴</b></sub></p>
+      <img src="docs/assets/stage-director.png" alt="16:9 全屏舞台导演与统一 NLE 动画工作室" width="100%" />
+      <p align="center"><sub><b>16:9 舞台导演 &amp; 统一 NLE 动画工作室</b></sub></p>
       <ul>
-        <li>在 1:1 比例 16:9 画布上直接拖拽、缩放、旋转立绘，内置对话框安全区与三分线参考。</li>
-        <li>可视化编辑多关键帧 ATL 动画，支持 Ren'Py 官方缓动曲线、停顿、循环、镜头推拉与 <code>matrixcolor</code> 氛围调色。</li>
-        <li>支持在舞台上直接拖拽与调整 <b>对话气泡</b>（<code>kind=bubble</code>）坐标与 5 种官方尖角样式。</li>
+        <li>默认以无干扰 <b>静态</b> 模式满屏摆位，支持可缩放画外工作区（<code>35%–250%</code>）、画外半透明遮罩、实时拖拽 HUD 与 60 步弹窗内撤销/重做。</li>
+        <li>一键切至 <b>动画</b> 模式展开固定比例多角色 NLE 时间轴：后台静默自动 K 帧、可拉长片段条、分属性独立轨道、<code>parallel:</code> 无限循环轨、贝塞尔弧线轨迹、洋葱皮与 12 宫格 SVG 缓动曲线选择器。</li>
+        <li>剪映式 <b>画面</b> &amp; <b>动画</b> 双主面板：标签滑动改数、360° 旋钮、6 向对齐与水平/垂直翻转、原生 <code>blend</code> 混合模式（<code>normal/add/multiply/min/max</code>）、<code>blur</code> 模糊、<code>crop</code> 条形特写、<code>matrixcolor</code> 调色与入场/反应/循环预设库。</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -94,8 +94,9 @@ Ren'Py 是极其成熟强大的视觉小说引擎，但调立绘站位、手写 
 | :--- | :--- |
 | **节点画布与长篇效率** | 多 Label 剧本图（`start`、`splashscreen`、子标签）、`menu` 分支与 `if/elif/else` 条件、`call/jump/return`、框选多选与自动对齐、跨 Label 复制粘贴（`Ctrl+C / Ctrl+V`）、分组注释框、60 步撤销重做、命令面板（`Ctrl+K`）与毫秒级纯文本/Markdown 剧本批量导入。 |
 | **Ren'Py 高频叙事特性** | 完整 **NVL** 堆叠与句前/句后 `nvl clear` · **对话气泡**（`kind=bubble`、`retain=True`、舞台拖拽 `bubble.tag_properties`） · **双人同屏对话**（`multiple=2`） · 一键创建 **`label splashscreen`** · 跨周目 **`persistent.*`** 持久变量 · 5 套零配置 **`AudioFilter`** 音频滤镜（回忆混响、电话通讯、门外闷音、水下梦境、广播高通） · 自动包裹 `_("...")` 兼容官方多语言翻译。 |
-| **16:9 舞台与 ATL 演出** | 悬浮画中画预览 + 全屏舞台导演模式 · 本地项目资源流式加载（支持 ETag/Range） · LayeredImage 与 Live2D 属性配置 · 可复用 `transform` 库 · 真实还原 `camera`、`pause` 与 `window hide/show/auto`。 |
-| **一体化 GUI 设计器** | 严格 `init offset = -2 / -1 / 0` 导出（`02_ve_gui.rpy`） · 10 大官方界面 + 15 种自由拼装控件 + 6 套模板 · 可视化 `navigation` 导航与 `quick_menu` 快捷栏编辑器 · 台词描边/阴影配置 · 顶栏一键真机界面预览与独立导出。 |
+| **16:9 舞台与专业 ATL 演出** | 悬浮画中画预览 + 全屏舞台导演（默认 **静态** 满屏摆位 + 一键 **动画** 展开统一 NLE 时间轴并静默自动 K 帧） · 可缩放画外工作区与 60 步撤销/重做 · 分属性通道、`parallel:` 循环轨、贝塞尔 `knot` 弧线、洋葱皮、12 曲线 SVG 选择器 · 原生 `blend` / `blur` / `crop` 特写 / `matrixcolor` 调色 · 入场/反应/循环预设库 · 可复用 `transform` 库 · LayeredImage / Live2D · `camera` / `pause` / `window`。 |
+| **转场特效与序列帧 / 眨眼工坊** | **自定义转场与屏幕 VFX 工坊**（18 预设 + 可视化配置 `Dissolve`、带色 `Fade`、`ImageDissolve` 灰度遮罩、`CropMove`、`Pixellate`、`AlphaDissolve`、`MultipleTransition` 及实时动画预览） · 图像定义内置 **序列帧与随机眨眼工坊**（批量选图、单帧时长、一键生成 `choice: pause` + `repeat` 眨眼 ATL）。 |
+| **一体化 GUI 设计器** | 打开 GUI 编辑器默认直达 **GUI 设计器** · 严格 `init offset = -2 / -1 / 0` 导出（`02_ve_gui.rpy`） · 10 大官方界面 + 15 种自由拼装控件 + 6 套模板 · 可视化 `navigation` 导航与 `quick_menu` 快捷栏编辑器 · 台词描边/阴影配置 · 顶栏一键真机界面预览与独立导出。 |
 | **真引擎联调与工程安全** | 内置本地认证桥接服务，真实 **`renpy.exe lint`** 错误精确定位到节点（`# @ve:node=...`）、一键**试玩**与**从此节点试玩（`--warp`）**、旧工程 `options/gui/screens` 导入与自动备份、原子写入与历史快照回滚、**默认素瓷浅色 / 深色主题径向扩散动效切换**，以及 100% 纯 UTF-8 四语界面（简中 / 繁中 / 英文 / 日语）。 |
 
 ---
@@ -136,7 +137,7 @@ python scripts/sync_visual_editor_runtime.py --check
 ### 3. 运行全量自动化测试
 
 ```powershell
-# 1. 纯 UTF-8 与四语词典 100% 一致性校验（1,800 个 key × 4 语种）
+# 1. 纯 UTF-8 与四语词典 100% 一致性校验（1,930 个 key × 4 语种）
 python scripts/check_i18n.py
 
 # 2. 前端模块单元测试（舞台、GUI 设计器、工作台、叙事辅助）
@@ -149,6 +150,7 @@ python -m unittest discover -s tests/visual_editor -v
 
 # 4. 真实无头 Chrome 浏览器 E2E 与真 Ren'Py 8.5.2 像素级坐标校准回归
 node tests/visual_editor/test_e2e_stage.mjs
+node tests/visual_editor/test_e2e_pro_animation.mjs
 node tests/visual_editor/test_e2e_v08_gui_and_workbench.mjs
 node tests/visual_editor/test_e2e_v09_features.mjs
 node tests/visual_editor/test_real_renpy_position_and_compile_parity.mjs
@@ -205,7 +207,7 @@ flowchart LR
 - [x] **v0.7** — 16:9 悬浮画中画舞台、全屏舞台导演、ATL 关键帧与 `matrixcolor` 调色、可复用 Transform 库、镜头与停顿、多文件导出与原子快照
 - [x] **v0.8 / v0.8.2** — 一体化单画布三栏 GUI 设计器（10 大官方界面、6 套自定义模板、PNG 主题重绘、4/8 参数九宫格）、真引擎 `lint` 点击跳节点与一键试玩、多选/分组/剧本批量导入
 - [x] **v0.9 RC** — 可拖拽对话气泡、NVL 与 `nvl clear`、双人 `(multiple=2)` 对话、开场画面与启动预载图、`persistent.*`、5 套音频滤镜、纯 UTF-8 四语 100% 校验（EN / 简中 / 繁中 / 日本語）、内置示例工程与补丁一键回滚
-- [x] **v1.0.0 GA** — 真 Ren'Py 8.5.2 编译与亚像素级舞台/镜头/气泡/GUI 坐标一致性回归、四语 GitHub Pages 在线使用手册（EN / 简中 / 繁中 / 日本語）、统一右键删除、瓷白/曜黑径向切换动效，以及带 `SHA256SUMS.txt` 的正式 `v1.0.0` 完整版与补丁版 Release
+- [x] **v1.0.0 GA** — 统一单时间轴 NLE + 剪映式舞台导演（默认静态 / 一键动画静默自动 K 帧、可缩放画外工作区、分属性轨道、`parallel:` 循环、贝塞尔曲线、`blend`/`blur`/`crop`、12 曲线 SVG 选择器）、自定义转场与屏幕 VFX 工坊、序列帧与随机眨眼工坊、真 Ren'Py 8.5.2 编译与亚像素级坐标一致性回归、四语 GitHub Pages 在线使用手册（EN / 简中 / 繁中 / 日本語）、统一右键删除、瓷白/曜黑径向切换动效，以及带 `SHA256SUMS.txt` 的正式 `v1.0.0` 完整版与补丁版 Release
 
 ---
 

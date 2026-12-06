@@ -66,12 +66,12 @@ Ren'Py is one of the strongest visual novel engines ever built, yet staging spri
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/assets/stage-director.png" alt="16:9 Fullscreen Stage Director with ATL Keyframes" width="100%" />
-      <p align="center"><sub><b>16:9 Stage Director &amp; ATL Keyframe Timeline</b></sub></p>
+      <img src="docs/assets/stage-director.png" alt="16:9 Fullscreen Stage Director & Unified NLE Animation Studio" width="100%" />
+      <p align="center"><sub><b>16:9 Stage Director &amp; Unified NLE Animation Studio</b></sub></p>
       <ul>
-        <li>Drag, scale, and rotate sprites directly on a 1:1 16:9 canvas with safe-zone &amp; rule-of-thirds guides.</li>
-        <li>Author multi-keyframe ATL timelines with Ren'Py warpers, pauses, loops, camera zoom/pan, and <code>matrixcolor</code> mood grading.</li>
-        <li>Drag and resize <b>Speech Bubbles</b> (<code>kind=bubble</code>) right on stage across all 5 tail presets.</li>
+        <li>Opens in clean full-height <b>Static</b> mode for drag/scale/rotate posing on a zoomable Pasteboard 16:9 stage (<code>35%–250%</code>, offscreen mask, live Drag HUD, 60-step Undo/Redo).</li>
+        <li>Switch to <b>Animate</b> mode for a unified fixed-scale multi-actor NLE timeline with silent auto-keyframing, resizable clip bars, per-property channels, <code>parallel:</code> loops, Bézier curved paths, Onion Skin, and a 12-curve SVG Warper picker.</li>
+        <li>CapCut-style <b>Visual</b> &amp; <b>Animation</b> inspector featuring scrubbable numbers, 360° dial, 6-way align &amp; flip, native Ren'Py <code>blend</code> (<code>normal/add/multiply/min/max</code>), <code>blur</code>, <code>crop</code> cut-ins, <code>matrixcolor</code>, and 1-click Entrance/Reaction/Loop presets.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -94,8 +94,9 @@ Ren'Py is one of the strongest visual novel engines ever built, yet staging spri
 | :--- | :--- |
 | **Node Graph & Narrative** | Multi-label graphs (`start`, `splashscreen`, sub-labels), branching `menu` & `if/elif/else`, `call/jump/return`, multi-select & alignment toolbar, cross-label `Ctrl+C / Ctrl+V`, group comment boxes, 60-step Undo/Redo, Command Palette (`Ctrl+K`), and millisecond batch text/Markdown script import. |
 | **Ren'Py Narrative Depth** | Full **NVL** stack with `nvl clear` before/after · **Speech Bubbles** (`kind=bubble`, `retain=True`, live draggable `bubble.tag_properties`) · **Dual Simultaneous Dialogue** (`multiple=2`) · 1-click **`label splashscreen`** starter · Cross-playthrough **`persistent.*`** variables · 5 zero-config **`AudioFilter`** presets (`Reverb`, `Phone`, `Muffled`, `Underwater`, `Highpass`) · `_("...")` translation-ready exports. |
-| **16:9 Stage & ATL Motion** | Floating PiP preview + Fullscreen Director modal · Real project asset streaming with ETag/Range support · LayeredImage & Live2D metadata · Reusable `transform` library · `camera` + `pause` + `window hide/show/auto` fidelity. |
-| **Unified GUI Studio** | Strict `init offset = -2 / -1 / 0` export (`02_ve_gui.rpy`) · 10 official screens + 15 WYSIWYG screen widgets + 6 templates · Visual `navigation` & `quick_menu` builders · Outlines editor · Real Ren'Py live screen preview & export. |
+| **16:9 Stage & Pro ATL Studio** | Floating PiP preview + Fullscreen Stage Director (default **Static** mode + 1-click **Animate** unified NLE timeline with silent auto-keyframing) · Zoomable Pasteboard canvas & 60-step Undo/Redo · Per-property channels, `parallel:` loops, Bézier `knot` curves, Onion Skin, 12-curve SVG Warper picker · Native `blend`, `blur`, `crop` cut-ins, `matrixcolor` · Entrance/Reaction/Loop presets · Reusable `transform` library · LayeredImage & Live2D · `camera` + `pause` + `window hide/show/auto`. |
+| **Transitions & Frame/Blink VFX** | **Custom Transition & Screen VFX Studio** (18 presets + visual builder for `Dissolve`, colored `Fade`, `ImageDissolve` masks, `CropMove`, `Pixellate`, `AlphaDissolve`, `MultipleTransition` with live preview) · **Visual Frame-Sequence & Blink Studio** inside Image Definitions (batch image picker, per-frame holds, 1-click random `choice: pause` + `repeat` blink generator). |
+| **Unified GUI Studio** | Opens directly to **GUI Studio** by default · Strict `init offset = -2 / -1 / 0` export (`02_ve_gui.rpy`) · 10 official screens + 15 WYSIWYG screen widgets + 6 templates · Visual `navigation` & `quick_menu` builders · Outlines editor · Real Ren'Py live screen preview & export. |
 | **Real Engine Loop & Safety** | Built-in local bridge with real **`renpy.exe lint`** mapped directly to node IDs (`# @ve:node=...`), 1-click **Play** and **Play from Node (`--warp`)**, legacy `options/gui/screens` importer with automatic backup, atomic writes + timestamped snapshots, **Porcelain Light (default) / Obsidian Dark theme with circular radial transition**, and 100% 4-locale UTF-8 UI (`en` / `zh-CN` / `zh-TW` / `ja`). |
 
 ---
@@ -136,7 +137,7 @@ python scripts/sync_visual_editor_runtime.py --check
 ### 3. Run the Full Verification Suite
 
 ```powershell
-# 1. Pure UTF-8 & 4-locale i18n parity check (1,800 keys x 4 locales)
+# 1. Pure UTF-8 & 4-locale i18n parity check (1,930 keys x 4 locales)
 python scripts/check_i18n.py
 
 # 2. ESM unit tests (Stage, GUI Studio, Workbench, narrative helpers)
@@ -149,6 +150,7 @@ python -m unittest discover -s tests/visual_editor -v
 
 # 4. Headless Chrome real-browser E2E & real Ren'Py 8.5.2 pixel-parity suites
 node tests/visual_editor/test_e2e_stage.mjs
+node tests/visual_editor/test_e2e_pro_animation.mjs
 node tests/visual_editor/test_e2e_v08_gui_and_workbench.mjs
 node tests/visual_editor/test_e2e_v09_features.mjs
 node tests/visual_editor/test_real_renpy_position_and_compile_parity.mjs
@@ -205,7 +207,7 @@ flowchart LR
 - [x] **v0.7** — Floating 16:9 PiP Stage, Fullscreen Stage Director, ATL Keyframes & `matrixcolor`, Reusable Transforms, Camera & Pause, Multi-File Export, Atomic Snapshots
 - [x] **v0.8 / v0.8.2** — Unified Single-Canvas 3-Column GUI Studio (10 Official Screens, 6 Custom Templates, PNG Recolor, 4/8-Arg 9-Slice), Real Ren'Py `lint` Jump-to-Node & 1-Click Play, Multi-Select / Groups / Batch Script Import
 - [x] **v0.9 RC** — Speech Bubbles (Stage-Draggable), NVL + `nvl clear`, Dual `(multiple=2)` Dialogue, Splashscreen & Presplash, `persistent.*`, 5 AudioFilter Presets, Pure UTF-8 4-Locale i18n Parity (`en` / `zh-CN` / `zh-TW` / `ja`), Built-in Showcase Project & 1-Click Patch Rollback
-- [x] **v1.0.0 GA** — Real Ren'Py 8.5.2 compile & sub-pixel Stage/Camera/Bubble/GUI parity verification, 4-locale GitHub Pages interactive manual (`EN / 简中 / 繁中 / 日本語`), unified right-click delete, Porcelain Light / Obsidian Dark animated theme, and stable `v1.0.0` Full & Patch releases with `SHA256SUMS.txt`
+- [x] **v1.0.0 GA** — Unified NLE + CapCut-style Stage Director (default Static / 1-click Animate with silent auto-keyframing, zoomable Pasteboard, per-property channels, `parallel:` loops, Bézier curves, `blend`/`blur`/`crop`, 12-curve SVG Warper picker), Custom Transition & Screen VFX Studio, Visual Frame-Sequence & Blink Studio, real Ren'Py 8.5.2 compile & sub-pixel parity verification, 4-locale GitHub Pages interactive manual (`EN / 简中 / 繁中 / 日本語`), unified right-click delete, Porcelain Light / Obsidian Dark animated theme, and stable `v1.0.0` Full & Patch releases with `SHA256SUMS.txt`
 
 ---
 

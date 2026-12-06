@@ -2525,7 +2525,7 @@
 }
 
 .ve-cc-label {
-  width: 52px;
+  min-width: 64px;
   flex-shrink: 0;
   font-size: 11.5px;
   color: var(--text-secondary);

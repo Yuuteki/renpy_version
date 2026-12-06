@@ -8,8 +8,8 @@ window.MANUAL_CHAPTERS["en"].push(
       {
         type: "figure",
         src: "./assets/stage-director.png",
-        alt: "Ren'Py Visual Editor Fullscreen 16:9 Stage Director interface",
-        caption: "Fullscreen 16:9 Stage Director: native-aspect virtual canvas with composition guides in the center, Stage Layers, Position & Transform, and Color & Mood inspectors on the right, and the three-mode Static / Presets / Keyframes motion dock at the bottom.",
+        alt: "Ren'Py Visual Editor Fullscreen 16:9 Stage Director and unified NLE animation studio",
+        caption: "Fullscreen 16:9 Stage Director (Animate mode): top bar with 1-click Static | Animate mode switching and 60-step Undo/Redo, zoomable Pasteboard 16:9 stage in the center, CapCut-style Visual | Animation inspector on the right, and a fixed-scale multi-actor NLE timeline at the bottom.",
       },
       {
         type: "h2",
@@ -32,9 +32,9 @@ window.MANUAL_CHAPTERS["en"].push(
           ],
           [
             "**Fullscreen 16:9 Stage Director**",
-            "Dragging sprites directly into position, tuning scale, rotation, and anchors, choreographing presets or keyframes, and grading `matrixcolor` mood filters",
-            "Click **Expand** in the PiP title bar, **double-click the PiP viewport**, or open it from any `Image` or `Camera` node inspector",
-            "Full 16:9 virtual-pixel stage, Safe Zone, Grid, and Path overlays, Stage Layers list, Position & Transform and Color & Mood inspectors, and a live ATL Preview drawer",
+            "Dragging sprites in a zoomable pasteboard, tuning scale, rotation, blend mode, focus blur, cut-in crops, and color grading, and switching to Animate mode for multi-actor keyframes and presets",
+            "Click **Expand** in the top-right PiP title bar, or **double-click the PiP viewport** directly",
+            "Zoomable 16:9 Pasteboard stage, bottom-left frosted view pills (Safe Zone / Grid / Path / Onion Skin), right-hand Visual | Animation inspector, bottom multi-actor NLE timeline, and live ATL Preview drawer",
           ],
         ],
       },
@@ -67,9 +67,10 @@ window.MANUAL_CHAPTERS["en"].push(
       {
         type: "ul",
         items: [
-          "**Apply & Close** and **Back to Graph**: Commit your updated placement, color grading, and motion back to the node, trigger an autosave, and immediately refresh both the graph and generated `.rpy` output.",
-          "**Discard**: Throw away every experimental change made since entering the Stage Director and return to the graph untouched. Ideal for testing bold framing or extreme camera angles without risk.",
-          "**Stage Layers quick switching**: The top of the right panel lists the active `Camera`, every character currently on stage (with `z:layer` badges), and the background. Click any layer row (or click another character directly on the canvas) to save the current node automatically and switch focus so you can balance multi-character staging in one flow.",
+          "**Default Static mode + 1-click Animate switch**: Opening an un-animated node defaults to a clean full-height **Static** layout view (hiding the timeline, playback controls, and `< ◇ >` keyframe diamonds so you can focus on staging without accidental keyframes). Click **Animate** in the top bar (or switch to the right-hand **Animation** preset tab) to expand the unified multi-actor NLE timeline; nodes with existing animations reopen directly in Animate mode. Toggling back to **Static** safely stashes your active animation (marked by an indicator dot on the **Animate** button) so clicking **Animate** again or pressing [[Ctrl+Z]] restores it losslessly.",
+          "**Zoomable Pasteboard & Live Drag HUD**: Scroll the mouse wheel over the stage to zoom freely from `35%` to `250%` (with `- / Fit / +` controls in the top bar), and Middle-click or hold [[Alt]] + drag to pan the viewport. A dimmed offscreen mask frames the 16:9 boundary so sprites parked offscreen remain visible and easy to drag back in. While dragging, scaling, or rotating, a live HUD floats at top-center showing real-time coordinates, angle, and scale.",
+          "**60-step In-Modal Undo/Redo & Safe Exit**: Press [[Ctrl+Z]] / [[Ctrl+Y]] (or click `↶ / ↷` in the top bar) anytime inside the modal to undo or redo drags, slider adjustments, keyframes, and mode switches. Click **Apply & Close** or **Back to Graph** to write all updates (including multi-actor edits) back to the graph, or click **Discard** to drop the entire draft session untouched.",
+          "**Direct multi-actor switching**: Click another character directly on the 16:9 stage, or click any actor, camera, or background row in the bottom timeline's **Actors & Tracks** tree in Animate mode to switch targets seamlessly without closing the dialog.",
         ],
       },
       {
@@ -79,7 +80,7 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "In the top-right corner of the **Position & Transform** inspector, a **`0-1` / `px`** switch toggles between Ren'Py's two native coordinate semantics. When you switch modes, the editor converts values using your project's virtual resolution (default `1920x1080`) so the sprite **never shifts on screen**.",
+        text: "Beside the **Visual -> Basic -> Position & Size** header in the right inspector, a **`0-1` / `px`** toggle switches between Ren'Py's two native coordinate semantics. When you switch modes, the editor converts values automatically using your project resolution (default `1920x1080`), including existing position keyframes and curved-path knots, so sprites **never jump on screen**. Every numeric label in the inspector (`Scale`, `X`, `Y`, `Rotation`, `Opacity`, `ΔX`, `ΔY`) also supports **dragging left/right on the label to scrub smoothly** (hold [[Shift]] for faster scrubbing) and **double-clicking to reset to default**.",
       },
       {
         type: "table",
@@ -140,7 +141,7 @@ window.MANUAL_CHAPTERS["en"].push(
         items: [
           "**Why character sprites default to `xanchor 0.5, yanchor 1.0` (Bottom Center `BC`)**: Characters in a visual novel have different heights (one sprite may be `920px` tall, another `760px`). Putting the pin at the center of the feet (`0.5, 1.0`) and hanging it on the bottom edge (`ypos 1.0`) keeps every character grounded on the baseline. Better yet, increasing `zoom` to step closer scales them naturally upward from their feet instead of making them float.",
           "**Why icons, props, CG overlays, and the camera default to `xanchor 0.5, yanchor 0.5` (Center `C`)**: Pinning an image at its center and placing it at `(0.5, 0.5)` (`truecenter`) makes scaling expand evenly outward and makes rotation spin cleanly in place.",
-          "**Zero-jump 3x3 anchor reassignment**: Clicking any cell in the right inspector's 3x3 **Anchor Point** grid (`TL` / `TC` / `TR` / `ML` / `C` / `MR` / `BL` / `BC` / `BR`) automatically back-calculates a new `xpos / ypos` so the sprite **stays frozen in place while only its pivot moves**, sparing you manual math.",
+          "**Zero-jump 3x3 anchor reassignment**: Clicking any cell in the 3x3 **Anchor Point** grid (`TL` / `TC` / `TR` / `ML` / `C` / `MR` / `BL` / `BC` / `BR`) inside the collapsible **Offset / Presets / Anchor** section automatically back-calculates a new `xpos / ypos` so the sprite **stays frozen in place while only its pivot moves**, sparing you manual math.",
         ],
       },
       {
@@ -150,7 +151,7 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "Six quick-position chips at the top of the inspector match Ren'Py's classic staging transforms verbatim. Click any chip to snap to standard framing, then drag to fine-tune:",
+        text: "Expand the collapsible **`Offset / Presets / Anchor`** section at the bottom of **Visual -> Basic** to access 6 quick-position chips matching Ren'Py's classic staging transforms verbatim (alongside the 3x3 anchor grid and pixel offset inputs). Meanwhile, the bottom of the **Position & Size** card keeps a permanent 6-way Align (Left / Center H / Right / Top / Center V / Bottom) and Horizontal/Vertical Flip icon bar ready in one click:",
       },
       {
         type: "table",
@@ -171,15 +172,15 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "Beyond 2D translation, the Position & Transform inspector gives you live WYSIWYG control over every core geometric property:",
+        text: "Beyond 2D translation, the CapCut-style **Visual** inspector gives you live WYSIWYG control over every geometric, blending, blur, and crop property:",
       },
       {
         type: "ul",
         items: [
-          "**Uniform scale (`zoom`) and non-uniform scale (`xzoom` / `yzoom`)**: `zoom` spans `0.05` to `8.0` for proportional scaling. Under the hood in ATL, final horizontal scale equals `zoom * xzoom` and final vertical scale equals `zoom * yzoom`, supporting both clean push-ins and expressive squash-and-stretch.",
-          "**One-click horizontal mirror (`Flip H`)**: Toggles `xzoom` between `1.0` and `-1.0`, emitting `xzoom -1.0`. When your art asset only faces right but the scene calls for the character to stand on the right side facing left toward the protagonist, flip it in one click instead of exporting duplicate mirrored PNGs.",
-          "**Opacity (`alpha`)**: Ranges from `0.0` (fully invisible) to `1.0` (fully opaque), useful for ghosts, translucent memories, and keyframed fades.",
-          "**3D depth (`zpos`)**: Defaults to `0` and activates when the camera enables 3D perspective (`perspective True`). Positive values pull the layer closer to the lens; negative values push it deeper into the background (covered in Chapter 10).",
+          "**Uniform Scale toggle & non-uniform scale (`zoom` / `xzoom` / `yzoom`)**: **Uniform Scale** is on by default with a percentage slider (`10%` to `300%`, numeric input `5%` to `800%`). Turning off Uniform Scale reveals independent horizontal and vertical scale sliders for expressive squash-and-stretch.",
+          "**360-degree rotation dial & 6-way Align / H & V Flip bar**: Drag the interactive 360-degree dial next to **Rotation** to spin intuitively (hold [[Shift]] to snap every `15°`, double-click to reset to `0°`). Use the 6-way Align bar to snap edges or centers instantly, and click the Horizontal or Vertical Flip buttons beside it to invert `xzoom` or `yzoom` (`xzoom -1.0` / `yzoom -1.0`) without exporting mirrored art assets.",
+          "**Native Ren'Py blend modes (`blend`) & Opacity (`alpha`)**: Right on the first screen of **Visual -> Basic**, the **Blend** group exposes all 5 native Ren'Py 8.5.2 blend modes (`normal`, `add`, `multiply`, `min`, `max`) alongside a `0%` to `100%` Opacity slider for glowing light flares, shadow overlays, and translucent silhouettes.",
+          "**Focus Blur (`blur`), Cut-In Crop (`crop`) & 3D Depth (`zpos`)**: Switch to the **Visual -> Mask & Blur** sub-tab to dial in `0` to `100px` focus blur (keyframeable for rack-focus pulls), apply 1-click **Cut-In Strip** / **Upper Half** / **Full** crop masks, and set 3D stage depth `zpos` (covered in Chapter 10).",
         ],
       },
       {
@@ -207,7 +208,7 @@ window.MANUAL_CHAPTERS["en"].push(
         items: [
           "**`zorder` (integer depth)**: Every sprite defaults to `zorder 0`, where newer sprites draw on top of older ones. Higher numbers render in front: for example, a foreground railing at `zorder 20`, the active speaker at `zorder 10`, and distant bystanders at `zorder -5`.",
           "**`behind` (render behind a specific tag)**: Enter the tag of another visible image (such as `eileen`) to slot the current sprite directly behind it (`show sakura_petals behind eileen`), without renumbering your entire scene's `zorder` stack.",
-          "**Three top-bar composition overlays**: The Stage Director toolbar includes **Safe Zone** (marks title-safe borders and the bottom dialogue box footprint so text never covers a character's chin or expression), **Grid** (rule-of-thirds guides plus `16px` magnetic snapping to `25%`, `1/3`, `50%`, `2/3`, and `75%` of the canvas as well as sibling sprites' centerlines and foot baselines), and **Path** (draws the anchor's trajectory and keyframe nodes directly over the stage when presets or keyframes are active).",
+          "**Bottom-left frosted view pills**: Floating at the bottom-left corner of the stage are **Safe Zone** (marks title-safe borders and the bottom dialogue box footprint so text never covers a character's expression) and **Grid** (rule-of-thirds guides plus `16px` magnetic snapping to `25%`, `1/3`, `50%`, `2/3`, and `75%` of the canvas as well as sibling sprites' foot baselines and centerlines). Entering **Animate** mode also reveals **Path** (draws the anchor trajectory with draggable blue Bézier `knot` curve handles right on the stage) and **Onion Skin** (overlays translucent ghost silhouettes of neighboring frames for precise spacing).",
         ],
       },
       {
@@ -221,9 +222,9 @@ window.MANUAL_CHAPTERS["en"].push(
         codeTitle: "Generated Standard Ren'Py ATL Script",
         actionText: "Let's place `eileen happy` on the left third, slightly leaning in and facing right:",
         actionItems: [
-          "In the node inspector, set `Z-Order` to `10`, then double-click the 16:9 PiP stage to open the Fullscreen Director.",
+          "In the node inspector, set `Z-Order` to `10`, then double-click the top-right 16:9 PiP stage to open the Fullscreen Director.",
           "Confirm the coordinate toggle is on **`0-1`** (Relative), drag Eileen until she snaps near the left rule-of-thirds line (`xpos 0.34`, `ypos 1.0`), and nudge `xoffset` to `-12`.",
-          "Set `zoom` to `1.08`, click **`Flip H`** to mirror her facing direction, and set `rotate` to `-6` degrees.",
+          "Set **Scale** to `108%` (`zoom 1.08`), click **`Flip H`** in the Align & Flip bar to mirror her facing direction, and dial **Rotation** to `-6°`.",
           "Open **`ATL Preview`** in the top bar to verify the live code, then click **`Apply & Close`**.",
         ],
         code: "show eileen happy zorder 10:\n    subpixel True\n    transform_anchor True\n    xpos 0.34 ypos 1.0 xanchor 0.5 yanchor 1.0 xoffset -12 zoom 1.08 xzoom -1.0 rotate -6.0",
@@ -246,7 +247,7 @@ window.MANUAL_CHAPTERS["en"].push(
           },
           {
             q: "How can I quickly align two characters' feet on the exact same horizontal line?",
-            a: "Keep the top-bar **Grid** toggle enabled. As you drag the second character near the bottom edge of the first, the magnetic snapping engine detects sibling sprites' `Baseline` (foot line) and `Align X` (centerline), flashing a highlight guide so releasing the mouse locks them pixel-level.",
+            a: "Keep the **Grid** pill enabled in the bottom-left frosted view bar. As you drag the second character near the bottom edge of the first, the magnetic snapping engine detects sibling sprites' `Baseline` (foot line) and `Align X` (centerline), flashing a highlight guide so releasing the mouse locks them pixel-level.",
           },
         ],
       },
@@ -256,13 +257,13 @@ window.MANUAL_CHAPTERS["en"].push(
     id: "stage-atl",
     navTitle: "9. ATL Keyframes & 15 Motion Presets",
     title: "ATL Keyframe Timeline, 15 Motion Presets & Color Grading",
-    lead: "Great visual novels come alive through timing: crisp slide-ins, startled hops, non-speaker dimming, sepia flashbacks, and subtle breathing loops. This chapter covers the Motion Dock's three modes, all 15 built-in visual novel presets, multi-beat keyframe choreography, `matrixcolor` atmosphere grading, and the reusable `Transform` library.",
+    lead: "Great visual novels come alive through timing: crisp slide-ins, startled hops, non-speaker dimming, sepia flashbacks, and subtle breathing loops. This chapter covers the unified Static / Animate workflow, the CapCut-style Visual | Animation inspector, all 15 built-in visual novel presets, multi-actor NLE keyframe choreography, `matrixcolor` atmosphere grading, and the reusable `Transform` library.",
     blocks: [
       {
         type: "figure",
         src: "./assets/guide/stage-presets.png",
-        alt: "15 built-in visual novel motion presets and tuning controls in the 16:9 Stage Director",
-        caption: "The Presets tab in the Fullscreen Stage Director's bottom dock: apply entrance, exit, and acting animations in one click, fine-tune Duration, Intensity, and Warper live, or convert any preset into editable keyframes.",
+        alt: "Right-hand Animation preset library and unified bottom NLE timeline in the 16:9 Stage Director",
+        caption: "The right-hand Animation tab groups Entrance, Reaction, and Loop presets alongside live Duration, Intensity, and Warper controls; clicking any preset writes directly editable keyframes onto the unified NLE timeline below.",
       },
       {
         type: "h2",
@@ -271,29 +272,29 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "The bottom Motion Dock of the Fullscreen Stage Director offers three tabs: **`Static`**, **`Presets`**, and **`Keyframes`**. Pick the mode that matches the complexity of your beat:",
+        text: "The redesigned Stage Director replaces fragmented motion tabs with a clean video-editor mental model: **`Static | Animate`** in the top bar toggles animation workflow on or off, the right inspector splits into **`Visual`** (`Basic` / `Mask & Blur` / `Color`) and **`Animation`** (`Entrance` / `Reaction` / `Loop` + `None (Clear)`), and the bottom always hosts **one unified fixed-scale (`px/s`) multi-actor NLE timeline**:",
       },
       {
         type: "table",
-        headers: ["Mode Tab", "Underlying State", "When to Use It", "Generated Output"],
+        headers: ["Workflow", "How to Enter", "When to Use It", "Core Experience"],
         rows: [
           [
-            "**Static**",
-            "`mode: none`",
-            "Fixed placement, scale, rotation, or static color grading with no time-based movement",
-            "Single-line static ATL properties (pair with `with dissolve` for clean cuts)",
+            "**Static Staging (`Static`)**",
+            "Default when opening an un-animated node, or click **`Static`** in the top bar",
+            "Fixed placement, scale, rotation, blend mode, focus blur, cut-in crops, or static color grading",
+            "Hides the timeline and `< ◇ >` keyframe diamonds so the 16:9 stage fills the screen with zero accidental keyframes",
           ],
           [
-            "**Presets**",
-            "`mode: preset`",
-            "80% of everyday visual novel acting: entrances, exits, nods, surprised hops, impact shakes, idle breathing, speaker highlight and dimming",
-            "One-click multi-step ATL easing statements with live sliders for duration, intensity, and warper curve",
+            "**Preset Library (`Animation` Tab)**",
+            "Click **`Animation`** at the top of the right panel (auto-expands timeline): `Entrance` / `Reaction` / `Loop` + `None (Clear)`",
+            "80% of everyday visual novel acting: slides, exits, nods, surprise hops, impact shakes, dimming/highlighting, and infinite loops",
+            "Clicking any card writes editable keyframes or `∞` `parallel:` loop tracks straight onto the timeline and previews immediately",
           ],
           [
-            "**Keyframes**",
-            "`mode: keyframes`",
-            "Multi-beat choreography (such as slide in -> pause 0.2s -> lean closer), custom curved paths, or synchronized movement and color transitions",
-            "Chronologically compiled `pause` and `warper duration props...` statements with interactive timeline scrubbing",
+            "**Per-Property NLE Timeline (`Visual` Tab)**",
+            "Click **`Animate`** in the top bar, click any time on the fixed-scale (`px/s`) ruler, then drag on stage or adjust sliders",
+            "Multi-beat choreography, multi-actor staging, Bézier `knot` curved paths, rack-focus blur, cut-in masks, or animated color shifts",
+            "Silent auto-keyframing (auto-anchors `0.00s` start and keys the active playhead), expandable per-property channels, resizable clip duration bars, and clickable segment bars opening the 12-curve SVG Warper picker",
           ],
         ],
       },
@@ -334,16 +335,16 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "Selecting any preset reveals four live tuning controls and one graduation button on the right side of the dock:",
+        text: "Selecting any preset card in the right-hand **Animation** tab reveals live tuning controls below and keeps the unified NLE timeline synced automatically:",
       },
       {
         type: "ul",
         items: [
-          "**Duration**: Slider from `0.1s` to `4.0s`. Tighten comedic beats to `0.25s-0.35s`, or stretch suspenseful and emotional moments to `0.8s-1.5s`.",
+          "**Duration**: Slider from `0.1s` to `4.0s`. Updates timeline keyframes live; tighten comedic beats to `0.25s-0.35s`, or stretch suspenseful and emotional moments to `0.8s-1.5s`.",
           "**Intensity**: Multiplier from `0.2x` to `2.5x`. Scales slide distance, jump height, shake amplitude, or filter strength proportionally (e.g., `Surprise Hop` at `1.6x` becomes a cartoonish leap, while `0.5x` becomes a subtle flinch).",
           "**Warper**: Override the default easing curve; switching **Slide In (Left)** to `easeout_back` adds a playful slight overshoot on arrival.",
-          "**Repeat loop**: Appends `repeat` at the end of the generated ATL block so the motion loops continuously until interrupted by another `show` or `hide`.",
-          "**Convert to Keyframes**: Love a preset's base motion but want to tack on a pause or a second beat? Click **Convert to Keyframes** to expand the preset losslessly into individual timeline keyframes for full manual editing.",
+          "**`Loop` sub-tab (`parallel:` tracks) & timeline Loop selector**: Switch to **Animation -> Loop** to stack independent `∞` infinite loop tracks (gentle float, pulse scale, soft sway, focus breathe, exported as native Ren'Py `parallel:` blocks) simultaneously alongside main-track entrance motion. The bottom timeline toolbar's **Loop** dropdown also sets the main track to `Once`, `Repeat Forever` (`repeat`), or `Repeat N Times` (`repeat N`).",
+          "**Seamless refinement & `None (Clear)`**: No extra conversion step is required because presets populate directly editable keyframes onto the NLE timeline. Switch back to **Visual**, drag diamonds, resize clip duration bars from their right edge, or click any segment bar to pick an easing curve; click **`None (Clear)`** at the top-left of the Animation tab to clear animation in one click.",
         ],
       },
       {
@@ -353,26 +354,26 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "Let's build a classic dramatic entrance (**Slide in from left -> Pause 0.2s -> Lean slightly closer**) step by step on the Keyframes timeline:",
+        text: "Let's build a classic dramatic entrance (**Slide in from left -> Pause 0.2s -> Lean slightly closer**) step by step using Animate mode and silent auto-keyframing:",
       },
       {
         type: "steps",
         items: [
           {
-            title: "Set up the starting pose (base state and Keyframe #1)",
-            text: "Select your `show eileen smile` node and double-click the PiP preview to enter the Fullscreen Stage Director. Switch to the **`Keyframes`** tab at the bottom. Click **`+ Keyframe`** to create `KF #1`, set its `Duration (s)` to `0` (instant initial state), and set `xpos 0.18`, `ypos 1.0`, `zoom 1.0`, and `alpha 0.0` in the right inspector so Eileen starts slightly off to the left and invisible.",
+            title: "Switch to Animate mode and set the 0.00s starting pose",
+            text: "Select your `show eileen smile` node, double-click the top-right 16:9 PiP stage to open the Stage Director, and click **`Animate`** in the top bar to reveal the unified NLE timeline. Confirm the playhead is at `0.00s`, then drag Eileen slightly left (`xpos 0.18`) and scrub **Opacity** to `0%` in **Visual -> Basic** to establish her starting state.",
           },
           {
-            title: "Add Keyframe #2: smooth slide-in entrance",
-            text: "Click **`+ Keyframe`** again to create `KF #2`. Drag Eileen directly on the 16:9 canvas to her left-third standing mark (`xpos 0.36`) and restore `alpha` to `1.0`. In the timeline bar, set `KF #2`'s `Duration (s)` to `0.45`, leave `Pause Before (s)` at `0`, and select `easeout_cubic` for `Warper` (fast start with a silky deceleration).",
+            title: "Click 0.45s and drag to target (silent auto-keyframing)",
+            text: "Click `0.45s` on the fixed-scale (`px/s`) timeline ruler, drag Eileen straight onto her left-third standing mark (`xpos 0.36`), and bring **Opacity** back to `100%`. Silent auto-keyframing automatically anchors the `0.00s` start state, writes keyframes at `0.45s`, and populates expandable `Position` and `Opacity` property channels with diamonds and segment bars.",
           },
           {
-            title: "Add Keyframe #3: hold 0.2s, then lean closer",
-            text: "Click **`+ Keyframe`** to create `KF #3`. Set `Pause Before (s)` to `0.2` (giving her a crisp 0.2-second beat after stopping), set `Duration (s)` to `0.38`, and pick `easeout_back` for a subtle elastic overshoot. In the right inspector, set `zoom` to `1.08` and `yoffset` to `18`.",
+            title: "Choreograph the 0.2s hold, elastic lean-in, and Warper curve",
+            text: "To hold for `0.2s` before stepping closer, click `0.65s` and click the `◇` diamond beside **Scale** to lock the current value, then click `1.03s` and set **Scale** to `108%` with `yoffset 18` (you can also drag the blue midpoint handle on the stage motion path to pull out a Bézier `knot` arc). Click the segment bar between `0.65s` and `1.03s` to open the **12-curve SVG Warper picker** and choose `easeout_back`.",
           },
           {
-            title: "Scrub, play back, and verify the generated ATL",
-            text: "Drag the timeline **Scrubber** to inspect the motion frame by frame, or press **`Play`** in the top bar to watch the full `0.00s / 1.03s` sequence. Open **`ATL Preview`** to verify the compiled statements, then click **`Apply & Close`**.",
+            title: "Choreograph multiple actors, play back, and verify ATL",
+            text: "Click any other actor in the bottom **Actors & Tracks** tree to coordinate reactions on the same timeline, drag a clip bar's right edge to resize total duration, or hold [[Ctrl]] + scroll wheel to zoom the timeline scale (`px/s`). Press [[Space]] to play the sequence, open **`ATL Preview`** in the top bar to inspect the output, and click **`Apply & Close`**.",
           },
         ],
       },
@@ -380,7 +381,7 @@ window.MANUAL_CHAPTERS["en"].push(
         type: "split",
         actionTitle: "Three-Beat Keyframe Choreography (Inline ATL)",
         codeTitle: "Auto-Generated Native Ren'Py Keyframe Code",
-        actionText: "Leaving the bottom export mode on the default **`Inline ATL`** compiles the entire timeline cleanly inside the `show` block:",
+        actionText: "Leaving the timeline export mode on the default **`Inline ATL`** compiles the entire timeline cleanly inside the `show` block:",
         actionItems: [
           "`KF #1` (`duration: 0`): Compiles to an instant initialization line taking zero elapsed time.",
           "`KF #2` (`duration: 0.45`, `easeout_cubic`): Smoothly glides Eileen into position while fading to full opacity.",
@@ -416,7 +417,7 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "Expand **Color & Mood (matrixcolor)** in the lower-right inspector to relight sprites dynamically at runtime. Instead of exporting separate Sunset, Night, Flashback, and Dimmed PNG copies in Photoshop, one master sprite handles every lighting setup:",
+        text: "Switch to the **Visual -> Color** sub-tab in the right inspector to relight sprites dynamically at runtime. Instead of exporting separate Sunset, Night, Flashback, and Dimmed PNG copies in Photoshop, one master sprite handles every lighting setup, complete with its own expandable `Color` keyframe channel on the timeline:",
       },
       {
         type: "tabs",
@@ -446,7 +447,7 @@ window.MANUAL_CHAPTERS["en"].push(
                 items: [
                   "**Monochrome freeze-frame**: Pull `Saturation` down to `0` and nudge `Contrast` to `1.15` for a stark cinematic black-and-white look during shocking reveals or tragic turns.",
                   "**Vivid highlight**: Push `Brightness` to `+0.06`, `Saturation` to `1.22`, and `Contrast` to `1.08` for magical awakenings or emotional climax frames.",
-                  "**Animated color shifts across keyframes**: In `Keyframes` mode, select different keyframes and apply different mood presets or slider values. Ren'Py smoothly interpolates between the two color matrices frame by frame (for example, shifting from Sunset to Night over 0.8 seconds, or bleeding color back into a monochrome flashback).",
+                  "**Animated color shifts across keyframes**: In **Animate** mode, move the playhead to different timestamps and apply different mood presets or slider values. Ren'Py smoothly interpolates between the two color matrices frame by frame (for example, shifting from Sunset to Night over 0.8 seconds, or bleeding color back into a monochrome flashback).",
                 ],
               },
             ],
@@ -466,18 +467,18 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "When a choreography beat (such as a one-off rooftop sunset entrance) only happens once in your script, leaving the bottom export bar on **`Inline ATL`** keeps everything self-contained. When you want to reuse a signature entrance across dozens of scenes, promote it into the left sidebar's **Transforms** library:",
+        text: "When a choreography beat (such as a one-off rooftop sunset entrance) only happens once in your script, leaving the export mode on **`Inline ATL`** keeps everything self-contained. When you want to reuse a signature entrance across dozens of scenes, promote it into the left sidebar's **Transforms** library:",
       },
       {
         type: "steps",
         items: [
           {
             title: "Choose a clear Python/Ren'Py identifier",
-            text: "In the export bar at the bottom-right of the Fullscreen Stage Director, enter a clean name such as `ve_rooftop_enter` (any spaces or hyphens are sanitized automatically into valid Ren'Py identifiers).",
+            text: "Think of a descriptive name such as `ve_rooftop_enter` (any spaces or hyphens you type are sanitized automatically into valid Ren'Py identifiers).",
           },
           {
-            title: "Click Save to Transforms",
-            text: "Visual Editor immediately registers a global `transform ve_rooftop_enter:` definition in the Transforms library and switches the current node's export mode to **`Reusable Transform`**.",
+            title: "Open the Save to Transforms popover",
+            text: "Click **`Save to Transforms`** at the far right of the Animate timeline toolbar to open the save popover, enter `ve_rooftop_enter`, and save. Visual Editor immediately registers a global `transform ve_rooftop_enter:` definition in the **Transforms** library and switches the current node's export mode to **`Reusable Transform`**.",
           },
           {
             title: "Reuse across scenes and update globally from one place",
@@ -491,7 +492,7 @@ window.MANUAL_CHAPTERS["en"].push(
         codeTitle: "Generated Global transform Definition & Clean Call Site",
         actionText: "After saving a \"night-to-sunset fade-in\" as `ve_rooftop_enter`, the exported script keeps the shared definition cleanly separated from your story labels:",
         actionItems: [
-          "Type `ve_rooftop_enter` in the export bar and click **`Save to Transforms`**.",
+          "Click **`Save to Transforms`** on the timeline toolbar, enter `ve_rooftop_enter` in the popover, and confirm.",
           "A project-wide `transform ve_rooftop_enter:` block is emitted once for all chapters to share.",
           "Inside story labels, verbose indented ATL collapses into a single readable line: `show eileen smile at ve_rooftop_enter`.",
         ],
@@ -539,8 +540,8 @@ window.MANUAL_CHAPTERS["en"].push(
       {
         type: "ul",
         items: [
-          "**3 dedicated camera presets**: When you select a `Camera` node and open the Fullscreen 16:9 Stage Director, the Presets dock switches to camera-tailored presets: **Camera Push In** (`cam_zoom_in`, default `0.8s` `easeout_cubic`), **Camera Pull Back** (`cam_zoom_out`, smoothly returns to `0.5, 0.5, zoom 1.0, rotate 0`), **Camera Shake** (`cam_shake`, 5-step damped screen shake), plus the shared **Flashback Sepia** (`flashback_sepia`) mood filter.",
-          "**Close-up push-ins and wide-background pans**: In `Keyframes` mode, lock your establishing frame in `KF #1`, then aim `xpos / ypos` toward a character's face and increase `zoom` (e.g., `1.28`) in `KF #2` for a smooth cinematic push-in. If your background artwork is wider than `1920px`, animating `xpos` pans cleanly across the panorama.",
+          "**3 dedicated camera presets**: When you select a `Camera` node and open the Fullscreen 16:9 Stage Director, switching to the right-hand **Animation** tab automatically filters to camera-tailored presets: **Camera Push In** (`cam_zoom_in`, default `0.8s` `easeout_cubic`), **Camera Pull Back** (`cam_zoom_out`, smoothly returns to `0.5, 0.5, zoom 1.0, rotate 0`), **Camera Shake** (`cam_shake`, 5-step damped screen shake), plus the shared **Flashback Sepia** (`flashback_sepia`) mood filter.",
+          "**Close-up push-ins and wide-background pans**: In **Animate** mode, set your establishing shot at `0.00s`, then pick a later time on the NLE timeline to aim `xpos / ypos` toward a character's face and increase `zoom` (e.g., `1.28`) for a smooth cinematic push-in. If your background artwork is wider than `1920px`, animating `xpos` pans cleanly across the panorama.",
           "**Smooth pull-back vs. instant reset**: To ease gently back to a wide shot, add a later `Camera` node using the **Camera Pull Back** preset. To snap all camera offsets, zoom, and 3D perspective back to zero cleanly on a scene cut, check **`Reset camera to default view`** in the `Camera` inspector, which emits a clean bare `camera` statement.",
         ],
       },
@@ -573,7 +574,7 @@ window.MANUAL_CHAPTERS["en"].push(
           },
           {
             title: "Assign distinct zpos depths to background, midground, and foreground layers",
-            text: "Open each background or sprite node in the Fullscreen 16:9 Stage Director and set `zpos (3D)` in the Position & Transform panel. For example, push the distant backdrop to `-260` (bumping `zoom` slightly so edges stay covered), leave the midground protagonist at `0`, and pull foreground foliage or a close character to `+120`.",
+            text: "Open each background or sprite node in the Fullscreen 16:9 Stage Director and set `zpos (3D)` under **Visual -> Mask & Blur** in the right inspector. For example, push the distant backdrop to `-260` (bumping `zoom` slightly so edges stay covered), leave the midground protagonist at `0`, and pull foreground foliage or a close character to `+120`.",
           },
           {
             title: "Pan or push the camera to reveal natural parallax",
@@ -613,18 +614,18 @@ window.MANUAL_CHAPTERS["en"].push(
       },
       {
         type: "p",
-        text: "The **`Transition`** node inspector includes 18 standard Ren'Py transitions covering nearly every editorial cut:",
+        text: "The **`Transition`** node ships with a dual-mode **`Quick Presets`** and **`Custom VFX`** Transition & Screen VFX Studio paired with a live animated **Transition Preview** player. **Quick Presets** covers 18 standard Ren'Py transitions, while **Custom VFX** lets you assemble colored flashes, grayscale mask wipes, and pixel dissolves visually with zero hand-coding:",
       },
       {
         type: "table",
-        headers: ["Category", "Transition Names", "Visual Effect & Typical Scene"],
+        headers: ["Category", "Transition Names / Custom Classes", "Visual Effect & Typical Scene"],
         rows: [
           ["Soft cuts", "`dissolve` / `fade`", "`dissolve` performs a versatile 0.5s crossfade; `fade` dips through black and back up (ideal for time skips, new days, or chapter breaks)"],
           ["Position tweening", "`move` / `ease`", "When an already visible character receives a new `show` with a different position, smoothly slides them from the old spot to the new one"],
           ["Impact punches", "`vpunch` / `hpunch`", "`vpunch` shakes the screen vertically (falls, desk slams, thunder); `hpunch` shakes horizontally (slaps, collisions)"],
           ["Stylized wipes", "`wipeleft` / `wiperight` / `wipeup` / `wipedown` / `pixellate`", "Directional wipes for snappy scene turns or passage of time; `pixellate` dissolves into mosaic blocks for dreams, memories, or in-game screen switches"],
           ["Slides & iris", "`slideleft` / `slideright` / `slideup` / `slidedown` / `irisin` / `irisout`", "Full-frame push/pull slides and circular iris closes/opens (comedic endings, binocular or spotlight reveals)"],
-          ["Custom timing & styles", "`blinds`, `Dissolve(0.8)`, `Fade(0.5, 0.3, 0.5)`", "Need venetian `blinds` or custom durations? Define `define slow_dissolve = Dissolve(0.8)` in `Variables / Define`, or enter `with Dissolve(0.8)` / `with blinds` in a `Script` node"],
+          ["Custom VFX Studio", "`Dissolve(...)` / `Fade(out, hold, in, color=...)` / `ImageDissolve(...)` / `CropMove(...)` / `Pixellate(...)` / `AlphaDissolve(...)` / `MultipleTransition(...)`", "Switch to the **Custom VFX** tab to click 1-tap quick VFX chips (**Flash White**, **Impact Red**, **Cinema Black**, **Slow Dissolve**, **Iris Circle**, **Push Left**, **Retro Pixel**) or customize fade-out/hold/fade-in durations, flash color, grayscale mask images with edge softness (`ramplen`) and `reverse` direction, crop/iris modes, pixel steps, or chained `AlphaDissolve` / `MultipleTransition` effects, preview live, and export clean standard `with ...` statements"],
         ],
       },
       {
