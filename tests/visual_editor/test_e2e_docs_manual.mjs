@@ -159,6 +159,16 @@ async function main() {
     "chapters_en_p3.js",
     "chapters_en_p4.js",
     "chapters_en_p5.js",
+    "chapters_zh_tw_p1.js",
+    "chapters_zh_tw_p2.js",
+    "chapters_zh_tw_p3.js",
+    "chapters_zh_tw_p4.js",
+    "chapters_zh_tw_p5.js",
+    "chapters_ja_p1.js",
+    "chapters_ja_p2.js",
+    "chapters_ja_p3.js",
+    "chapters_ja_p4.js",
+    "chapters_ja_p5.js",
   ];
   for (const name of contentFiles) {
     const filePath = path.join(DOCS_DIR, "content", name);
@@ -229,31 +239,36 @@ async function main() {
     await cdp.send("Page.navigate", { url: `${url}/?lang=zh-CN&theme=light` });
     await new Promise((r) => setTimeout(r, 850));
 
-    // Verify all 16 chapters exist in BOTH zh-CN and en with identical IDs & heading IDs
+    // Verify all 16 chapters exist in ALL 4 LOCALES with identical IDs & heading IDs
     const structureParity = await cdp.evalJson(`
       await document.fonts.ready;
-      const zh = window.MANUAL_CHAPTERS["zh-CN"] || [];
-      const en = window.MANUAL_CHAPTERS["en"] || [];
+      const locales = ["zh-CN", "en", "zh-TW", "ja"];
       const getHeadingIds = (ch) => (ch.blocks || []).filter((b) => (b.type === 'h2' || b.type === 'h3') && b.id).map((b) => b.id);
+      const idsByLocale = {};
+      const headingsByLocale = {};
+      for (const loc of locales) {
+        const list = window.MANUAL_CHAPTERS[loc] || [];
+        idsByLocale[loc] = list.map((c) => c.id);
+        headingsByLocale[loc] = Object.fromEntries(list.map((c) => [c.id, getHeadingIds(c)]));
+      }
       return {
-        zhIds: zh.map((c) => c.id),
-        enIds: en.map((c) => c.id),
-        zhHeadings: Object.fromEntries(zh.map((c) => [c.id, getHeadingIds(c)])),
-        enHeadings: Object.fromEntries(en.map((c) => [c.id, getHeadingIds(c)])),
+        idsByLocale,
+        headingsByLocale,
         navLinks: document.querySelectorAll('#chapterNav .nav-link').length,
       };
     `);
 
-    assert.deepEqual(structureParity.zhIds, EXPECTED_CHAPTER_IDS, "zh-CN chapter IDs mismatch");
-    assert.deepEqual(structureParity.enIds, EXPECTED_CHAPTER_IDS, "en chapter IDs mismatch");
     assert.equal(structureParity.navLinks, 16, "Sidebar must render all 16 chapters");
-    for (const id of EXPECTED_CHAPTER_IDS) {
-      assert.deepEqual(
-        structureParity.enHeadings[id],
-        structureParity.zhHeadings[id],
-        `Heading anchor ID parity mismatch in chapter "${id}"`
-      );
-      assert.ok(structureParity.zhHeadings[id].length >= 3, `Chapter "${id}" should have >= 3 headings`);
+    for (const loc of ["zh-CN", "en", "zh-TW", "ja"]) {
+      assert.deepEqual(structureParity.idsByLocale[loc], EXPECTED_CHAPTER_IDS, `${loc} chapter IDs mismatch`);
+      for (const id of EXPECTED_CHAPTER_IDS) {
+        assert.deepEqual(
+          structureParity.headingsByLocale[loc][id],
+          structureParity.headingsByLocale["zh-CN"][id],
+          `Heading anchor ID parity mismatch for ${loc} in chapter "${id}"`
+        );
+        assert.ok(structureParity.headingsByLocale[loc][id].length >= 3, `Chapter "${id}" (${loc}) should have >= 3 headings`);
+      }
     }
 
     if (screenshotDir) {
@@ -338,19 +353,50 @@ async function main() {
       await capturePng(cdp, path.join(screenshotDir, "manual_v2_ch12_en_dark.png"));
     }
 
-    // Verify graceful fallback notice on zh-TW and ja
-    const fallbackCheck = await cdp.evalJson(`
-      document.querySelector('[data-locale="zh-TW"]').click();
-      const zhTwNotice = document.querySelector('#localeNoticeHost .callout-title')?.textContent || '';
-      document.querySelector('[data-locale="ja"]').click();
-      const jaNotice = document.querySelector('#localeNoticeHost .callout-title')?.textContent || '';
-      document.querySelector('[data-locale="zh-CN"]').click();
-      const zhCnNotice = document.querySelector('#localeNoticeHost .callout-title')?.textContent || '';
-      return { zhTwNotice, jaNotice, zhCnNotice };
+    // Verify ZERO fallback notice on ALL 4 locales & native localized H1 rendering for zh-TW and ja
+    const fullLocaleCheck = await cdp.evalJson(`
+      const out = {};
+      for (const loc of ["zh-TW", "ja", "en", "zh-CN"]) {
+        document.querySelector('[data-locale="' + loc + '"]').click();
+        await new Promise((r) => setTimeout(r, 80));
+        out[loc] = {
+          lang: document.documentElement.lang,
+          notice: document.querySelector('#localeNoticeHost .callout-title')?.textContent || '',
+          h1: document.querySelector('#docArticle h1')?.textContent || '',
+        };
+      }
+      return out;
     `);
-    assert.ok(fallbackCheck.zhTwNotice.length > 4, "Expected transparent fallback notice for zh-TW");
-    assert.ok(fallbackCheck.jaNotice.length > 4, "Expected transparent fallback notice for ja");
-    assert.equal(fallbackCheck.zhCnNotice, "", "zh-CN should have no fallback notice");
+    for (const loc of ["zh-TW", "ja", "en", "zh-CN"]) {
+      assert.equal(fullLocaleCheck[loc].lang, loc);
+      assert.equal(fullLocaleCheck[loc].notice, "", `${loc} should have zero fallback notice now that all 4 locales are complete`);
+      assert.ok(fullLocaleCheck[loc].h1.length >= 6, `${loc} missing H1`);
+    }
+    assert.notEqual(fullLocaleCheck["zh-TW"].h1, fullLocaleCheck["zh-CN"].h1, "zh-TW must render native Traditional Chinese");
+    assert.notEqual(fullLocaleCheck.ja.h1, fullLocaleCheck.en.h1, "ja must render native Japanese");
+
+    if (screenshotDir) {
+      await cdp.evalJson(`
+        document.querySelector('[data-locale="ja"]').click();
+        document.getElementById('themeToggle').click();
+        await new Promise((r) => setTimeout(r, 520));
+        document.querySelector('#chapterNav a[data-nav-id="stage-atl"]').click();
+        await new Promise((r) => setTimeout(r, 140));
+      `);
+      await capturePng(cdp, path.join(screenshotDir, "manual_v2_ch9_ja_light.png"));
+      await cdp.evalJson(`
+        document.querySelector('[data-locale="zh-TW"]').click();
+        document.querySelector('#chapterNav a[data-nav-id="gui-theming"]').click();
+        await new Promise((r) => setTimeout(r, 140));
+      `);
+      await capturePng(cdp, path.join(screenshotDir, "manual_v2_ch11_zhtw_light.png"));
+      // Restore dark mode before extrasCheck toggles it back to light
+      await cdp.evalJson(`
+        document.getElementById('themeToggle').click();
+        await new Promise((r) => setTimeout(r, 520));
+        document.querySelector('[data-locale="zh-CN"]').click();
+      `);
+    }
 
     // Verify lightbox + legacy hash redirect
     const extrasCheck = await cdp.evalJson(`
@@ -398,7 +444,7 @@ async function main() {
     assert.deepEqual(missing404s, [], `404 missing assets detected: ${missing404s.join(", ")}`);
     assert.deepEqual(consoleErrors, [], `Console errors detected: ${consoleErrors.join("; ")}`);
     console.log(
-      `PASS: 16-chapter multi-page manual E2E passed (${checkedImages.size} real screenshots, ${totalSplitBlocks} split Action/.rpy blocks, 0 404s, 0 errors).`
+      `PASS: 16-chapter 4-locale manual E2E passed (64 chapters across EN/zh-CN/zh-TW/ja, ${checkedImages.size} real screenshots, ${totalSplitBlocks} split Action/.rpy blocks, 0 404s, 0 errors).`
     );
   } finally {
     cdp?.close();
