@@ -6254,7 +6254,7 @@ function createEntityCardSelectionHandler(event, attributeName, setter) {
 
 const initialGuiSectionId = guiSectionLabelById[launchGuiSectionId]
   ? launchGuiSectionId
-  : (getStoredGuiSectionId() || "guiStudioSection");
+  : "guiStudioSection";
 activeSectionId = initialGuiSectionId;
 storeGuiSectionId(initialGuiSectionId);
 

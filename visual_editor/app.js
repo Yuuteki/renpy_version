@@ -1282,6 +1282,7 @@ const defaultProjectState = {
 };
 
 const guiSectionLabelById = {
+  guiStudioSection: "gui.nav.studio",
   stylesSection: "gui.nav.styles",
   screensSection: "gui.nav.screens",
   extrasSection: "gui.nav.extras",
@@ -12662,7 +12663,7 @@ function renderGuiEditorPanel() {
     const confirmMode = projectHealthState.data?.confirmScreen?.mode || (hasLocalConfirmScreen() ? "project" : "fallback");
     guiEditorStatusNoteEl.textContent = hasBridge
       ? t("health.gui.note.connected", {
-        section: getGuiSectionLabel(rememberedGuiSectionId || "stylesSection"),
+        section: getGuiSectionLabel(rememberedGuiSectionId || "guiStudioSection"),
         mode: confirmMode === "project" ? t("health.confirm.mode.project") : t("health.confirm.mode.fallback"),
       })
       : t("health.gui.note.disconnected");
@@ -16683,7 +16684,6 @@ sidebarCollapsedRailEl.querySelectorAll(".collapsed-rail-button").forEach((butto
 });
 openGuiEditorButton?.addEventListener("click", () => {
   const nextParams = new URLSearchParams();
-  const rememberedGuiSectionId = launchGuiSectionId || getStoredGuiSectionId() || "stylesSection";
 
   if (projectPath) {
     nextParams.set("project", projectPath);
@@ -16695,7 +16695,7 @@ openGuiEditorButton?.addEventListener("click", () => {
   }
 
   nextParams.set("section", activeSidebarSectionId);
-  nextParams.set("guiSection", rememberedGuiSectionId);
+  nextParams.set("guiSection", "guiStudioSection");
 
   const query = nextParams.toString() ? `?${nextParams.toString()}` : "";
   window.location.href = `./gui_editor.html${query}`;
@@ -17037,7 +17037,7 @@ if (launchGuiSectionId) {
 }
 
 if (returnedFromGuiEditor) {
-  const lastGuiSectionId = launchGuiSectionId || getStoredGuiSectionId() || "stylesSection";
+  const lastGuiSectionId = launchGuiSectionId || getStoredGuiSectionId() || "guiStudioSection";
   pendingLaunchStatusText = t("status.returned_from_gui", {
     section: getGuiSectionLabel(lastGuiSectionId),
   });
