@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="zh-CN" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ren'Py Visual Editor v1.0 Official Manual</title>
-  <meta name="description" content="Official user manual for Ren'Py Visual Editor v1.0: Node Graph Workbench, 16:9 Stage Director, Unified GUI Studio, and Ren'Py 8.5.2 workflow." />
+  <meta name="description" content="Complete 16-chapter user tutorial and reference manual for Ren'Py Visual Editor v1.0: Node Graph Workbench, 16:9 Stage Director, ATL Motion, Unified GUI Studio, and Ren'Py 8.5.2 workflow." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e55442'/%3E%3Cpath d='M9.5 8h8.2a5.2 5.2 0 0 1 2.5 9.8L23.6 24h-4.6l-3-5.4h-2.4V24H9.5V8zm4.1 3.5v3.5h3.7a1.75 1.75 0 0 0 0-3.5h-3.7z' fill='%23ffffff'/%3E%3C/svg%3E" />
   <script>
     (function () {
@@ -44,7 +44,7 @@
           </svg>
         </button>
 
-        <a href="#overview" class="brand" id="brandLink">
+        <a href="#/install" class="brand" id="brandLink">
           <span class="brand-mark" aria-hidden="true">
             <svg viewBox="0 0 28 28" width="26" height="26" fill="none">
               <rect width="28" height="28" rx="7" fill="currentColor" />
@@ -64,13 +64,13 @@
             <circle cx="11" cy="11" r="7"></circle>
             <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
           </svg>
-          <span class="search-trigger-label" id="searchTriggerLabel">Search manual...</span>
+          <span class="search-trigger-label" id="searchTriggerLabel">Search 16 chapters...</span>
           <kbd class="search-trigger-kbd">Ctrl K</kbd>
         </button>
 
         <div class="locale-switcher" role="group" aria-label="Language selector" id="localeSwitcher">
-          <button type="button" class="locale-btn" data-locale="en" aria-pressed="true">EN</button>
-          <button type="button" class="locale-btn" data-locale="zh-CN" aria-pressed="false">简中</button>
+          <button type="button" class="locale-btn" data-locale="en" aria-pressed="false">EN</button>
+          <button type="button" class="locale-btn" data-locale="zh-CN" aria-pressed="true">简中</button>
           <button type="button" class="locale-btn" data-locale="zh-TW" aria-pressed="false">繁中</button>
           <button type="button" class="locale-btn" data-locale="ja" aria-pressed="false">日本語</button>
         </div>
@@ -130,7 +130,9 @@
     </aside>
 
     <main class="content-column" id="mainContent" tabindex="-1">
+      <div id="localeNoticeHost"></div>
       <article class="doc-article" id="docArticle"></article>
+      <nav class="chapter-pager" id="chapterPager" aria-label="Chapter pagination"></nav>
       <footer class="doc-footer" id="docFooter"></footer>
     </main>
 
@@ -148,7 +150,7 @@
     </aside>
   </div>
 
-  <!-- Search Dialog -->
+  <!-- Global Cross-Chapter Search Dialog -->
   <div class="modal-backdrop" id="searchModal" hidden role="dialog" aria-modal="true" aria-labelledby="searchInput">
     <div class="search-dialog">
       <div class="search-input-row">
@@ -156,7 +158,7 @@
           <circle cx="11" cy="11" r="7"></circle>
           <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
         </svg>
-        <input type="search" id="searchInput" class="search-input" autocomplete="off" spellcheck="false" placeholder="Search chapters, controls, shortcuts..." />
+        <input type="search" id="searchInput" class="search-input" autocomplete="off" spellcheck="false" placeholder="Search all 16 chapters, nodes, .rpy syntax, shortcuts..." />
         <button type="button" class="search-esc" id="searchCloseBtn">Esc</button>
       </div>
       <div class="search-results" id="searchResults" role="listbox"></div>
@@ -183,12 +185,19 @@
   </div>
 
   <script>
-    window.MANUAL_LOCALES = {};
+    window.MANUAL_CHAPTERS = { "zh-CN": [], en: [] };
   </script>
-  <script src="./content/manual_en.js"></script>
-  <script src="./content/manual_zh_cn.js"></script>
-  <script src="./content/manual_zh_tw.js"></script>
-  <script src="./content/manual_ja.js"></script>
+  <script src="./content/meta.js"></script>
+  <script src="./content/chapters_zh_cn_p1.js"></script>
+  <script src="./content/chapters_zh_cn_p2.js"></script>
+  <script src="./content/chapters_zh_cn_p3.js"></script>
+  <script src="./content/chapters_zh_cn_p4.js"></script>
+  <script src="./content/chapters_zh_cn_p5.js"></script>
+  <script src="./content/chapters_en_p1.js"></script>
+  <script src="./content/chapters_en_p2.js"></script>
+  <script src="./content/chapters_en_p3.js"></script>
+  <script src="./content/chapters_en_p4.js"></script>
+  <script src="./content/chapters_en_p5.js"></script>
   <script src="./manual.js"></script>
 </body>
 </html>

@@ -10,6 +10,25 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..", "..");
 const DOCS_DIR = path.join(ROOT, "docs");
 
+const EXPECTED_CHAPTER_IDS = [
+  "install",
+  "workspace",
+  "first-game",
+  "import-showcase",
+  "dialogue-narrative",
+  "logic-variables",
+  "resources-productivity",
+  "stage-positioning",
+  "stage-atl",
+  "stage-camera-splash",
+  "gui-theming",
+  "gui-official-nineslice",
+  "gui-custom-screens",
+  "export-i18n",
+  "lint-play-build",
+  "reference-faq",
+];
+
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -83,6 +102,7 @@ class CdpClient {
 }
 
 function startStaticServer() {
+  const missing404s = [];
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       const reqUrl = new URL(req.url || "/", "http://127.0.0.1");
@@ -90,6 +110,7 @@ function startStaticServer() {
       if (rel === "/") rel = "/index.html";
       const filePath = path.resolve(DOCS_DIR, "." + rel);
       if (!filePath.startsWith(DOCS_DIR) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        missing404s.push(rel);
         res.writeHead(404);
         res.end("Not found");
         return;
@@ -101,7 +122,7 @@ function startStaticServer() {
     server.on("error", reject);
     server.listen(0, "127.0.0.1", () => {
       const addr = server.address();
-      resolve({ server, url: `http://127.0.0.1:${addr.port}` });
+      resolve({ server, url: `http://127.0.0.1:${addr.port}`, missing404s });
     });
   });
 }
@@ -125,12 +146,26 @@ async function capturePng(cdp, outPath) {
 }
 
 async function main() {
-  // Static hygiene check on docs/content/*.js
-  const contentFiles = ["manual_en.js", "manual_zh_cn.js", "manual_zh_tw.js", "manual_ja.js"];
+  // Static hygiene check across all content files
+  const contentFiles = [
+    "meta.js",
+    "chapters_zh_cn_p1.js",
+    "chapters_zh_cn_p2.js",
+    "chapters_zh_cn_p3.js",
+    "chapters_zh_cn_p4.js",
+    "chapters_zh_cn_p5.js",
+    "chapters_en_p1.js",
+    "chapters_en_p2.js",
+    "chapters_en_p3.js",
+    "chapters_en_p4.js",
+    "chapters_en_p5.js",
+  ];
   for (const name of contentFiles) {
-    const raw = fs.readFileSync(path.join(DOCS_DIR, "content", name), "utf-8");
+    const filePath = path.join(DOCS_DIR, "content", name);
+    assert.ok(fs.existsSync(filePath), `Missing docs content file: ${name}`);
+    const raw = fs.readFileSync(filePath, "utf-8");
     assert.ok(!/\\u[0-9a-fA-F]{4}/.test(raw), `${name} must use pure UTF-8 (no \\uXXXX escapes)`);
-    assert.ok(!raw.includes("\u2014"), `${name} should not contain em-dashes in prose`);
+    assert.ok(!raw.includes("\u2014"), `${name} must not contain em-dashes (U+2014)`);
   }
   assert.ok(fs.existsSync(path.join(DOCS_DIR, ".nojekyll")), "docs/.nojekyll must exist for GitHub Pages");
 
@@ -140,9 +175,9 @@ async function main() {
   const shotIdx = process.argv.indexOf("--screenshots");
   const screenshotDir = shotIdx !== -1 ? process.argv[shotIdx + 1] : null;
 
-  const { server, url } = await startStaticServer();
+  const { server, url, missing404s } = await startStaticServer();
   const profileDir = fs.mkdtempSync(path.join(os.tmpdir(), "ve-docs-chrome-"));
-  const debugPort = 9400 + Math.floor(Math.random() * 400);
+  const debugPort = 9450 + Math.floor(Math.random() * 400);
   const chrome = spawn(
     chromePath,
     [
@@ -192,107 +227,147 @@ async function main() {
     });
 
     await cdp.send("Page.navigate", { url: `${url}/?lang=zh-CN&theme=light` });
-    await new Promise((r) => setTimeout(r, 900));
+    await new Promise((r) => setTimeout(r, 850));
 
-    // Wait for fonts & images
-    const initCheck = await cdp.evalJson(`
+    // Verify all 16 chapters exist in BOTH zh-CN and en with identical IDs & heading IDs
+    const structureParity = await cdp.evalJson(`
       await document.fonts.ready;
-      const imgs = Array.from(document.querySelectorAll('.doc-figure img'));
-      for (const img of imgs) {
-        img.loading = 'eager';
-        if (!img.complete) {
-          await new Promise((res) => { img.onload = res; img.onerror = res; });
-        }
-      }
+      const zh = window.MANUAL_CHAPTERS["zh-CN"] || [];
+      const en = window.MANUAL_CHAPTERS["en"] || [];
+      const getHeadingIds = (ch) => (ch.blocks || []).filter((b) => (b.type === 'h2' || b.type === 'h3') && b.id).map((b) => b.id);
       return {
-        theme: document.documentElement.dataset.theme,
-        lang: document.documentElement.lang,
-        h1: document.querySelector('h1')?.textContent || '',
-        sectionIds: Array.from(document.querySelectorAll('.doc-section')).map((s) => s.id),
-        imgWidths: imgs.map((i) => ({ src: i.getAttribute('src'), w: i.naturalWidth, h: i.naturalHeight })),
-        overflowX: document.documentElement.scrollWidth - window.innerWidth,
+        zhIds: zh.map((c) => c.id),
+        enIds: en.map((c) => c.id),
+        zhHeadings: Object.fromEntries(zh.map((c) => [c.id, getHeadingIds(c)])),
+        enHeadings: Object.fromEntries(en.map((c) => [c.id, getHeadingIds(c)])),
+        navLinks: document.querySelectorAll('#chapterNav .nav-link').length,
       };
     `);
 
-    assert.equal(initCheck.theme, "light");
-    assert.equal(initCheck.lang, "zh-CN");
-    assert.equal(initCheck.sectionIds.length, 7);
-    assert.ok(initCheck.overflowX <= 1, `Desktop overflowX=${initCheck.overflowX}`);
-    for (const img of initCheck.imgWidths) {
-      assert.ok(img.w > 800, `Screenshot failed to load: ${img.src} (${img.w}x${img.h})`);
+    assert.deepEqual(structureParity.zhIds, EXPECTED_CHAPTER_IDS, "zh-CN chapter IDs mismatch");
+    assert.deepEqual(structureParity.enIds, EXPECTED_CHAPTER_IDS, "en chapter IDs mismatch");
+    assert.equal(structureParity.navLinks, 16, "Sidebar must render all 16 chapters");
+    for (const id of EXPECTED_CHAPTER_IDS) {
+      assert.deepEqual(
+        structureParity.enHeadings[id],
+        structureParity.zhHeadings[id],
+        `Heading anchor ID parity mismatch in chapter "${id}"`
+      );
+      assert.ok(structureParity.zhHeadings[id].length >= 3, `Chapter "${id}" should have >= 3 headings`);
     }
 
     if (screenshotDir) {
-      await capturePng(cdp, path.join(screenshotDir, "docs_desktop_light_zh.png"));
+      await capturePng(cdp, path.join(screenshotDir, "manual_v2_ch1_zh_light.png"));
     }
 
-    // Verify all 4 locales render cleanly with matching section IDs
-    for (const loc of ["en", "zh-TW", "ja", "zh-CN"]) {
-      const locInfo = await cdp.evalJson(`
-        document.querySelector('[data-locale="${loc}"]').click();
+    // Walk every single one of the 16 chapters in zh-CN, verifying images, split blocks, TOC, pager & overflow
+    const checkedImages = new Set();
+    let totalSplitBlocks = 0;
+    for (const chId of EXPECTED_CHAPTER_IDS) {
+      const chInfo = await cdp.evalJson(`
+        const link = document.querySelector('#chapterNav a[data-nav-id="${chId}"]');
+        link.click();
+        await new Promise((r) => setTimeout(r, 80));
+        const imgs = Array.from(document.querySelectorAll('#docArticle .doc-figure img'));
+        for (const img of imgs) {
+          img.loading = 'eager';
+          if (!img.complete) {
+            await new Promise((res) => { img.onload = res; img.onerror = res; });
+          }
+        }
         return {
-          lang: document.documentElement.lang,
-          title: document.title,
-          h1: document.querySelector('h1')?.textContent || '',
-          sectionIds: Array.from(document.querySelectorAll('.doc-section')).map((s) => s.id),
+          h1: document.querySelector('#docArticle h1')?.textContent || '',
+          tocCount: document.querySelectorAll('#tocList .toc-link').length,
+          pagerLinks: document.querySelectorAll('#chapterPager .pager-link').length,
+          splitCount: document.querySelectorAll('#docArticle .split-compare').length,
+          overflowX: document.documentElement.scrollWidth - window.innerWidth,
+          imgs: imgs.map((i) => ({ src: i.getAttribute('src'), w: i.naturalWidth, h: i.naturalHeight })),
         };
       `);
-      assert.equal(locInfo.lang, loc);
-      assert.deepEqual(locInfo.sectionIds, initCheck.sectionIds);
-      assert.ok(locInfo.h1.length > 8, `Missing h1 for ${loc}`);
+      assert.ok(chInfo.h1.length >= 6, `Empty h1 in chapter ${chId}`);
+      assert.ok(chInfo.tocCount >= 3, `Too few TOC links in chapter ${chId}: ${chInfo.tocCount}`);
+      assert.ok(chInfo.pagerLinks >= 1, `Missing pager link in chapter ${chId}`);
+      assert.ok(chInfo.overflowX <= 1, `Desktop horizontal overflow in chapter ${chId}: ${chInfo.overflowX}`);
+      totalSplitBlocks += chInfo.splitCount;
+      for (const img of chInfo.imgs) {
+        assert.ok(img.w > 800, `Image failed to load in ${chId}: ${img.src} (${img.w}x${img.h})`);
+        checkedImages.add(img.src);
+      }
+
+      if (screenshotDir && chId === "dialogue-narrative") {
+        await cdp.evalJson(`
+          document.querySelector('#docArticle .split-compare')?.scrollIntoView({ behavior: 'instant', block: 'center' });
+          await new Promise((r) => setTimeout(r, 120));
+        `);
+        await capturePng(cdp, path.join(screenshotDir, "manual_v2_ch5_split_zh_light.png"));
+      }
     }
+    assert.ok(checkedImages.size >= 12, `Expected >= 12 unique real screenshots embedded across manual, got ${checkedImages.size}`);
+    assert.ok(totalSplitBlocks >= 10, `Expected >= 10 Action <-> .rpy split blocks across manual, got ${totalSplitBlocks}`);
 
-    // Verify interactive tabs, search modal, lightbox, and theme toggle
-    const interactionCheck = await cdp.evalJson(`
-      // Switch to EN + dark mode
+    // Verify cross-chapter search (from chapter 1 -> search "Borders" -> jumps to gui-official-nineslice!)
+    const crossSearch = await cdp.evalJson(`
       document.querySelector('[data-locale="en"]').click();
-      document.getElementById('themeToggle').click();
-      await new Promise((r) => setTimeout(r, 550));
-      const darkTheme = document.documentElement.dataset.theme;
-
-      // Switch distribution tab to Overlay Patch
-      const patchTab = document.querySelector('[data-tab-group="install-tabs"][data-tab-index="1"]');
-      patchTab.click();
-      const patchVisible = !document.querySelector('[data-tab-panel="install-tabs"][data-tab-index="1"]').hidden;
-
-      // Open search modal and search for "bubble"
+      document.querySelector('#chapterNav a[data-nav-id="install"]').click();
+      await new Promise((r) => setTimeout(r, 100));
       document.getElementById('searchTrigger').click();
       const input = document.getElementById('searchInput');
-      input.value = 'bubble';
+      input.value = 'Borders';
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      const searchHits = document.querySelectorAll('.search-result-item').length;
-      document.getElementById('searchCloseBtn').click();
-
-      // Open lightbox on first screenshot
-      document.querySelector('[data-lightbox-src]').click();
-      const lightboxOpen = !document.getElementById('lightboxModal').hidden;
-      document.getElementById('lightboxClose').click();
-
-      return { darkTheme, patchVisible, searchHits, lightboxOpen };
+      await new Promise((r) => setTimeout(r, 80));
+      const hit = document.querySelector('.search-result-item[data-search-chapter="gui-official-nineslice"]') || document.querySelector('.search-result-item');
+      hit?.click();
+      await new Promise((r) => setTimeout(r, 120));
+      return {
+        hash: window.location.hash,
+        lang: document.documentElement.lang,
+        h1: document.querySelector('#docArticle h1')?.textContent || '',
+      };
     `);
+    assert.equal(crossSearch.lang, "en");
+    assert.ok(crossSearch.hash.includes("gui-official-nineslice"), `Cross-chapter search did not jump: ${crossSearch.hash}`);
 
-    assert.equal(interactionCheck.darkTheme, "dark");
-    assert.equal(interactionCheck.patchVisible, true);
-    assert.ok(interactionCheck.searchHits >= 1, "Expected search hits for 'bubble'");
-    assert.equal(interactionCheck.lightboxOpen, true);
-
-    if (screenshotDir) {
-      await capturePng(cdp, path.join(screenshotDir, "docs_desktop_dark_en.png"));
-    }
-
-    // Scrolled section in Japanese
+    // Dark mode toggle + screenshot of Chapter 12 EN dark mode
     await cdp.evalJson(`
-      document.querySelector('[data-locale="ja"]').click();
       document.getElementById('themeToggle').click();
       await new Promise((r) => setTimeout(r, 520));
-      document.getElementById('stage').scrollIntoView({ behavior: 'instant', block: 'start' });
-      await new Promise((r) => setTimeout(r, 150));
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      await new Promise((r) => setTimeout(r, 120));
     `);
     if (screenshotDir) {
-      await capturePng(cdp, path.join(screenshotDir, "docs_desktop_scrolled_ja.png"));
+      await capturePng(cdp, path.join(screenshotDir, "manual_v2_ch12_en_dark.png"));
     }
 
-    // Mobile viewport check (390x844)
+    // Verify graceful fallback notice on zh-TW and ja
+    const fallbackCheck = await cdp.evalJson(`
+      document.querySelector('[data-locale="zh-TW"]').click();
+      const zhTwNotice = document.querySelector('#localeNoticeHost .callout-title')?.textContent || '';
+      document.querySelector('[data-locale="ja"]').click();
+      const jaNotice = document.querySelector('#localeNoticeHost .callout-title')?.textContent || '';
+      document.querySelector('[data-locale="zh-CN"]').click();
+      const zhCnNotice = document.querySelector('#localeNoticeHost .callout-title')?.textContent || '';
+      return { zhTwNotice, jaNotice, zhCnNotice };
+    `);
+    assert.ok(fallbackCheck.zhTwNotice.length > 4, "Expected transparent fallback notice for zh-TW");
+    assert.ok(fallbackCheck.jaNotice.length > 4, "Expected transparent fallback notice for ja");
+    assert.equal(fallbackCheck.zhCnNotice, "", "zh-CN should have no fallback notice");
+
+    // Verify lightbox + legacy hash redirect
+    const extrasCheck = await cdp.evalJson(`
+      document.getElementById('themeToggle').click();
+      await new Promise((r) => setTimeout(r, 520));
+      window.location.hash = '#stage';
+      await new Promise((r) => setTimeout(r, 140));
+      const redirectedH1 = document.querySelector('#docArticle h1')?.textContent || '';
+      document.querySelector('[data-lightbox-src]')?.click();
+      const lightboxOpen = !document.getElementById('lightboxModal').hidden;
+      document.getElementById('lightboxClose').click();
+      return { redirectedH1, lightboxOpen };
+    `);
+    assert.ok(extrasCheck.redirectedH1.includes("16:9"), `Legacy #stage redirect failed: ${extrasCheck.redirectedH1}`);
+    assert.equal(extrasCheck.lightboxOpen, true);
+
+    // Mobile 390x844 check on Chapter 3 (First Game)
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width: 390,
       height: 844,
@@ -300,8 +375,8 @@ async function main() {
       mobile: true,
     });
     const mobileCheck = await cdp.evalJson(`
-      document.querySelector('[data-locale="zh-CN"]').click();
-      await new Promise((r) => setTimeout(r, 120));
+      document.querySelector('#chapterNav a[data-nav-id="first-game"]').click();
+      await new Promise((r) => setTimeout(r, 150));
       window.scrollTo({ top: 0, behavior: 'instant' });
       await new Promise((r) => setTimeout(r, 150));
       const brandRect = document.getElementById('brandLink').getBoundingClientRect();
@@ -314,14 +389,17 @@ async function main() {
     `);
     assert.ok(mobileCheck.overflowX <= 1, `Mobile overflowX=${mobileCheck.overflowX}`);
     assert.equal(mobileCheck.menuBtnVisible, true);
-    assert.ok(mobileCheck.topbarGap >= 4, `Mobile topbar collision detected (gap=${mobileCheck.topbarGap}px)`);
+    assert.ok(mobileCheck.topbarGap >= 4, `Mobile topbar collision (gap=${mobileCheck.topbarGap}px)`);
 
     if (screenshotDir) {
-      await capturePng(cdp, path.join(screenshotDir, "docs_mobile_light_zh.png"));
+      await capturePng(cdp, path.join(screenshotDir, "manual_v2_mobile_ch3_zh.png"));
     }
 
+    assert.deepEqual(missing404s, [], `404 missing assets detected: ${missing404s.join(", ")}`);
     assert.deepEqual(consoleErrors, [], `Console errors detected: ${consoleErrors.join("; ")}`);
-    console.log("PASS: GitHub Pages 4-locale manual E2E checks passed (desktop + mobile, 0 errors).");
+    console.log(
+      `PASS: 16-chapter multi-page manual E2E passed (${checkedImages.size} real screenshots, ${totalSplitBlocks} split Action/.rpy blocks, 0 404s, 0 errors).`
+    );
   } finally {
     cdp?.close();
     try { chrome.kill(); } catch {}
